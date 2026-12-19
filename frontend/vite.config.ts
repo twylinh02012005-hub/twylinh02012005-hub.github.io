@@ -8,6 +8,10 @@ export default defineConfig({
     port: 5173,
   },
   build: {
+    // GitHub Pages publish folder (repo root /docs)
+    outDir: '../docs',
+    // docs/ also holds KE_HOACH_REFACTOR.md; don't let Vite wipe it
+    emptyOutDir: false,
     target: 'es2022',
     sourcemap: false,
     chunkSizeWarningLimit: 900,
