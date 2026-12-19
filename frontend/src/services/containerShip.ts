@@ -8,7 +8,6 @@ import {
   Matrix4,
   Mesh,
   MeshStandardMaterial,
-  SphereGeometry,
   Vector3,
   type BufferGeometry,
 } from 'three';
@@ -206,15 +205,6 @@ function buildBowAndSternFittings(parent: Group, hull: SmoothHull): void {
   parent.add(foremast);
   box(parent, steel, 4.4, 0.25, 0.4, 0, hull.deckYAt(69) + 6.8, 69);
 
-  const bulb = new Mesh(
-    new SphereGeometry(1, 20, 14),
-    mat('#a8502f', 0.55, 0.2, '#40160a'),
-  );
-  bulb.scale.set(1.7, 1.9, 4.2);
-  bulb.position.set(0, 3.4, 70.5);
-  bulb.castShadow = true;
-  parent.add(bulb);
-
   const bronze = new MeshStandardMaterial({
     color: '#a87f42',
     roughness: 0.45,
@@ -249,8 +239,6 @@ function buildBowAndSternFittings(parent: Group, hull: SmoothHull): void {
     prop.add(bladeHolder);
     bladeHolder.add(blade);
   }
-  box(parent, mat('#a8502f', 0.6, 0.2, '#33150b'), 0.45, 1.0, 4.8, 0, 7.2, -77.3);
-  box(parent, mat('#a8502f', 0.6, 0.2, '#33150b'), 0.55, 6.8, 3.2, 0, 4.3, -79.6);
 }
 
 export function buildContainerShip(): ContainerShipAssets {

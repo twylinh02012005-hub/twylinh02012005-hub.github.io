@@ -19,6 +19,26 @@ const tones: Record<FormulaTone, string> = {
   bad: 'text-rose-600 dark:text-rose-400',
 };
 
+const SUPERSCRIPT_DIGITS: Record<string, string> = {
+  '⁰': '0', '¹': '1', '²': '2', '³': '3', '⁴': '4',
+  '⁵': '5', '⁶': '6', '⁷': '7', '⁸': '8', '⁹': '9', '⁻': '-',
+};
+
+/** Chuyển chuỗi số + đơn vị thuần văn bản sang TeX để render bằng KaTeX (số đậm, đơn vị roman). */
+function valueToTex(value: string, unit?: string): string {
+  const fragment = (raw: string): string =>
+    raw
+      .replace(/—/g, '-')
+      .replace(/[\\%&#$_{}~^]/g, (ch) => `\\${ch}`)
+      .replace(/(\d),(\d)/g, '$1{,}$2')
+      .replace(/[⁰¹²³⁴⁵⁶⁷⁸⁹⁻]/g, (ch) => `^{${SUPERSCRIPT_DIGITS[ch]}}`)
+      .replace(/\s+/g, '\\,')
+      .replace(/[A-Za-z]+/g, (letters) => `\\mathrm{${letters}}`)
+      .replace(/°/g, '^\\circ');
+  const body = `\\mathbf{${fragment(value)}}`;
+  return unit ? `${body}\\,${fragment(unit)}` : body;
+}
+
 export function FormulaCard({ title, tex, value, unit, hint, tone = 'default' }: FormulaCardProps) {
   return (
     <div className="rounded-lg border border-slate-200/80 bg-white/60 px-3 py-2.5 dark:border-white/10 dark:bg-white/[0.03]">
@@ -31,14 +51,10 @@ export function FormulaCard({ title, tex, value, unit, hint, tone = 'default' }:
       <div className="mt-1 flex items-baseline justify-between gap-3">
         <Katex tex={tex} className="text-[13px] text-slate-600 dark:text-slate-300" />
         {value !== undefined && (
-          <span className={clsx('font-mono text-sm font-semibold tabular-nums', tones[tone])}>
-            {value}
-            {unit && (
-              <span className="ml-1 text-[10px] font-normal text-slate-400 dark:text-slate-500">
-                {unit}
-              </span>
-            )}
-          </span>
+          <Katex
+            tex={valueToTex(value, unit)}
+            className={clsx('text-[20px] leading-none', tones[tone])}
+          />
         )}
       </div>
     </div>

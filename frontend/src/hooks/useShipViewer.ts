@@ -111,7 +111,7 @@ export function useShipViewer(
     sun.shadow.bias = -0.0004;
     scene.add(sun);
 
-    // Đèn hắt từ mạn trái (phía camera mặc định) và từ dưới đáy để quan sát bulb/bánh lái.
+    // Đèn hắt từ mạn trái (phía camera mặc định) và từ dưới đáy để quan sát chân vịt.
     const fillLight = new THREE.DirectionalLight(0xbfd9ff, 0.85);
     fillLight.position.set(-60, 28, -25);
     scene.add(fillLight);
