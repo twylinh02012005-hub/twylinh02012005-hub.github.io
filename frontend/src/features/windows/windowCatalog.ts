@@ -3,6 +3,7 @@ export type WindowId =
   | 'pointCloud'
   | 'algorithm'
   | 'model'
+  | 'parameters'
   | 'about'
   | 'hydroTable'
   | 'knCurve'
@@ -52,6 +53,14 @@ export const windowCatalog: Record<WindowId, WindowDescriptor> = {
     width: 420,
     x: 520,
     y: 120,
+  },
+  parameters: {
+    id: 'parameters',
+    title: 'Tham số',
+    subtitle: 'Thuỷ tĩnh & đám mây điểm',
+    width: 360,
+    x: 300,
+    y: 110,
   },
   about: {
     id: 'about',
@@ -112,3 +121,7 @@ export const windowCatalog: Record<WindowId, WindowDescriptor> = {
 };
 
 export const windowIds = Object.keys(windowCatalog) as WindowId[];
+
+/** Vùng thả ở mép phải khu vực 3D để dock cửa sổ vào panel (xem DockPanel/useWindowDrag). */
+export const WINDOW_DOCK_ZONE_ID = 'window-dock-zone';
+export const WINDOW_DOCK_EDGE_PX = 40;

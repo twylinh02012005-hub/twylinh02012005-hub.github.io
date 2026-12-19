@@ -2,13 +2,23 @@ import { Info, Moon, RotateCw, Settings2, Ship, Sigma, SlidersHorizontal, Sun } 
 import { useAppDispatch, useAppSelector } from '../../app/hooks';
 import { selectSettings, updateSettings } from '../../features/settings/settingsSlice';
 import { selectShip } from '../../features/ship/shipSlice';
+import { FEEDER_BEAM, FEEDER_DEPTH, FEEDER_DESIGN_DRAFT, FEEDER_LPP } from '../../services/containerShip';
 import { toggleWindow } from '../../features/windows/windowsSlice';
+import { formatNumber } from '../../utils/math';
+import { Katex } from '../math/Katex';
 import { Button } from '../ui';
 
 export function Toolbar() {
   const dispatch = useAppDispatch();
   const settings = useAppSelector(selectSettings);
   const ship = useAppSelector(selectShip);
+  const shipName = (ship.meta?.name ?? 'SV Feeder 1200').replace(/[\\{}$&#^_~]/g, ' ').trim();
+  const draftMax = formatNumber(FEEDER_DESIGN_DRAFT, 1).replace(',', '{,}');
+  const shipTex =
+    `\\text{${shipName}} \\;\\vert\\; L_{pp}=${FEEDER_LPP}\\,\\mathrm{m}` +
+    ` \\;\\vert\\; B=${FEEDER_BEAM}\\,\\mathrm{m}` +
+    ` \\;\\vert\\; D=${FEEDER_DEPTH}\\,\\mathrm{m}` +
+    ` \\;\\vert\\; T_{\\max}=${draftMax}\\,\\mathrm{m}`;
 
   return (
     <header className="col-span-full z-20 flex h-12 items-center gap-2 border-b border-slate-200 bg-white/80 px-3 backdrop-blur dark:border-white/10 dark:bg-slate-950/70">
@@ -31,8 +41,7 @@ export function Toolbar() {
         onClick={() => dispatch(toggleWindow('model'))}
         title="Thông tin mô hình"
       >
-        <Ship className="size-3.5" />
-        {ship.meta?.name ?? 'Mô hình tàu'}
+        <Katex tex={shipTex} className="text-[13px] text-slate-600 dark:text-slate-300" />
       </Button>
 
       <div className="ml-auto flex items-center gap-1">

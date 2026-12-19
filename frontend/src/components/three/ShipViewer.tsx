@@ -5,7 +5,6 @@ import { useAppSelector } from '../../app/hooks';
 import { selectSettings } from '../../features/settings/settingsSlice';
 import { useShipViewer } from '../../hooks/useShipViewer';
 import type { PointCloudData } from '../../types/ship';
-import { formatCompact } from '../../utils/math';
 import { Button } from '../ui';
 
 export interface ShipViewerProps {
@@ -45,12 +44,7 @@ export function ShipViewer({ ship, cloud, loading, error, sinkY, trimRad, heelRa
     <div className="relative h-full min-h-0 w-full overflow-hidden">
       <div ref={containerRef} className="absolute inset-0" />
 
-      <div className="pointer-events-none absolute inset-x-0 top-0 flex items-start justify-between gap-3 p-3">
-        <div className="pointer-events-auto rounded-lg border border-slate-200 bg-white/75 px-3 py-1.5 text-[11px] font-medium text-slate-700 backdrop-blur dark:border-white/10 dark:bg-slate-950/55 dark:text-slate-200">
-          {cloud
-            ? `Vỏ trơn · ${formatCompact(cloud.count)} điểm phân tích`
-            : 'Đang chờ mô hình…'}
-        </div>
+      <div className="pointer-events-none absolute inset-x-0 top-0 flex items-start justify-end gap-3 p-3">
         <Button
           variant="subtle"
           size="sm"

@@ -1,9 +1,10 @@
-import { X } from 'lucide-react';
+import { PanelRight, X } from 'lucide-react';
 import { createPortal } from 'react-dom';
 import { useAppDispatch } from '../../app/hooks';
 import { windowCatalog } from '../../features/windows/windowCatalog';
 import {
   closeWindow,
+  dockWindow,
   focusWindow,
   type WindowInstance,
 } from '../../features/windows/windowsSlice';
@@ -46,15 +47,27 @@ export function FloatingWindow({ instance }: FloatingWindowProps) {
             {descriptor.subtitle}
           </p>
         </div>
-        <button
-          type="button"
-          data-window-control
-          aria-label={`Đóng ${descriptor.title}`}
-          onClick={() => dispatch(closeWindow(instance.id))}
-          className="rounded-md p-1 text-slate-400 transition-colors hover:bg-slate-900/5 hover:text-slate-700 dark:hover:bg-white/10 dark:hover:text-white"
-        >
-          <X className="size-4" />
-        </button>
+        <div className="flex shrink-0 items-center gap-1">
+          <button
+            type="button"
+            data-window-control
+            aria-label={`Ghim ${descriptor.title} vào panel`}
+            title="Ghim vào panel"
+            onClick={() => dispatch(dockWindow(instance.id))}
+            className="rounded-md p-1 text-slate-400 transition-colors hover:bg-slate-900/5 hover:text-slate-700 dark:hover:bg-white/10 dark:hover:text-white"
+          >
+            <PanelRight className="size-4" />
+          </button>
+          <button
+            type="button"
+            data-window-control
+            aria-label={`Đóng ${descriptor.title}`}
+            onClick={() => dispatch(closeWindow(instance.id))}
+            className="rounded-md p-1 text-slate-400 transition-colors hover:bg-slate-900/5 hover:text-slate-700 dark:hover:bg-white/10 dark:hover:text-white"
+          >
+            <X className="size-4" />
+          </button>
+        </div>
       </header>
       <div className="min-h-0 flex-1 overflow-y-auto p-3.5">
         <Content />

@@ -1,7 +1,7 @@
 import { useCallback, useRef, type PointerEvent as ReactPointerEvent } from 'react';
 import { useAppDispatch } from '../app/hooks';
-import { focusWindow, moveWindow } from '../features/windows/windowsSlice';
-import type { WindowId } from '../features/windows/windowCatalog';
+import { dockWindow, focusWindow, moveWindow } from '../features/windows/windowsSlice';
+import { WINDOW_DOCK_EDGE_PX, WINDOW_DOCK_ZONE_ID, type WindowId } from '../features/windows/windowCatalog';
 
 /** Kéo cửa sổ bằng pointer events, gộp cập nhật theo requestAnimationFrame. */
 export function useWindowDrag(id: WindowId, position: { x: number; y: number }) {
@@ -23,12 +23,32 @@ export function useWindowDrag(id: WindowId, position: { x: number; y: number }) 
       const startY = event.clientY;
       const originX = positionRef.current.x;
       const originY = positionRef.current.y;
+      // Mép phải khu vực 3D là vùng thả để dock cửa sổ vào panel.
+      const mainRect = document.querySelector('main')?.getBoundingClientRect() ?? null;
+      const overDock = { current: false };
+      const paintDockZone = (active: boolean) => {
+        const zone = document.getElementById(WINDOW_DOCK_ZONE_ID);
+        if (zone) {
+          zone.style.background = active ? 'rgba(8, 145, 178, 0.35)' : 'transparent';
+          zone.style.borderLeft = active ? '2px solid rgba(8, 145, 178, 0.9)' : 'none';
+        }
+        const panel = document.querySelector<HTMLElement>('[data-window-dock-panel]');
+        if (panel) panel.style.outline = active ? '2px solid rgba(8, 145, 178, 0.8)' : '';
+      };
 
       const handleMove = (moveEvent: PointerEvent) => {
         next.current = {
           x: originX + moveEvent.clientX - startX,
           y: originY + moveEvent.clientY - startY,
         };
+        overDock.current = Boolean(
+          mainRect &&
+            moveEvent.clientX >= mainRect.right - WINDOW_DOCK_EDGE_PX &&
+            moveEvent.clientX <= mainRect.right &&
+            moveEvent.clientY >= mainRect.top &&
+            moveEvent.clientY <= mainRect.bottom,
+        );
+        paintDockZone(overDock.current);
         if (frame.current !== null) return;
         frame.current = requestAnimationFrame(() => {
           frame.current = null;
@@ -39,9 +59,15 @@ export function useWindowDrag(id: WindowId, position: { x: number; y: number }) 
       const handleUp = () => {
         window.removeEventListener('pointermove', handleMove);
         window.removeEventListener('pointerup', handleUp);
+        paintDockZone(false);
         if (frame.current !== null) {
           cancelAnimationFrame(frame.current);
           frame.current = null;
+        }
+        if (overDock.current) {
+          dispatch(dockWindow(id));
+        } else {
+          dispatch(moveWindow({ id, x: next.current.x, y: next.current.y }));
         }
       };
 

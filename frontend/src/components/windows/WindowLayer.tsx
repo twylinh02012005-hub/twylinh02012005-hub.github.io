@@ -1,9 +1,9 @@
 import { useAppSelector } from '../../app/hooks';
-import { selectOpenWindows } from '../../features/windows/windowsSlice';
+import { selectFloatingWindows } from '../../features/windows/windowsSlice';
 import { FloatingWindow } from './FloatingWindow';
 
 export function WindowLayer() {
-  const windows = useAppSelector(selectOpenWindows);
+  const windows = useAppSelector(selectFloatingWindows);
   return (
     <>
       {windows.map((instance) => (

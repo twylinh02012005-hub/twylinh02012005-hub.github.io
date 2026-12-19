@@ -5,6 +5,8 @@ import { windowCatalog, windowIds, type WindowId } from './windowCatalog';
 export interface WindowInstance {
   id: WindowId;
   open: boolean;
+  /** Đã ghim vào panel phải (DockPanel) thay vì cửa sổ nổi. */
+  docked: boolean;
   x: number;
   y: number;
   z: number;
@@ -18,7 +20,7 @@ export interface WindowsState {
 const initialEntities = windowIds.reduce(
   (acc, id, index) => {
     const descriptor = windowCatalog[id];
-    acc[id] = { id, open: false, x: descriptor.x, y: descriptor.y, z: index + 1 };
+    acc[id] = { id, open: false, docked: false, x: descriptor.x, y: descriptor.y, z: index + 1 };
     return acc;
   },
   {} as Record<WindowId, WindowInstance>,
@@ -40,7 +42,23 @@ const windowsSlice = createSlice({
       window.z = state.zCounter;
     },
     closeWindow(state, action: PayloadAction<WindowId>) {
-      state.entities[action.payload].open = false;
+      const window = state.entities[action.payload];
+      window.open = false;
+      window.docked = false;
+    },
+    dockWindow(state, action: PayloadAction<WindowId>) {
+      const window = state.entities[action.payload];
+      if (!window.open) return;
+      window.docked = true;
+      state.zCounter += 1;
+      window.z = state.zCounter;
+    },
+    undockWindow(state, action: PayloadAction<WindowId>) {
+      const window = state.entities[action.payload];
+      if (!window.open) return;
+      window.docked = false;
+      state.zCounter += 1;
+      window.z = state.zCounter;
     },
     toggleWindow(state, action: PayloadAction<WindowId>) {
       const window = state.entities[action.payload];
@@ -64,7 +82,10 @@ const windowsSlice = createSlice({
       window.y = Math.max(action.payload.y, 8);
     },
     closeAllWindows(state) {
-      for (const id of windowIds) state.entities[id].open = false;
+      for (const id of windowIds) {
+        state.entities[id].open = false;
+        state.entities[id].docked = false;
+      }
     },
   },
 });
@@ -72,6 +93,8 @@ const windowsSlice = createSlice({
 export const {
   openWindow,
   closeWindow,
+  dockWindow,
+  undockWindow,
   toggleWindow,
   focusWindow,
   moveWindow,
@@ -84,6 +107,22 @@ export const selectOpenWindows = createSelector(
   (entities): WindowInstance[] =>
     Object.values(entities)
       .filter((window) => window.open)
+      .sort((a, b) => a.z - b.z),
+);
+/** Cửa sổ nổi (chưa dock) để WindowLayer render. */
+export const selectFloatingWindows = createSelector(
+  [(state: RootState) => state.windows.entities],
+  (entities): WindowInstance[] =>
+    Object.values(entities)
+      .filter((window) => window.open && !window.docked)
+      .sort((a, b) => a.z - b.z),
+);
+/** Cửa sổ đã ghim vào panel phải để DockPanel render. */
+export const selectDockedWindows = createSelector(
+  [(state: RootState) => state.windows.entities],
+  (entities): WindowInstance[] =>
+    Object.values(entities)
+      .filter((window) => window.open && window.docked)
       .sort((a, b) => a.z - b.z),
 );
 

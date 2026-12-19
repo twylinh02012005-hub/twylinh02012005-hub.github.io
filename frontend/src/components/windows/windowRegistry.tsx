@@ -8,6 +8,7 @@ import { HydroTableWindow } from './settings/HydroTableWindow';
 import { KnCurveWindow } from './settings/KnCurveWindow';
 import { LoadingStabilityWindow } from './settings/LoadingStabilityWindow';
 import { ModelWindow } from './settings/ModelWindow';
+import { ParametersWindow } from './settings/ParametersWindow';
 import { PointCloudWindow } from './settings/PointCloudWindow';
 import { StowagePlanWindow } from './settings/StowagePlanWindow';
 import { TankTableWindow } from './settings/TankTableWindow';
@@ -17,6 +18,7 @@ export const windowRegistry: Record<WindowId, ComponentType> = {
   pointCloud: PointCloudWindow,
   algorithm: AlgorithmWindow,
   model: ModelWindow,
+  parameters: ParametersWindow,
   about: AboutWindow,
   hydroTable: HydroTableWindow,
   knCurve: KnCurveWindow,
