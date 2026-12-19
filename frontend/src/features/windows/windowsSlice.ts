@@ -1,0 +1,90 @@
+import { createSelector, createSlice, type PayloadAction } from '@reduxjs/toolkit';
+import type { RootState } from '../../app/store';
+import { windowCatalog, windowIds, type WindowId } from './windowCatalog';
+
+export interface WindowInstance {
+  id: WindowId;
+  open: boolean;
+  x: number;
+  y: number;
+  z: number;
+}
+
+export interface WindowsState {
+  entities: Record<WindowId, WindowInstance>;
+  zCounter: number;
+}
+
+const initialEntities = windowIds.reduce(
+  (acc, id, index) => {
+    const descriptor = windowCatalog[id];
+    acc[id] = { id, open: false, x: descriptor.x, y: descriptor.y, z: index + 1 };
+    return acc;
+  },
+  {} as Record<WindowId, WindowInstance>,
+);
+
+const initialState: WindowsState = {
+  entities: initialEntities,
+  zCounter: windowIds.length,
+};
+
+const windowsSlice = createSlice({
+  name: 'windows',
+  initialState,
+  reducers: {
+    openWindow(state, action: PayloadAction<WindowId>) {
+      const window = state.entities[action.payload];
+      window.open = true;
+      state.zCounter += 1;
+      window.z = state.zCounter;
+    },
+    closeWindow(state, action: PayloadAction<WindowId>) {
+      state.entities[action.payload].open = false;
+    },
+    toggleWindow(state, action: PayloadAction<WindowId>) {
+      const window = state.entities[action.payload];
+      if (window.open) {
+        window.open = false;
+      } else {
+        window.open = true;
+        state.zCounter += 1;
+        window.z = state.zCounter;
+      }
+    },
+    focusWindow(state, action: PayloadAction<WindowId>) {
+      const window = state.entities[action.payload];
+      if (!window.open) return;
+      state.zCounter += 1;
+      window.z = state.zCounter;
+    },
+    moveWindow(state, action: PayloadAction<{ id: WindowId; x: number; y: number }>) {
+      const window = state.entities[action.payload.id];
+      window.x = Math.max(action.payload.x, 8);
+      window.y = Math.max(action.payload.y, 8);
+    },
+    closeAllWindows(state) {
+      for (const id of windowIds) state.entities[id].open = false;
+    },
+  },
+});
+
+export const {
+  openWindow,
+  closeWindow,
+  toggleWindow,
+  focusWindow,
+  moveWindow,
+  closeAllWindows,
+} = windowsSlice.actions;
+
+export const selectWindows = (state: RootState): WindowsState => state.windows;
+export const selectOpenWindows = createSelector(
+  [(state: RootState) => state.windows.entities],
+  (entities): WindowInstance[] =>
+    Object.values(entities)
+      .filter((window) => window.open)
+      .sort((a, b) => a.z - b.z),
+);
+
+export default windowsSlice.reducer;
