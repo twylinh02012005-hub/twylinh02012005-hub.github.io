@@ -1,4 +1,4 @@
-import { useMemo, useState } from 'react';
+import { useId, useMemo, useState } from 'react';
 import { useAppDispatch, useAppSelector } from '../../app/hooks';
 import { selectDossier } from '../../features/dossier/dossierSlice';
 import {
@@ -8,8 +8,8 @@ import {
 import { bayCode, slotBay, overstowed, positionCodeSpaced, rowCode, tierCapacity } from '../../services/autoStow';
 import { buildFeederHull } from '../../services/containerShip';
 import {
-  cargoZ, containerColor, HOLD_TANK_TOP_Y, occupies, PORTS, ROWS, ROW_PITCH,
-  rowsForTier, tierLabel, TIER_PITCH, type BayHalf, type CargoContainer, type CargoZone,
+  cargoZ, CONT_40, containerColor, HOLD_TANK_TOP_Y, occupies, PORTS, ROWS, ROW_PITCH, rowCenterX,
+  holdSlotFits, rowsForTier, tierLabel, TIER_PITCH, type BayHalf, type CargoContainer, type CargoZone,
 } from '../../services/stowage';
 import { formatNumber } from '../../utils/math';
 import { validateBayPlan } from '../../services/bayValidation';
@@ -17,14 +17,23 @@ import { validateBayPlan } from '../../services/bayValidation';
 const columns = Array.from({length: ROWS}, (_,i) => i);
 const zones = ['deck','hold'] as const;
 const limits = {deck: 80, hold: 120}; // Ngưỡng minh họa theo mô phỏng Lasan, tấn mỗi nửa bay.
-// Bố trí ô sát nhau như Bay Plan tham chiếu: khe ngang chỉ còn 0,5 đơn vị.
-const x = (row: number) => 36 + row * 27;
-const TIER_CELL_H = 18;
-/** Chia đều các tầng trong vùng boong/hầm theo số tầng thực tế của bay. */
-const rowY = (zone: CargoZone, tier: number, capacity: number) =>
-  zone === 'deck'
-    ? 118 - (tier + 1) * TIER_CELL_H
-    : 142 + (capacity - 1 - tier) * TIER_CELL_H;
+// Mặt cắt vẽ đúng tỷ lệ theo vỏ tàu 3D: cùng một hệ số px/m cho cả chiều ngang và chiều đứng.
+const SCALE = 27 / ROW_PITCH;            // px trên mỗi mét
+const CENTER_X = 170;                    // đường tâm tàu
+const TOP_H = 31.5;                      // cao độ (m) ứng với mép trên vùng vẽ
+const DECK_GAP = 22;                     // khoảng hở vẽ thêm giữa vùng boong và miệng hầm (px)
+const PLOT_TOP = 22 + DECK_GAP;          // chừa chỗ cho số hiệu hàng và khoảng hở boong
+const CELL_W = 25;
+const CELL_H = CONT_40.h * SCALE;
+const FONT = 12;                         // một cỡ chữ cho mọi nhãn trong sơ đồ
+const px = (meters: number) => CENTER_X + meters * SCALE;
+const py = (height: number) => PLOT_TOP + (TOP_H - height) * SCALE;
+/** Vùng boong (nắp hầm và hàng trên boong) nhấc lên DECK_GAP để tách khỏi miệng hầm. */
+const pyDeck = (height: number) => py(height) - DECK_GAP;
+const x = (row: number) => px(rowCenterX(row)) - CELL_W / 2;
+const KEEL_Y = py(0);
+const SUM_Y = { deck: KEEL_Y + 18, hold: KEEL_Y + 33 };
+const VIEW_H = KEEL_Y + 40;
 const shortPort = { danang: 'ĐN', haiphong: 'HP', hongkong: 'HK', other: 'KH' };
 let hull: ReturnType<typeof buildFeederHull> | undefined;
 
@@ -40,6 +49,7 @@ export function BayDiagram({bay, mode, labels = 'weight', compact}: Props) {
   const ops = useAppSelector(selectDossier).ops;
   const dispatch = useAppDispatch();
   const [hovered,setHovered] = useState<number>();
+  const clipBase = useId().replace(/:/g, '');
   const action = mode ?? state.mode;
   const selected = state.containers.find(c => c.id === state.selectedId);
   const onboard = state.containers.filter(c => c.bay === bay);
@@ -79,18 +89,25 @@ export function BayDiagram({bay, mode, labels = 'weight', compact}: Props) {
     const code = slotBay({bay, feet:20, half});
     const z = cargoZ({bay, half, feet:20});
     const section = (hull ??= buildFeederHull());
-    const deck = section.deckYAt(z) + 1.65;
-    const sy = (h: number) => {
-      const holdTop = HOLD_TANK_TOP_Y + 4*TIER_PITCH;
-      if (h <= holdTop) return 216 - (h - HOLD_TANK_TOP_Y)*20/TIER_PITCH;
-      if (h >= deck) return 118 - (h - deck)*20/TIER_PITCH;
-      return 136 - 18*(h-holdTop)/(deck-holdTop);
-    };
-    const outline = [-1,1].flatMap(side => Array.from({length:41}, (_,i) => {
-      const h = section.deckYAt(z)*(side < 0 ? 40-i : i)/40;
-      return [170 + side * section.sectionAt(z,h).halfBreadth * 27/ROW_PITCH, sy(h)].join(',');
-    })).join(' ');
-    const water = (side:number) => sy((ops?.draftMid ?? 0) + z*(ops?.tanTrim ?? 0) + side*12.5*(ops?.tanHeel ?? 0));
+    const deckH = section.deckYAt(z);
+    const hatchTop = deckH + 1.65;
+    // Đáy container theo đúng công thức đặt container trong mô hình 3D.
+    const bottomH = (zone: CargoZone, tier: number) =>
+      zone === 'hold' ? HOLD_TANK_TOP_Y + tier * TIER_PITCH : hatchTop + tier * TIER_PITCH;
+    const deckHalf = section.sectionAt(z, deckH).halfBreadth;
+    // Vỏ tàu từ ky lên mép boong, nối thêm thành miệng hầm tới mặt nắp hầm để tầng hầm 10
+    // (nằm trong thành miệng hầm) vẫn ở bên trong hình vẽ.
+    const outlinePts = [
+      [px(-deckHalf), py(hatchTop)] as const,
+      ...[-1,1].flatMap(side => Array.from({length:41}, (_,i) => {
+        const h = deckH*(side < 0 ? 40-i : i)/40;
+        return [px(side * section.sectionAt(z,h).halfBreadth), py(h)] as const;
+      })),
+      [px(deckHalf), py(hatchTop)] as const,
+    ];
+    const outline = outlinePts.map(p => p.join(',')).join(' ');
+    const clipId = `${clipBase}-${half}`;
+    const water = (side:number) => py((ops?.draftMid ?? 0) + z*(ops?.tanTrim ?? 0) + side*12.5*(ops?.tanHeel ?? 0));
     const cells = new Map<string,CargoContainer>();
     const sums = {deck:columns.map(()=>0),hold:columns.map(()=>0)};
     for (const c of planned) {
@@ -99,28 +116,32 @@ export function BayDiagram({bay, mode, labels = 'weight', compact}: Props) {
       if (!pending.has(c.id)) sums[c.zone][c.row] += c.weight / (c.feet === 20 ? 1 : 2);
     }
     return <div key={half} className="min-w-[265px] max-w-[312px] flex-1">
-      <div className="flex items-baseline justify-between px-1 text-[11px] text-slate-500 dark:text-slate-400">
-        <b className="text-xs text-slate-900 dark:text-slate-100">Bay {code} · 20 ft</b>
+      <div className="flex items-baseline justify-between px-1 text-xs text-slate-500 dark:text-slate-400">
+        <b className="text-[13px] text-slate-900 dark:text-slate-100">Bay {code} · 20 ft</b>
         <span>{half === 'bow' ? 'Nửa trước' : 'Nửa sau'} · Bay {bayCode(bay)} (40 ft)</span>
       </div>
-      <svg viewBox="0 0 314 266" className="w-full text-slate-600 dark:text-slate-300" aria-label={'Bay '+code}>
+      <svg viewBox={`0 0 314 ${VIEW_H.toFixed(0)}`} className="w-full text-slate-600 dark:text-slate-300" aria-label={'Bay '+code}>
+        <defs><clipPath id={clipId}><polygon points={outline}/></clipPath></defs>
         <polygon points={outline} fill="currentColor" fillOpacity=".06" stroke="currentColor" strokeOpacity=".6"/>
-        <path d="M32 119H309" stroke="currentColor" strokeWidth="2"/>
-        <text x="4" y="12" fontSize="9" fill="currentColor">Tầng</text>
-        {columns.map(row=><text key={row} x={x(row)+12.5} y="12" fontSize="11" textAnchor="middle" fill="currentColor">{rowCode(row)}</text>)}
+        <path d={`M${px(-deckHalf)} ${pyDeck(hatchTop)}H${px(deckHalf)}`} stroke="currentColor" strokeWidth="2"/>
+        <text x="2" y="12" fontSize={FONT} fill="currentColor">Tầng</text>
+        {columns.map(row=><text key={row} x={x(row)+CELL_W/2} y="12" fontSize={FONT} textAnchor="middle" fill="currentColor">{rowCode(row)}</text>)}
         {zones.map(zone=>{
           const cap = zone === 'deck' ? tierCapacity(bay,zone) : tierCapacity(bay,zone);
           return <g key={zone}>
             {Array.from({length:cap},(_,tier)=>{
-              const top = rowY(zone, tier, cap);
+              const top = (zone === 'deck' ? pyDeck : py)(bottomH(zone, tier) + CONT_40.h);
               const [tierLo, tierHi] = rowsForTier(bay, zone, tier);
               return <g key={tier}>
-                <text x="28" y={top+12} textAnchor="end" fontSize="10" fill="currentColor">{tierLabel(zone,tier)}</text>
+                <text x="28" y={top+CELL_H/2+4} textAnchor="end" fontSize={FONT} fill="currentColor">{tierLabel(zone,tier)}</text>
                 {columns.map(row=>{
                   const item = cells.get([zone,row,tier].join());
                   // Giữ biên dạng thân tàu: tầng trên hẹp hơn tầng đáy.
                   // Ô ngoài biên không được vẽ kể cả khi dữ liệu cũ còn ghi vị trí đó.
-                  if (row<tierLo || row>tierHi) return null;
+                  // Hầm: ô theo bảng lọt vỏ tàu của nửa bay này (đáy hẹp ở hai đầu tàu).
+                  const inside = zone === 'deck' ? row >= tierLo && row <= tierHi : holdSlotFits(bay, row, tier, half);
+                  // Ô trống nằm ngoài vỏ tàu: không vẽ. Container cũ còn ở đó: vẽ phần nằm trong vỏ (như mô hình 3D).
+                  if (!inside && !item) return null;
                   const waiting = item && pending.has(item.id);
                   const full = item && item.feet !== 20;
                   const mark = item && blocked.has(item.id);
@@ -130,25 +151,26 @@ export function BayDiagram({bay, mode, labels = 'weight', compact}: Props) {
                     (waiting?' · chờ cẩu':'')+(mark?' · bị đè':'') : code+' '+rowCode(row)+' '+tierLabel(zone,tier)+' · trống';
                   const press = () => click(half,row,zone,tier,item);
                   const active = item && (hovered ?? state.selectedId) === item.id;
-                  return <g key={row} transform={'translate('+x(row)+' '+top+')'} className="cursor-pointer hover:brightness-125"
+                  // clipPath đặt ở nhóm ngoài (không dịch chuyển) để hình vỏ tàu dùng đúng toạ độ sơ đồ.
+                  return <g key={row} clipPath={inside ? undefined : `url(#${clipId})`}><g transform={'translate('+x(row)+' '+top+')'} className="cursor-pointer hover:brightness-125"
                     onMouseEnter={()=>setHovered(item?.id)} onMouseLeave={()=>setHovered(undefined)}
                     role="button" tabIndex={0} aria-label={title} onClick={press}
                     onKeyDown={e=>{if(e.key==='Enter'||e.key===' '){e.preventDefault(); press();}}}>
                     <title>{title}</title>
-                    <rect width="25" height="18" rx="2" fill={waiting?'#fbbf24':item?containerColor(item,state.colorBy):'currentColor'}
+                    <rect width={CELL_W} height={CELL_H} rx="2" fill={waiting?'#fbbf24':item?containerColor(item,state.colorBy):'currentColor'}
                       fillOpacity={waiting ? .45 : item ? 1 : .055} stroke={active?'#06b6d4':'currentColor'} strokeOpacity={active?1:.55}
                       strokeWidth={active?2:.8} strokeDasharray={!item||waiting?'3 2':undefined}/>
-                    {full && <rect width="4" height="18" fill="#08182d" opacity=".65"/>}
+                    {full && <rect width="4" height={CELL_H} fill="#08182d" opacity=".65"/>}
                     {mark && <path d="M17 0H25V8Z" fill="#ec2845" stroke="white" strokeWidth=".5"/>}
-                    {item && <text x={full?14:12.5} y="12.5" textAnchor="middle" fontSize={labels==='code'?8:10}
+                    {item && <text x={full?14:CELL_W/2} y={CELL_H/2+4} textAnchor="middle" fontSize={labels==='code'?9:FONT}
                       fontWeight="700" stroke="#fff" strokeOpacity=".65" strokeWidth="1.5" paintOrder="stroke" fill="#102439">{label}</text>}
-                  </g>;
+                  </g></g>;
                 })}
               </g>;
             })}
-            <text x="30" y={zone==='deck'?246:261} fontSize="9" textAnchor="end" fill="currentColor">{zone==='deck'?'Boong':'Hầm'}</text>
-            {sums[zone].map((v,row)=><text key={row} x={x(row)+12.5} y={zone==='deck'?246:261} textAnchor="middle"
-              fontSize="10" fill={v>limits[zone]?'#ef4444':'currentColor'} fontWeight={v>limits[zone]?700:400}>
+            <text x="2" y={SUM_Y[zone]} fontSize={FONT} textAnchor="start" fill="currentColor">{zone==='deck'?'Boong':'Hầm'}</text>
+            {sums[zone].map((v,row)=><text key={row} x={x(row)+CELL_W/2} y={SUM_Y[zone]} textAnchor="middle"
+              fontSize={FONT} fill={v>limits[zone]?'#ef4444':'currentColor'} fontWeight={v>limits[zone]?700:400}>
               <title>{formatNumber(v,1)} t</title>{v?formatNumber(v,0):'–'}</text>)}
           </g>;
         })}
@@ -158,7 +180,7 @@ export function BayDiagram({bay, mode, labels = 'weight', compact}: Props) {
   }
   return <div className="flex flex-wrap items-start gap-x-2 gap-y-2">
     {panel('bow')}{panel('stern')}
-    {!compact && <div className="min-w-[160px] flex-1 space-y-1.5 text-[11px] leading-relaxed text-slate-600 dark:text-slate-300">
+    {!compact && <div className="min-w-[180px] flex-1 space-y-2 text-[13px] leading-relaxed text-slate-600 dark:text-slate-300">
       <b>Bay {bayCode(bay)} · bay 40 ft liên kết · {onboard.length} container · {formatNumber(onboard.reduce((sum,c)=>sum+c.weight,0),1)} t</b>
       {planIssues.length > 0 && <p className="rounded border border-red-500/40 bg-red-500/10 px-1.5 py-1 font-semibold text-red-600 dark:text-red-300">⚠ Lỗi Bay Plan: {planIssues.length} vị trí cần kiểm tra. {planIssues[0].message}</p>}
       <p>Bay {bayCode(bay)} gồm hai mặt cắt {slotBay({bay, feet:20, half:'bow'})} (nửa mũi) và {slotBay({bay, feet:20, half:'stern'})} (nửa lái). Nhìn từ lái về mũi. Mô hình có 10 hàng nên đường tâm nằm giữa Row 02 và Row 01, không có Row 00.</p>

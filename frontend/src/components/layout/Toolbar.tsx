@@ -8,7 +8,7 @@ import { formatNumber } from '../../utils/math';
 import { Katex } from '../math/Katex';
 import { Button } from '../ui';
 
-export function Toolbar({hidden,toggle}: {hidden:boolean;toggle:()=>void}) {
+export function Toolbar() {
   const dispatch = useAppDispatch();
   const settings = useAppSelector(selectSettings);
   const ship = useAppSelector(selectShip);
@@ -65,7 +65,6 @@ export function Toolbar({hidden,toggle}: {hidden:boolean;toggle:()=>void}) {
       </table>
 
       <div className="ml-auto flex flex-wrap items-center gap-1">
-        <Button size="sm" variant="outline" onClick={toggle}>{hidden ? "Hiện bảng" : "Ẩn bảng"}</Button>
         <Button size="sm" variant="ghost" onClick={() => dispatch(toggleWindow("generalArrangement"))}>Bố trí chung</Button>
         <Button size="sm" variant="ghost" onClick={() => dispatch(toggleWindow("dossierHub"))}>Hồ sơ</Button>
         <Button

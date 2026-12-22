@@ -11,6 +11,9 @@ import {
   displayRowNumber,
   rowCenterX,
   rowsForBay,
+  holdTierCapacity,
+  holdBaseTier,
+  holdSlotFits,
   tierLabel,
   type CargoContainer,
   type CargoZone,
@@ -53,7 +56,7 @@ export function dischargeOrder(port: PortId): number {
 
 /** Số tầng tối đa cho phép ở mỗi bay/vùng. */
 export function tierCapacity(bay: number, zone: CargoZone): number {
-  if (zone === 'hold') return MAX_HOLD_TIERS;
+  if (zone === 'hold') return holdTierCapacity(bay);
   return BAY_TIER_CAPS[bay] ?? 0;
 }
 
@@ -199,9 +202,10 @@ export function autoStow(items: CargoItem[], options: AutoStowOptions): AutoStow
       const need = sorted.filter((i) => i.port === port).length;
       let cap = 0;
       while (bay < BAY_CENTERS.length && cap < need) {
-        for (const zone of ['hold', 'deck'] as const) {
-          const [r0, r1] = rowsForBay(bay, zone);
-          cap += (r1 - r0 + 1) * tierCapacity(bay, zone);
+        const [d0, d1] = rowsForBay(bay, 'deck');
+        cap += (d1 - d0 + 1) * tierCapacity(bay, 'deck');
+        for (let row = 0; row < ROWS; row += 1) {
+          for (let tier = 0; tier < MAX_HOLD_TIERS; tier += 1) if (holdSlotFits(bay, row, tier)) cap += 1;
         }
         bayOwner.set(bay, port);
         bay += 1;
@@ -235,7 +239,11 @@ export function autoStow(items: CargoItem[], options: AutoStowOptions): AutoStow
         if (options.longBias === 'aft' && bay >= BAY_CENTERS.length / 2) continue;
         const [r0, r1] = rowsForBay(bay, level.zone);
         for (let row = r0; row <= r1; row += 1) {
-          if ((height.get(key(bay, row, level.zone)) ?? 0) !== level.tier) continue;
+          // Hầm: chồng bắt đầu ở tầng đáy lọt vỏ tàu và chỉ dùng ô lọt vỏ.
+          const base = level.zone === 'hold' ? holdBaseTier(bay, row) : 0;
+          if (base < 0) continue;
+          if ((height.get(key(bay, row, level.zone)) ?? base) !== level.tier) continue;
+          if (level.zone === 'hold' && !holdSlotFits(bay, row, level.tier)) continue;
           const x = BAY_CENTERS[bay] + LPP / 2;
           const y = rowCenterX(row);
           // Thiên lệch (bài học): chỉ dùng các hàng ở một mạn.

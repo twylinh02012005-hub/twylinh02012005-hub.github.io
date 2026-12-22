@@ -40,3 +40,14 @@
 .readings h3{font-weight:700;font-size:12px}
 .readings .criterion{border-top:1px solid #8499b533;padding-top:7px}
 .readings .criterion small{font-variant-numeric:tabular-nums}
+
+/* Đồng bộ giao diện: cột bên dùng nền ứng dụng, thẻ giống các bảng nổi (bo 12px, viền mờ). */
+.console,.dark .console{background:transparent}
+.console-card{border-radius:12px;border-color:#cbd5e199;background:#fff;box-shadow:0 1px 2px #0f172a0d}
+.dark .console-card{background:#0f172a99;border-color:#ffffff1a}
+
+/* Tiêu đề thẻ xổ/thu — `button.` để thắng quy tắc nút chung của .console */
+.console button.fold-head{display:flex;align-items:center;justify-content:space-between;gap:8px;width:100%;min-width:0;padding:2px 0;border:0;border-radius:0;background:none;text-align:left;color:inherit}
+.console button.fold-head:hover{background:none;color:#0891b2}
+.dark .console button.fold-head:hover{color:#67e8f9}
+.console .fold-head h2,.console.readings .fold-head h2{margin:0;padding:0;border:0;font-size:13px;font-weight:700;letter-spacing:0;text-transform:none;color:inherit}

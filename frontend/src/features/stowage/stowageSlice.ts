@@ -8,7 +8,8 @@ import {
   initialStow,
   nextContainerId,
   rowsForBay,
-  stackHeight,
+  holdBaseTier,
+  holdSlotFits,
   topContainer,
   type CargoContainer,
   type CargoZone,
@@ -115,16 +116,22 @@ export function placementTier(items: CargoContainer[], bay: number, row: number,
   const [start, end] = rowsForBay(bay, zone);
   if (row < start || row > end) return -1;
   if (zone === 'hold' && items.some(c => c.bay === bay && c.zone === 'deck')) return -1;
+  // Trong hầm, chồng hàng bắt đầu ở tầng đáy lọt vỏ tàu (có thể cao hơn 02 ở hai đầu tàu).
+  const footprint = feet === 20 ? half : undefined;
+  const base = zone === 'hold' ? holdBaseTier(bay, row, footprint) : 0;
+  if (base < 0) return -1;
   const top = topContainer(items, bay, row, zone, half);
-  const tier = top ? top.tier + 1 : 0;
+  const tier = top ? top.tier + 1 : base;
   if (tier >= tierCapacity(bay, zone)) return -1;
+  if (zone === 'hold' && !holdSlotFits(bay, row, tier, footprint)) return -1;
   if (feet === 20 && top && top.feet !== 20) return -1;
   if (feet === 40) {
     const otherHalf = half === 'bow' ? 'stern' : 'bow';
-    if (tier !== stackHeight(items, bay, row, zone, otherHalf)) return -1;
-    // 40 ft chỉ được đặt khi cả hai điểm đỡ cùng tầng đều hợp lệ.
+    const otherTop = topContainer(items, bay, row, zone, otherHalf);
+    if (tier !== (otherTop ? otherTop.tier + 1 : base)) return -1;
+    // 40 ft chỉ được đặt khi cả hai điểm đỡ cùng tầng đều hợp lệ (trừ khi tựa đáy hầm).
     const supportTier = tier - 1;
-    if (supportTier >= 0) {
+    if (supportTier >= base) {
       const support = items.filter(c => c.bay === bay && c.row === row && c.zone === zone && c.tier === supportTier);
       const bow = support.find(c => occupies(c, 'bow'));
       const stern = support.find(c => occupies(c, 'stern'));

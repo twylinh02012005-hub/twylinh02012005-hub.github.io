@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState, type PointerEvent as ReactPointerEvent, type ReactNode } from 'react';
 import { useAppDispatch, useAppSelector } from '../../app/hooks';
 import { selectStowage, setCargoOptions, setFocusedBay, setPlanMode } from '../../features/stowage/stowageSlice';
 import { BAY_CENTERS } from '../../services/stowage';
@@ -22,7 +22,8 @@ const TABS = [
 
 type TabId = (typeof TABS)[number]['id'];
 
-export function BottomDock() {
+/** `floating`: hiển thị trong khung nổi (cao theo khung chứa). `leading`: phần tử đặt đầu thanh tab, vd. nút đóng. */
+export function BottomDock({ floating = false, leading }: { floating?: boolean; leading?: ReactNode } = {}) {
   const dispatch = useAppDispatch();
   const [tab, setTab] = useState<TabId>('bay');
   const [selectedBay, setSelectedBay] = useState(BAY_CENTERS.length - 1);
@@ -36,8 +37,65 @@ export function BottomDock() {
     if (focusBay !== undefined) setSelectedBay(focusBay);
   }, [stowage.selectedId, focusBay]);
 
+  // Kéo mép trên để đổi chiều cao khung (null = chiều cao mặc định theo tab).
+  const sectionRef = useRef<HTMLElement>(null);
+  const [customHeight, setCustomHeight] = useState<number | null>(null);
+  const drag = useRef<{ startY: number; startHeight: number } | null>(null);
+  const onResizeStart = (event: ReactPointerEvent<HTMLDivElement>) => {
+    if (!sectionRef.current) return;
+    event.preventDefault();
+    event.currentTarget.setPointerCapture(event.pointerId);
+    drag.current = { startY: event.clientY, startHeight: sectionRef.current.getBoundingClientRect().height };
+  };
+  const onResizeMove = (event: ReactPointerEvent<HTMLDivElement>) => {
+    if (!drag.current) return;
+    const max = Math.max(160, window.innerHeight - 160);
+    const next = drag.current.startHeight - (event.clientY - drag.current.startY);
+    setCustomHeight(Math.round(Math.min(max, Math.max(44, next))));
+  };
+  const onResizeEnd = () => { drag.current = null; };
+
+  const defaultHeight = tab === "bay" ? (expanded ? "min(64vh, 510px)" : "clamp(215px, 39vh, 425px)") : (tab === 'gz' || tab === 'weather' ? "clamp(240px,32vh,360px)" : "clamp(180px,34vh,380px)");
+
   return (
-    <section style={{height: tab === "bay" ? (expanded ? "min(64vh, 510px)" : "clamp(215px, 39vh, 425px)") : (tab === 'gz' || tab === 'weather' ? "clamp(240px,32vh,360px)" : "clamp(180px,34vh,380px)")}} className="flex shrink-0 flex-col border-t border-slate-200 bg-white/95 dark:border-white/10 dark:bg-slate-950/95">
+    <section ref={sectionRef} style={floating ? {height: '100%'} : {height: customHeight ?? defaultHeight}} className={floating ? 'flex min-h-0 flex-row' : 'relative flex shrink-0 flex-col border-t border-slate-200 bg-white/95 dark:border-white/10 dark:bg-slate-950/95'}>
+      {!floating && (
+        <div
+          role="separator"
+          aria-orientation="horizontal"
+          aria-label="Kéo để đổi chiều cao bảng"
+          title="Kéo lên/xuống để đổi chiều cao · Bấm đúp để trả về mặc định"
+          onPointerDown={onResizeStart}
+          onPointerMove={onResizeMove}
+          onPointerUp={onResizeEnd}
+          onPointerCancel={onResizeEnd}
+          onDoubleClick={() => setCustomHeight(null)}
+          className="group absolute inset-x-0 -top-2.5 z-10 flex h-5 cursor-row-resize touch-none items-center justify-center hover:bg-cyan-500/10 active:bg-cyan-500/15"
+        >
+          <span className="h-1.5 w-20 rounded-full bg-slate-400/70 shadow-sm transition-colors group-hover:bg-cyan-500 group-active:bg-cyan-500" />
+        </div>
+      )}
+      {floating ? (
+        // Khung nổi: danh sách tab xếp dọc bên trái, nút đóng ở trên cùng.
+        <nav aria-label="Bảng tính toán" className="flex w-44 shrink-0 flex-col overflow-y-auto border-r border-slate-200 dark:border-white/10">
+          {leading && <div className="flex h-10 shrink-0 border-b border-slate-200 dark:border-white/10">{leading}</div>}
+          {TABS.map((item) => (
+            <button
+              key={item.id}
+              type="button"
+              aria-current={tab === item.id ? 'page' : undefined}
+              onClick={() => setTab(item.id)}
+              className={`shrink-0 border-l-2 px-3 py-2.5 text-left text-[13px] font-medium transition-colors ${
+                tab === item.id
+                  ? 'border-sky-500 bg-sky-500/10 text-slate-800 dark:text-slate-100'
+                  : 'border-transparent text-slate-500 hover:bg-slate-500/5 hover:text-slate-700 dark:text-slate-400 dark:hover:text-slate-200'
+              }`}
+            >
+              {item.label}
+            </button>
+          ))}
+        </nav>
+      ) : (
       <div className="flex shrink-0 items-center gap-1 overflow-x-auto border-b border-slate-200 px-3 dark:border-white/10">
         {TABS.map((item) => (
           <button
@@ -54,6 +112,7 @@ export function BottomDock() {
           </button>
         ))}
       </div>
+      )}
       <div className="min-h-0 flex-1 overflow-auto p-3">
         {tab === 'bay' ? (
           <div className="space-y-2">
@@ -92,7 +151,7 @@ export function BottomDock() {
                   {bayCode(bay)}
                 </button>
               ))}
-              <button className="ml-auto text-xs text-cyan-600 dark:text-cyan-300" onClick={()=>setExpanded(!expanded)}>{expanded?'Thu gọn':'Mở rộng'}</button>
+              <button className="ml-auto text-xs text-cyan-600 dark:text-cyan-300" onClick={()=>{ setExpanded(!expanded); setCustomHeight(null); }}>{expanded?'Thu gọn':'Mở rộng'}</button>
             </div>
             <BayDiagram bay={selectedBay} />
           </div>

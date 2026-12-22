@@ -1,5 +1,5 @@
 import { useMemo, useState } from 'react';
-import { CheckCircle2, CircleAlert, CircleDashed } from 'lucide-react';
+import { CheckCircle2, ChevronDown, CircleAlert, CircleDashed } from 'lucide-react';
 import { useAppDispatch, useAppSelector } from '../../app/hooks';
 import * as plan from '../../features/stowage/stowageSlice';
 import { selectDossier } from '../../features/dossier/dossierSlice';
@@ -17,7 +17,23 @@ const EXTRA_SCENARIOS = LESSONS
   .filter(l => ['fresh-water', 'voyage', 'bay-plan', 'practical-plan'].includes(l.id))
   .map(l => ({ ...l, title: l.title.replace(/^Bài\s+\d+\s+—\s*/, '') }));
 
-export function Controls() {
+/** Thẻ có tiêu đề bấm để xổ/thu nội dung. `bare`: chỉ hiện khung thẻ, không có tiêu đề (dùng trong bảng nổi theo tab). */
+function Fold({ title, bare = false, children }: { title: string; bare?: boolean; children: React.ReactNode }) {
+  const [open, setOpen] = useState(true);
+  if (bare) return <section className="console-card">{children}</section>;
+  return <section className="console-card">
+    <button type="button" className="fold-head" aria-expanded={open} onClick={() => setOpen(!open)}>
+      <h2>{title}</h2>
+      <ChevronDown className={'size-4 shrink-0 opacity-60 transition-transform '+(open ? '' : '-rotate-90')}/>
+    </button>
+    {open && children}
+  </section>;
+}
+
+export type ControlsTab = 'ops' | 'scenario' | 'crane' | 'water';
+
+export function Controls({ tab, className = '' }: { tab?: ControlsTab; className?: string } = {}) {
+  const show = (key: ControlsTab) => !tab || tab === key;
   const dispatch = useAppDispatch();
   const s = useAppSelector(plan.selectStowage);
   const {randomWeight:random, placement:zone, observing:observe} = s;
@@ -95,9 +111,8 @@ export function Controls() {
     persist([item, ...savedPlans].slice(0, 10));
     dispatch(plan.setNotice(`Đã lưu phương án "${name}" trong chương trình.`));
   }
-  return <aside className="console">
-    <section className="console-card">
-    <h2>Thao tác</h2>
+  return <aside className={'console '+className}>
+    {show('ops') && <Fold title="Thao tác" bare={!!tab}>
     <div className="strip"><button onClick={()=>dispatch(plan.undo())} disabled={!s.history.length} className="disabled:opacity-45" title="Hoàn tác thao tác trước">↶ Hoàn tác</button></div>
     <div className="strip">{(['add','remove','view'] as const).map((mode,i)=>
       <button key={mode} aria-pressed={observe?mode==='view':s.mode===mode} onClick={()=>{
@@ -128,12 +143,11 @@ export function Controls() {
     <button className="primary" onClick={load}>+ Xếp một container</button>
     <button onClick={()=>dispatch(openWindow('stowagePlan'))}>Chọn vị trí trên sơ đồ</button>
     </>}
-    </section>
-    <h2>Kịch bản</h2>
+    </Fold>}
+    {show('scenario') && <Fold title="Kịch bản" bare={!!tab}>
     <select aria-label="Kịch bản" value={selectedScenarioId} onChange={e=>select(e.target.value)}>
       <optgroup label="Tình huống ổn định">{SCENARIOS.map(item=><option key={item.id} value={item.id}>{item.title}</option>)}{EXTRA_SCENARIOS.map(item=><option key={item.id} value={item.id}>{item.title}</option>)}</optgroup>
     </select>
-    <section className="console-card">
     <div className="rounded-md border border-cyan-600/25 bg-cyan-500/5 px-2.5 py-2 leading-relaxed">
       <p>{scenario.goal}</p>
       <p className="mt-1 text-[11px] font-medium tabular-nums text-cyan-700 dark:text-cyan-300">
@@ -156,7 +170,8 @@ export function Controls() {
     </div>
     {active && <small>Kịch bản gốc · {active.title}</small>}
     {active && <small>Chi tiết mức đầy từng két nằm trong tab Két và nước dằn.</small>}
-    <h2>Tốc độ cần cẩu</h2>
+    </Fold>}
+    {show('crane') && <Fold title="Tốc độ cần cẩu" bare={!!tab}>
     <label className="flex cursor-pointer items-center gap-2">
       <input type="checkbox" checked={s.craneEnabled} disabled={!!s.lift}
         onChange={e=>dispatch(plan.enableCrane(e.target.checked))}/>
@@ -172,7 +187,8 @@ export function Controls() {
       <button onClick={()=>dispatch(plan.completeCrane())}>Hoàn thành lượt cẩu</button>
       <button onClick={()=>dispatch(plan.pauseCrane())}>{s.lift.paused?'Tiếp tục':'Tạm dừng'}</button>
     </>}
-    <h2>Vùng nước tại cảng</h2>
+    </Fold>}
+    {show('water') && <Fold title="Vùng nước tại cảng" bare={!!tab}>
     <label>Tỷ trọng (t/m³)<select value={s.density} onChange={e=>dispatch(plan.setDensity(+e.target.value))}>
     {[1.025,1.012,1,...(![1.025,1.012,1].includes(s.density)?[s.density]:[])].map((v,i)=><option key={v} value={v}>{['Biển','Lợ','Ngọt','Tùy chỉnh'][i]} · {v}</option>)}</select></label>
     <label>Độ sâu cầu bến (m)
@@ -199,16 +215,19 @@ export function Controls() {
         ))}
       </div>
     )}
-    </section>
+    </Fold>}
   </aside>;
 }
 
-export function Readings(){
+export type ReadingsTab = 'draft' | 'stability' | 'weight' | 'safety';
+
+export function Readings({ tab, className = 'hidden lg:flex' }: { tab?: ReadingsTab; className?: string } = {}){
+  const show = (key: ReadingsTab) => !tab || tab === key;
   const d=useAppSelector(selectDossier);
   const s=useAppSelector(plan.selectStowage);
   const dispatch=useAppDispatch();
   const o=d.ops;
-  if(!o) return <aside className="console hidden lg:flex">Đang tính trạng thái tải…</aside>;
+  if(!o) return <aside className={'console '+className}>Đang tính trạng thái tải…</aside>;
   const y=(t:number)=>76-4*t;
   const fmt = (value:number, digits=2) => Number.isFinite(value)
     ? value.toLocaleString('vi-VN',{minimumFractionDigits:digits, maximumFractionDigits:digits}) : '—';
@@ -279,7 +298,8 @@ export function Readings(){
     ...(unsafeScenario ? ['Kịch bản được đánh dấu Sai, chỉ dùng để học và kiểm tra lỗi.'] : []),
   ];
 
-  return <aside className="console readings hidden lg:flex">
+  return <aside className={'console readings '+className}>
+    {show('draft') && <Fold title="Mớn nước" bare={!!tab}>
     {statusCard()}
     <svg viewBox="0 0 250 90" className="w-full shrink-0" fill="currentColor">
       <path d="M20 70 A55 55 0 0 1 130 70" fill="none" stroke="#64748b" strokeWidth="5" strokeDasharray="2 5"/>
@@ -289,7 +309,6 @@ export function Readings(){
       <text x="151" y="25">Nghiêng</text><text x="151" y="42" fontWeight="700">{fmt(o.heelDeg)}°</text>
       <text x="151" y="65">Chúi {o.trimByStern>=0?'lái':'mũi'}</text><text x="151" y="82" fontWeight="700">{fmt(Math.abs(o.trimByStern))} m</text>
     </svg>
-    <h2>Mớn nước</h2>
     <svg viewBox="0 0 250 88" className="w-full shrink-0">
       <path d="M8 28H24V8H49V28H209V20H244L223 68Q220 76 204 76H43L8 49Z" fill="#64748b33" stroke="currentColor"/>
       {deckCargoByBay.map(({ bay, tiers }, index) => {
@@ -326,7 +345,8 @@ export function Readings(){
     {row('Khoảng nước dưới ki', d.clearance === null ? '—' :
       <span className={d.clearance <= 0 ? 'text-red-500' : ''}>{fmt(d.clearance)} m</span>)}
     <small>{d.clearance !== null && d.clearance <= 0 ? 'Chạm đáy mô phỏng. ' : ''}Tính từ điểm thấp nhất của vỏ tàu đến đáy phẳng giả định.</small>
-    <h2>Ổn định</h2>
+    </Fold>}
+    {show('stability') && <Fold title="Ổn định" bare={!!tab}>
     <div className="flex items-center gap-3">
       <strong className={'text-3xl tabular-nums '+(o.gm>=0.15?'text-emerald-600 dark:text-emerald-400':'text-amber-500')}>{fmt(o.gm)} m</strong>
       <small className="flex-1">GM đã hiệu chỉnh mặt thoáng</small>
@@ -340,7 +360,8 @@ export function Readings(){
     {row('GZ lớn nhất',maxGz && angle ? fmt(maxGz.value)+' m ở '+fmt(angle.value,1)+'°':'—')}
     {row('Hệ số K thời tiết (IMO 2.3)',weather ? fmt(weather.k,3) : '—')}
     {row('K tra bảng / hiệu chỉnh hàng boong',weather ? fmt(weather.kBase,3)+' / '+fmt(weather.kCargoFactor,3) : '—')}
-    <h2>Trọng lượng</h2>
+    </Fold>}
+    {show('weight') && <Fold title="Trọng lượng" bare={!!tab}>
     {row('Lượng chiếm nước Δ',fmt(o.displacement,0)+' t')}
     {row('Trọng tải (DWT)',fmt(o.displacement-LIGHTSHIP.weight,0)+' t')}
     {row('Container',count20+' × 20′, '+(s.containers.length-count20)+' × 40′ ('+o.cargoTeu+' TEU)')}
@@ -351,23 +372,25 @@ export function Readings(){
     <details><summary>Container theo cảng · {o.cargoTeu} TEU</summary>
     {PORTS.map(p=><div key={p.id}><i style={{background:p.color}}/>{p.name}<b>{s.containers.filter(c=>c.port===p.id).length}</b></div>)}
     </details>
-    <section className="check-list !mt-2">
-      <h2 className="!m-0 !border-0 !p-0">Kiểm tra an toàn</h2>
+    </Fold>}
+    {show('safety') && <>
+    <Fold title="Kiểm tra an toàn">
       <ul className="space-y-1 text-[11px]">
         {failedCriteria.length > 0 && <li className="text-slate-900 dark:text-slate-100"><span className="text-rose-600">●</span> Không đạt {failedCriteria.length}/{d.criteria.length} tiêu chuẩn ổn định IMO (xem tab Đường cong GZ).</li>}
         {Math.abs(o.heelDeg) >= 1.5 && <li className="text-slate-900 dark:text-slate-100"><span className="text-amber-600">●</span> Góc nghiêng {fmt(Math.abs(o.heelDeg), 1)}°: nên cân bằng bằng két chống nghiêng.</li>}
         {maxDraft > design && <li className="text-slate-900 dark:text-slate-100"><span className="text-rose-600">●</span> Mớn lớn nhất {fmt(maxDraft)} m vượt mớn thiết kế {fmt(design)} m.</li>}
         {d.clearance !== null && d.clearance <= 0 && <li className="text-slate-900 dark:text-slate-100"><span className="text-rose-600">●</span> Khoảng nước dưới ky không đủ, nguy cơ chạm đáy mô phỏng.</li>}
+        {failedCriteria.length === 0 && Math.abs(o.heelDeg) < 1.5 && maxDraft <= design && !(d.clearance !== null && d.clearance <= 0) &&
+          <li className="text-emerald-700 dark:text-emerald-400">● Không có cảnh báo chung.</li>}
       </ul>
-    </section>
+    </Fold>
     {detailWarnings.length > 0 && <section role="alert" className="rounded-md border border-rose-300/60 bg-rose-500/10 px-3 py-2 text-rose-700 dark:border-rose-400/30 dark:text-rose-300">
       <p className="text-xs font-semibold">⚠ Cảnh báo chi tiết: {detailWarnings.length} lỗi cần xử lý</p>
       <ul className="mt-1 list-disc space-y-0.5 pl-4 text-[11px] leading-snug">
         {detailWarnings.map((warning, index) => <li key={`${index}-${warning}`}>{warning}</li>)}
       </ul>
     </section>}
-    <section className="check-list">
-      <h3>Tiêu chuẩn ổn định · IMO 2.2</h3>
+    <Fold title="Tiêu chuẩn ổn định · IMO 2.2">
       {row('Số tiêu chí đạt',d.criteria.length ? d.criteria.filter(c=>c.pass).length+' / '+d.criteria.length : '—')}
       {d.criteria.map(c=>{
         const digits = c.unit==='m·rad'?3:c.unit==='°'?1:2;
@@ -376,9 +399,8 @@ export function Readings(){
           <small>{fmt(c.value,digits)} {c.unit} · Yêu cầu ≥ {fmt(c.required,digits)} {c.unit}</small>
         </div>;
       })}
-    </section>
-    <section className="check-list">
-    <h3>Tiêu chuẩn thời tiết · IMO 2.3</h3>
+    </Fold>
+    <Fold title="Tiêu chuẩn thời tiết · IMO 2.3">
     {row('Kết quả mô phỏng',status(weather?.pass))}
     {weather && <>
       {row('Áp suất gió',fmt(weather.windPressure,0)+' N/m²')}
@@ -391,7 +413,8 @@ export function Readings(){
       {row('Diện tích hồi phục b',fmt(weather.areaB,3)+' m·rad')}
       <small>Điều kiện đạt khi φ₀ không vượt giới hạn và b ≥ a.</small>
     </>}
-    </section>
+    </Fold>
     <button onClick={()=>dispatch(openWindow('loadingStability'))}>Xem chi tiết tính toán</button>
+    </>}
   </aside>;
 }

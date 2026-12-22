@@ -1,6 +1,6 @@
 import { mulberry32 } from '../utils/math';
 import { tierCapacity } from './autoStow';
-import { BAY_CENTERS, ROWS, rowsForBay, type CargoContainer, type CargoZone, type PortId } from './stowage';
+import { BAY_CENTERS, holdColumn, holdSlotFits, ROWS, rowsForBay, type CargoContainer, type CargoZone, type PortId } from './stowage';
 import { TANKS, totalCapacity } from './tanks';
 
 export const SCENARIOS = [
@@ -61,11 +61,14 @@ function makeStacks(id: CargoCase) {
         if (right>last) continue;
         const rows = id === 'list' && zone === 'deck' ? [right] : [left,right];
         // Cả chồng dùng cùng cỡ để hai nửa có mặt đỡ ngang nhau.
-        const feet = random() < .55 ? 40 : 20;
+        let feet: 20 | 40 = random() < .55 ? 40 : 20;
+        // Hầm sát mũi: hai nửa bay có đáy chồng khác nhau, chỉ xếp được 20 ft.
+        if (zone === 'hold' && !holdColumn(bay,left) && holdColumn(bay,left,'stern')) feet = 20;
         const halves = feet === 20 ? ['bow','stern'] as const : [undefined];
         for (let tier=0; tier<levels; tier++) {
           const port: PortId = zone === 'hold' ? (tier<2 ? 'hongkong' : 'haiphong') : (tier ? 'danang' : 'haiphong');
           for (const half of halves) {
+            if (zone === 'hold' && !holdSlotFits(bay,left,tier,half)) continue;
             const fraction = (levels-tier-1+random())/levels;
             // Bay sát lầu không xếp boong. Tăng tải về lái để bù mômen trên thân SV Feeder.
             const trimFactor = id === 'good' ? 1 + .14*(3.5-bay) : 1;

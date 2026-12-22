@@ -1,5 +1,5 @@
 import { positionCode, tierCapacity } from './autoStow';
-import { occupies, rowsForBay, type CargoContainer } from './stowage';
+import { holdBaseTier, holdSlotFits, occupies, rowsForBay, type CargoContainer } from './stowage';
 
 export interface BayPlanIssue {
   code: string;
@@ -30,6 +30,10 @@ export function validateBayPlan(containers: CargoContainer[]): BayPlanIssue[] {
     // trực tiếp với số tầng tối đa.
     const [rowStart, rowEnd] = rowsForBay(c.bay, c.zone);
     if (c.row < rowStart || c.row > rowEnd) add('row', `${code} nằm ngoài hàng cho phép của Bay`, [c.id]);
+    const footprint = c.feet === 20 ? (c.half ?? 'bow') : undefined;
+    if (c.zone === 'hold' && !holdSlotFits(c.bay, c.row, c.tier, footprint)) add('hull', `${code} nằm ngoài vỏ tàu`, [c.id]);
+    // Chồng hầm ở hai đầu tàu tựa lên đáy hầm từ tầng cao hơn 02.
+    const base = c.zone === 'hold' ? Math.max(0, holdBaseTier(c.bay, c.row, footprint)) : 0;
     if (c.tier >= tierCapacity(c.bay, c.zone)) add('tier', `${code} vượt sức chứa tầng của Bay`, [c.id]);
     if ((bay % 2 === 1) !== (c.feet === 20)) add('size-bay', `${code} sai quan hệ Bay lẻ 20 ft / Bay chẵn 40 ft`, [c.id]);
 
@@ -37,7 +41,7 @@ export function validateBayPlan(containers: CargoContainer[]): BayPlanIssue[] {
     if (sameTier.some(x => x.feet !== c.feet)) {
       add('mixed-tier', `${code} trộn 20 ft và 40 ft trong cùng tầng`, sameTier.map(x => x.id));
     }
-    if (c.tier > 0) {
+    if (c.tier > base) {
       const support = at(c, c.tier - 1);
       if (c.feet === 40) {
         const bow = support.find(x => occupies(x, 'bow'));

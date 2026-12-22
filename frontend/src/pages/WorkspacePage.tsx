@@ -19,6 +19,12 @@ import { useHydrostatics } from '../hooks/useHydrostatics';
 import { useShipDossier } from '../hooks/useShipDossier';
 import { useShipPointCloud } from '../hooks/useShipPointCloud';
 
+/** Ngữ cảnh do MainLayout truyền xuống: chế độ phóng to khung 3D (ẩn các bảng). */
+export interface WorkspaceContext {
+  hidden: boolean;
+  toggleHidden: () => void;
+}
+
 export function WorkspacePage() {
   const dispatch = useAppDispatch();
   const settings = useAppSelector(selectSettings);
@@ -94,7 +100,7 @@ export function WorkspacePage() {
   );
 
   const ops = dossier.ops;
-  const hidden = useOutletContext<boolean>();
+  const { hidden, toggleHidden } = useOutletContext<WorkspaceContext>();
   const sinkY = ops ? settings.draft - ops.draftMid : 0;
   const trimRad = ops ? Math.atan(ops.tanTrim) : 0;
   const heelRad = ops ? -Math.atan(ops.tanHeel) : 0;
@@ -133,6 +139,8 @@ export function WorkspacePage() {
           trimRad={trimRad}
           heelRad={heelRad}
           waterlineDraft={ops ? ops.draftMid : settings.draft}
+          maximized={hidden}
+          onToggleMaximize={toggleHidden}
         />
       </div>
       <div hidden={hidden}><BottomDock /></div>

@@ -1,5 +1,5 @@
-import { Box, Loader2, Waves, TriangleAlert } from 'lucide-react';
-import { useRef } from 'react';
+import { Box, Loader2, Maximize2, Minimize2, Waves, TriangleAlert, Video, X } from 'lucide-react';
+import { useRef, useState } from 'react';
 import type { Object3D } from 'three';
 import { useAppDispatch, useAppSelector } from '../../app/hooks';
 import { selectSettings, updateSettings } from '../../features/settings/settingsSlice';
@@ -20,11 +20,15 @@ export interface ShipViewerProps {
   trimRad: number;
   heelRad: number;
   waterlineDraft: number;
+  /** Khung 3D đang phóng to (các bảng bên bị ẩn). */
+  maximized?: boolean;
+  onToggleMaximize?: () => void;
 }
 
-export function ShipViewer({ deckYAt, ship, cloud, loading, error, sinkY, trimRad, heelRad, waterlineDraft }: ShipViewerProps) {
+export function ShipViewer({ deckYAt, ship, cloud, loading, error, sinkY, trimRad, heelRad, waterlineDraft, maximized = false, onToggleMaximize }: ShipViewerProps) {
   const containerRef = useRef<HTMLDivElement>(null);
   const settings = useAppSelector(selectSettings);
+  const [viewsOpen, setViewsOpen] = useState(false);
 
   const dispatch = useAppDispatch();
   const { setView } = useShipViewer(containerRef, {
@@ -51,6 +55,17 @@ export function ShipViewer({ deckYAt, ship, cloud, loading, error, sinkY, trimRa
       <div ref={containerRef} className="absolute inset-0" />
 
       <div className="pointer-events-none absolute inset-x-0 top-0 flex justify-end p-3">
+        {!viewsOpen ? (
+          <button
+            type="button"
+            onClick={() => setViewsOpen(true)}
+            aria-label="Hiện thanh góc nhìn"
+            title="Góc nhìn"
+            className="pointer-events-auto grid size-10 place-items-center rounded-xl border border-slate-300/60 bg-white/90 text-slate-700 shadow-sm backdrop-blur hover:bg-cyan-500/15 focus-visible:ring-2 focus-visible:ring-cyan-500 dark:border-white/10 dark:bg-slate-950/80 dark:text-slate-200"
+          >
+            <Video className="size-5" />
+          </button>
+        ) : (
         <div role="group" aria-label="Góc nhìn tàu" className="pointer-events-auto flex flex-wrap rounded-xl border border-slate-300/60 bg-white/90 p-1 text-slate-700 shadow-sm backdrop-blur dark:border-white/10 dark:bg-slate-950/80 dark:text-slate-200">
           {views.map(([id, label]) => (
             <button
@@ -68,7 +83,17 @@ export function ShipViewer({ deckYAt, ship, cloud, loading, error, sinkY, trimRa
               {label}
             </button>
           ))}
+          <button
+            type="button"
+            onClick={() => setViewsOpen(false)}
+            aria-label="Ẩn thanh góc nhìn"
+            title="Ẩn thanh góc nhìn"
+            className="ml-1 grid place-items-center rounded-lg border-l border-slate-300/60 px-2 py-2 text-slate-500 hover:bg-cyan-500/15 hover:text-slate-800 focus-visible:ring-2 focus-visible:ring-cyan-500 dark:border-white/10 dark:hover:text-white"
+          >
+            <X className="size-4" />
+          </button>
         </div>
+        )}
       </div>
 
       <div className="pointer-events-none absolute inset-x-0 bottom-0 flex items-end gap-3 p-3 text-[11px] text-slate-400">
@@ -76,6 +101,19 @@ export function ShipViewer({ deckYAt, ship, cloud, loading, error, sinkY, trimRa
           Rê chuột để xem ô · Bấm để xếp/dỡ · Kéo để xoay · Cuộn để zoom
         </span>
       </div>
+
+      {onToggleMaximize && (
+        <button
+          type="button"
+          onClick={onToggleMaximize}
+          aria-pressed={maximized}
+          aria-label={maximized ? 'Thu nhỏ khung 3D, hiện các bảng' : 'Phóng to khung 3D, ẩn các bảng'}
+          title={maximized ? 'Thu nhỏ (hiện các bảng)' : 'Phóng to (ẩn các bảng)'}
+          className="absolute bottom-2 right-2 z-20 grid size-7 place-items-center rounded-md text-white/80 drop-shadow-[0_1px_2px_rgba(0,0,0,0.6)] transition-colors hover:bg-black/20 hover:text-white focus-visible:ring-2 focus-visible:ring-cyan-400"
+        >
+          {maximized ? <Minimize2 className="size-4" /> : <Maximize2 className="size-4" />}
+        </button>
+      )}
 
       {(loading || error) && (
         <div className="absolute inset-0 grid place-items-center bg-slate-950/35 backdrop-blur-[2px]">

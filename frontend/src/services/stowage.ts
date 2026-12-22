@@ -87,8 +87,8 @@ export const ROWS = 10;
 export const ROW_PITCH = 2.5;
 export const TIER_PITCH = 2.62;
 export const MAX_DECK_TIERS = 5;
-// Năm tầng hầm hiển thị theo Bay Plan tham chiếu: 02, 04, 06, 08, 10.
-export const MAX_HOLD_TIERS = 4;
+// Năm tầng hầm theo Bay Plan tham chiếu: 02, 04, 06, 08, 10 (tầng 10 nằm trong thành miệng hầm).
+export const MAX_HOLD_TIERS = 5;
 export const CONT_40 = { w: 2.44, h: 2.59, l: 12.2 };
 export const LPP = 140;
 export const HOLD_TANK_TOP_Y = 2.3;
@@ -113,6 +113,70 @@ export function portForBay(bay: number): PortId {
   return 'hongkong';
 }
 
+/**
+ * Ô hầm lọt vỏ tàu, lấy từ mô hình 3D (buildFeederHull): một ô hợp lệ khi bốn góc
+ * container (đáy và đỉnh, ba điểm dọc nửa bay) đều nằm trong mặt cắt vỏ.
+ * Mỗi nửa bay là 5 dòng từ tầng 10 (trên) xuống tầng 02 (dưới); ký tự thứ i là Row
+ * nội bộ i (0 = mạn trái ngoài cùng), '#' = lọt vỏ. Ở hai đầu tàu đáy vỏ thu hẹp nên
+ * chồng hàng bắt đầu cao hơn và tầng dưới hẹp hơn tầng trên, giống Bay Plan tham chiếu.
+ * Tạo lại bảng này nếu đổi vỏ tàu hoặc kích thước container.
+ */
+const HOLD_GRID: Record<BayHalf, string[]>[] = [
+  { bow: ['..........', '##########', '##########', '.########.', '.########.'],
+    stern: ['..........', '##########', '##########', '.########.', '.########.'] }, // bay 0 · Bay 30
+  { bow: ['##########', '##########', '##########', '.########.', '.########.'],
+    stern: ['##########', '##########', '##########', '.########.', '.########.'] }, // bay 1 · Bay 26
+  { bow: ['##########', '##########', '##########', '.########.', '.########.'],
+    stern: ['##########', '##########', '##########', '.########.', '.########.'] }, // bay 2 · Bay 22
+  { bow: ['##########', '##########', '##########', '.########.', '.########.'],
+    stern: ['##########', '##########', '##########', '.########.', '.########.'] }, // bay 3 · Bay 18
+  { bow: ['##########', '##########', '##########', '.########.', '.########.'],
+    stern: ['##########', '##########', '##########', '.########.', '.########.'] }, // bay 4 · Bay 14
+  { bow: ['.########.', '.########.', '.########.', '.########.', '.########.'],
+    stern: ['.########.', '##########', '.########.', '.########.', '.########.'] }, // bay 5 · Bay 10
+  { bow: ['.########.', '.########.', '.########.', '.########.', '.########.'],
+    stern: ['.########.', '.########.', '.########.', '.########.', '.########.'] }, // bay 6 · Bay 6
+  { bow: ['..######..', '..######..', '...####...', '...####...', '..........'],
+    stern: ['.########.', '.########.', '.########.', '..######..', '..######..'] }, // bay 7 · Bay 2
+];
+
+function holdFits(bay: number, row: number, tier: number, half: BayHalf): boolean {
+  return HOLD_GRID[bay]?.[half][MAX_HOLD_TIERS - 1 - tier]?.[row] === '#';
+}
+
+/**
+ * Dải tầng [đáy, đỉnh] của chồng hàng trong hầm tại một hàng: đáy là tầng thấp nhất lọt vỏ
+ * (hàng tựa lên đáy hầm/két hông), đỉnh là tầng liên tục cao nhất phía trên.
+ * Bỏ trống `half` để lấy chồng 40 ft (phủ cả hai nửa): hai nửa phải cùng tầng đáy
+ * để container 40 ft có đủ hai điểm đỡ.
+ */
+export function holdColumn(bay: number, row: number, half?: BayHalf): [number, number] | null {
+  const column = (side: BayHalf): [number, number] | null => {
+    let base = 0;
+    while (base < MAX_HOLD_TIERS && !holdFits(bay, row, base, side)) base += 1;
+    if (base >= MAX_HOLD_TIERS) return null;
+    let top = base;
+    while (top + 1 < MAX_HOLD_TIERS && holdFits(bay, row, top + 1, side)) top += 1;
+    return [base, top];
+  };
+  if (half) return column(half);
+  const bow = column('bow');
+  const stern = column('stern');
+  if (!bow || !stern || bow[0] !== stern[0]) return null;
+  return [bow[0], Math.min(bow[1], stern[1])];
+}
+
+/** Ô hầm (bay, row, tier) dùng được: 20 ft theo nửa `half`, 40 ft bỏ trống `half`. */
+export function holdSlotFits(bay: number, row: number, tier: number, half?: BayHalf): boolean {
+  const column = holdColumn(bay, row, half);
+  return !!column && tier >= column[0] && tier <= column[1];
+}
+
+/** Tầng đáy của chồng hầm (đặt container đầu tiên), -1 nếu hàng này không xếp được. */
+export function holdBaseTier(bay: number, row: number, half?: BayHalf): number {
+  return holdColumn(bay, row, half)?.[0] ?? -1;
+}
+
 /** Hàng ngang trong được phép theo bay/vùng: hẹp dần ở hai đầu tàu cho khớp thân. */
 export function rowsForBay(bay: number, zone: CargoZone): [number, number] {
   if (zone === 'deck') {
@@ -120,24 +184,24 @@ export function rowsForBay(bay: number, zone: CargoZone): [number, number] {
     if (bay === 7) return [2, 7];
     return [0, 9];
   }
-  if (bay === 0) return [1, 8];
-  if (bay === 6) return [1, 8];
-  if (bay === 7) return [2, 7];
-  return [1, 8];
+  // Hầm: mọi hàng có ít nhất một ô lọt vỏ.
+  const rows = Array.from({ length: ROWS }, (_, row) => row)
+    .filter((row) => holdColumn(bay, row, 'bow') || holdColumn(bay, row, 'stern'));
+  return rows.length ? [rows[0], rows[rows.length - 1]] : [1, 0];
+}
+
+export function holdTierCapacity(_bay: number): number {
+  return MAX_HOLD_TIERS;
 }
 
 /**
- * Dải hàng thực tế của một tầng trong mặt cắt Bay.
- * Trong hầm, các tầng trên thu hẹp theo hình thân tàu; vì vậy không thể
- * vẽ/xếp cùng một dải hàng cho mọi tầng như một hình chữ nhật.
+ * Dải hàng thực tế của một tầng trong mặt cắt Bay (theo vỏ tàu ở hầm).
+ * Trả về [lo, hi] với lo > hi khi tầng đó không có ô nào.
  */
-export function rowsForTier(bay: number, zone: CargoZone, tier: number): [number, number] {
-  const [lo, hi] = rowsForBay(bay, zone);
-  if (zone !== 'hold') return [lo, hi];
-  const capacity = bay === 7 ? 3 : MAX_HOLD_TIERS;
-  // Tầng đáy giữ toàn bộ bề rộng; hai tầng trên thu hẹp dần theo mạn tàu.
-  const inset = tier >= capacity - 1 ? 2 : tier === capacity - 2 ? 1 : 0;
-  return [Math.min(lo + inset, hi), Math.max(hi - inset, lo)];
+export function rowsForTier(bay: number, zone: CargoZone, tier: number, half?: BayHalf): [number, number] {
+  if (zone !== 'hold') return rowsForBay(bay, zone);
+  const rows = Array.from({ length: ROWS }, (_, row) => row).filter((row) => holdSlotFits(bay, row, tier, half));
+  return rows.length ? [rows[0], rows[rows.length - 1]] : [1, 0];
 }
 
 export function tierLabel(zone: CargoZone, tier: number): string {
@@ -173,12 +237,11 @@ export function initialStow(seed = 11): CargoContainer[] {
   const containers: CargoContainer[] = [];
   let nextId = 1;
 
-  // Hàng trong hầm (mọi bay), 4 tầng, thu hẹp hàng ở hai đầu tàu.
+  // Hàng trong hầm (mọi bay), tối đa 4 tầng mỗi chồng, chỉ ở các ô lọt vỏ tàu.
   BAY_CENTERS.forEach((_, bay) => {
-    const cap = bay === 7 ? 3 : MAX_HOLD_TIERS;
-    for (let tier = 0; tier < cap; tier += 1) {
-      const [tierStart, tierEnd] = rowsForTier(bay, 'hold', tier);
-      for (let row = tierStart; row <= tierEnd; row += 1) {
+    for (let tier = 0; tier < 4; tier += 1) {
+      for (let row = 0; row < ROWS; row += 1) {
+        if (!holdSlotFits(bay, row, tier)) continue;
         containers.push(makeContainer(random, nextId, bay, row, tier, 'hold'));
         nextId += 1;
       }
@@ -187,9 +250,10 @@ export function initialStow(seed = 11): CargoContainer[] {
 
   // Một vài container 20 ft mẫu để Bay Plan thể hiện được hai nửa bay.
   for (const [bay, row, half] of [[7, 4, 'bow'], [6, 5, 'stern'], [1, 6, 'bow']] as const) {
-    const tier = stackHeight(containers, bay, row, 'hold');
-    const cap = bay === 7 ? 3 : MAX_HOLD_TIERS;
-    if (tier >= cap) continue;
+    // Không đặt 20 ft lên trên 40 ft: chỉ thêm khi chồng còn trống.
+    if (stackHeight(containers, bay, row, 'hold', half)) continue;
+    const tier = holdBaseTier(bay, row, half);
+    if (!holdSlotFits(bay, row, tier, half)) continue;
     containers.push({
       ...makeContainer(random, nextId, bay, row, tier, 'hold'),
       feet: 20,
@@ -217,6 +281,11 @@ export function initialStow(seed = 11): CargoContainer[] {
   const stackSizes = new Map<string, { feet: 20 | 40 }>();
   const mixed: CargoContainer[] = [];
   containers.forEach((container) => {
+    // Container mẫu 20 ft đã chọn sẵn nửa bay (vd. hầm sát mũi chỉ lọt 20 ft): giữ nguyên.
+    if (container.feet === 20 && container.half) {
+      mixed.push({ ...container, id: mixed.length + 1 });
+      return;
+    }
     const key = `${container.bay}:${container.row}:${container.zone}`;
     let size = stackSizes.get(key);
     if (!size) {
