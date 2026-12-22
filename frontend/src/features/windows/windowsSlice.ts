@@ -7,6 +7,8 @@ export interface WindowInstance {
   open: boolean;
   /** Đã ghim vào panel phải (DockPanel) thay vì cửa sổ nổi. */
   docked: boolean;
+  /** Phóng to toàn viewport. */
+  maximized: boolean;
   x: number;
   y: number;
   z: number;
@@ -20,7 +22,7 @@ export interface WindowsState {
 const initialEntities = windowIds.reduce(
   (acc, id, index) => {
     const descriptor = windowCatalog[id];
-    acc[id] = { id, open: false, docked: false, x: descriptor.x, y: descriptor.y, z: index + 1 };
+    acc[id] = { id, open: false, docked: false, maximized: false, x: descriptor.x, y: descriptor.y, z: index + 1 };
     return acc;
   },
   {} as Record<WindowId, WindowInstance>,
@@ -45,11 +47,13 @@ const windowsSlice = createSlice({
       const window = state.entities[action.payload];
       window.open = false;
       window.docked = false;
+      window.maximized = false;
     },
     dockWindow(state, action: PayloadAction<WindowId>) {
       const window = state.entities[action.payload];
       if (!window.open) return;
       window.docked = true;
+      window.maximized = false;
       state.zCounter += 1;
       window.z = state.zCounter;
     },
@@ -70,6 +74,13 @@ const windowsSlice = createSlice({
         window.z = state.zCounter;
       }
     },
+    toggleMaximizeWindow(state, action: PayloadAction<WindowId>) {
+      const window = state.entities[action.payload];
+      if (!window.open) return;
+      window.maximized = !window.maximized;
+      state.zCounter += 1;
+      window.z = state.zCounter;
+    },
     focusWindow(state, action: PayloadAction<WindowId>) {
       const window = state.entities[action.payload];
       if (!window.open) return;
@@ -85,6 +96,7 @@ const windowsSlice = createSlice({
       for (const id of windowIds) {
         state.entities[id].open = false;
         state.entities[id].docked = false;
+        state.entities[id].maximized = false;
       }
     },
   },
@@ -96,6 +108,7 @@ export const {
   dockWindow,
   undockWindow,
   toggleWindow,
+  toggleMaximizeWindow,
   focusWindow,
   moveWindow,
   closeAllWindows,

@@ -1,9 +1,11 @@
+import { bayCode } from '../../../services/autoStow';
 import { useMemo, useState } from 'react';
 import { useAppDispatch, useAppSelector } from '../../../app/hooks';
 import {
   planClick,
   selectStowage,
   setHatchOpen,
+  setFocusedBay,
   setNewWeight,
   setPlanMode,
   setSelectedPort,
@@ -13,14 +15,13 @@ import {
   BAY_CENTERS,
   PORTS,
   ROWS,
-  displayBayNumber,
+
   displayRowNumber,
   stackHeight,
-  tierLabel,
   topContainer,
-  type CargoContainer,
   type PortId,
 } from '../../../services/stowage';
+import { BayDiagram } from '../BayDiagram';
 import { formatCompact, formatNumber } from '../../../utils/math';
 import { Button, Field, SegmentedControl, Slider, Switch } from '../../ui';
 
@@ -60,16 +61,6 @@ export function StowagePlanWindow() {
     return map;
   }, [containers]);
 
-  const bayLookup = useMemo(() => {
-    const map = new Map<string, CargoContainer>();
-    for (const item of containers) {
-      if (item.bay === selectedBay) {
-        map.set(`${item.zone}:${item.row}:${item.tier}`, item);
-      }
-    }
-    return map;
-  }, [containers, selectedBay]);
-
   const portTotals = useMemo(
     () =>
       PORTS.map((port) => {
@@ -77,7 +68,7 @@ export function StowagePlanWindow() {
         return {
           ...port,
           count: items.length,
-          teu: items.length * 2,
+          teu: items.reduce((n,c) => n + (c.feet === 20 ? 1 : 2), 0),
           tonnes: items.reduce((sum, item) => sum + item.weight, 0),
         };
       }),
@@ -88,22 +79,14 @@ export function StowagePlanWindow() {
     stowage.mode === 'add'
       ? stowage.hatchOpen
         ? 'Nắp hầm đang mở: bấm vào ô để xếp container xuống hầm (dưới boong).'
-        : 'Bấm vào ô trống/chồng hàng để xếp thêm container 40 ft lên boong.'
+        : `Bấm vào ô trống hoặc chồng hàng để xếp container ${stowage.feet} ft lên boong.`
       : stowage.mode === 'remove'
         ? 'Bấm vào ô để dỡ container trên cùng của chồng đó.'
         : stowage.moveSource
           ? 'Đã chọn ô nguồn — bấm vào ô đích để chuyển container trên cùng sang.'
           : 'Bấm vào ô có hàng để chọn nguồn, sau đó bấm ô đích.';
 
-  const levels: Array<{ zone: 'deck' | 'hold'; tier: number }> = [
-    ...[4, 3, 2, 1, 0].map((tier) => ({ zone: 'deck' as const, tier })),
-    ...[3, 2, 1, 0].map((tier) => ({ zone: 'hold' as const, tier })),
-  ];
-  const LEVEL_H = 21;
-  const LEVEL_PITCH = 23;
-  const ELEV_X = 38;
-  const ELEV_COL_W = 56;
-  const ELEV_TOP = 10;
+
 
   return (
     <div className="space-y-3">
@@ -207,6 +190,7 @@ export function StowagePlanWindow() {
                   className="cursor-pointer text-slate-400"
                   onClick={() => {
                     setSelectedBay(bay);
+                    dispatch(setFocusedBay(bay));
                     dispatch(planClick({ bay, row }));
                   }}
                 />
@@ -234,7 +218,7 @@ export function StowagePlanWindow() {
                     fill="currentColor"
                     className="text-slate-500 dark:text-slate-300"
                   >
-                    Bay {displayBayNumber(bay)}
+                    Bay {bayCode(bay)}
                   </text>
                 )}
                 {col === 0 && (
@@ -266,105 +250,13 @@ export function StowagePlanWindow() {
               variant="outline"
               size="sm"
               active={selectedBay === bay}
-              onClick={() => setSelectedBay(bay)}
+              onClick={() => { setSelectedBay(bay); dispatch(setFocusedBay(bay)); }}
             >
-              Bay {displayBayNumber(bay)}
+              Bay {bayCode(bay)}
             </Button>
           ))}
         </div>
-        <svg
-          viewBox={`0 0 ${ELEV_X + ELEV_COL_W * ROWS + 8} ${ELEV_TOP + LEVEL_PITCH * levels.length + 22}`}
-          className="w-full"
-          role="img"
-          aria-label="Chiếu đứng bay đang chọn theo hàng và tầng"
-        >
-          <line
-            x1={ELEV_X - 4}
-            x2={ELEV_X + ELEV_COL_W * ROWS + 4}
-            y1={ELEV_TOP + LEVEL_PITCH * 5 - 2}
-            y2={ELEV_TOP + LEVEL_PITCH * 5 - 2}
-            stroke="#22d3ee"
-            strokeWidth="1.6"
-            strokeDasharray="6 4"
-          />
-          <text
-            x={ELEV_X + ELEV_COL_W * ROWS + 2}
-            y={ELEV_TOP + LEVEL_PITCH * 5 - 6}
-            textAnchor="end"
-            fontSize="10"
-            fill="#22d3ee"
-          >
-            Boong chính — nắp hầm {stowage.hatchOpen ? 'MỞ' : 'ĐÓNG'}
-          </text>
-          {levels.map((level, levelIndex) => {
-            const y = ELEV_TOP + levelIndex * LEVEL_PITCH;
-            return (
-              <g key={`${level.zone}:${level.tier}`}>
-                <text
-                  x={ELEV_X - 6}
-                  y={y + LEVEL_H / 2 + 4}
-                  textAnchor="end"
-                  fontSize="10.5"
-                  fill="currentColor"
-                  className="text-slate-500 dark:text-slate-300"
-                >
-                  {tierLabel(level.zone, level.tier)}
-                </text>
-                {Array.from({ length: ROWS }, (_, row) => {
-                  const item = bayLookup.get(`${level.zone}:${row}:${level.tier}`);
-                  const portInfo = PORTS.find((port) => port.id === item?.port);
-                  const x = ELEV_X + row * ELEV_COL_W;
-                  return (
-                    <g key={row}>
-                      <rect
-                        x={x + 1}
-                        y={y}
-                        width={ELEV_COL_W - 2}
-                        height={LEVEL_H}
-                        rx="2"
-                        fill={portInfo ? portInfo.color : 'currentColor'}
-                        fillOpacity={item ? 0.92 : 0.07}
-                        stroke="currentColor"
-                        strokeOpacity={0.15}
-                        strokeWidth="0.8"
-                        className="text-slate-400"
-                      />
-                      {item && (
-                        <text
-                          x={x + ELEV_COL_W / 2}
-                          y={y + LEVEL_H / 2 + 3.5}
-                          textAnchor="middle"
-                          fontSize="9"
-                          fontWeight="600"
-                          fill="#fff"
-                          className="pointer-events-none"
-                        >
-                          {formatNumber(item.weight, 0)}t
-                        </text>
-                      )}
-                      {levelIndex === levels.length - 1 && (
-                        <text
-                          x={x + ELEV_COL_W / 2}
-                          y={y + LEVEL_H + 14}
-                          textAnchor="middle"
-                          fontSize="10"
-                          fill="currentColor"
-                          className="text-slate-500 dark:text-slate-300"
-                        >
-                          {displayRowNumber(row)}
-                        </text>
-                      )}
-                    </g>
-                  );
-                })}
-              </g>
-            );
-          })}
-        </svg>
-        <p className="mt-1 text-[11px] text-slate-500 dark:text-slate-400">
-          Chiếu đứng Bay {displayBayNumber(selectedBay)}: tầng trên boong 02–10, trong hầm 82–88.
-          Màu theo cảng dỡ, số trong ô là khối lượng từng container (t).
-        </p>
+        <BayDiagram bay={selectedBay} />
       </section>
 
       <div className="flex flex-wrap items-center gap-1.5 text-[11px]">

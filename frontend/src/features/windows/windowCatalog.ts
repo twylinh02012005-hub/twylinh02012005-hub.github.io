@@ -10,7 +10,17 @@ export type WindowId =
   | 'generalArrangement'
   | 'tankTable'
   | 'stowagePlan'
-  | 'loadingStability';
+  | 'loadingStability'
+  | 'shipParticulars'
+  | 'hydroInterp'
+  | 'knTable'
+  | 'containerYard'
+  | 'bayPlan'
+  | 'autoStow'
+  | 'stabilityCalc'
+  | 'operationImpact'
+  | 'settingsHub'
+  | 'dossierHub';
 
 export interface WindowDescriptor {
   id: WindowId;
@@ -117,6 +127,86 @@ export const windowCatalog: Record<WindowId, WindowDescriptor> = {
     width: 560,
     x: 330,
     y: 120,
+  },
+  shipParticulars: {
+    id: 'shipParticulars',
+    title: 'Thông số tàu',
+    subtitle: 'Hồ sơ tàu Honshu Silvia theo BẢNG THUỶ TĨNH.xlsx',
+    width: 460,
+    x: 290,
+    y: 100,
+  },
+  hydroInterp: {
+    id: 'hydroInterp',
+    title: 'Bảng thủy tĩnh & nội suy',
+    subtitle: 'Giá trị thủy tĩnh và nội suy tại mớn nước nhập vào',
+    width: 640,
+    x: 370,
+    y: 140,
+  },
+  knTable: {
+    id: 'knTable',
+    title: 'Bảng KN / GZ',
+    subtitle: 'Giá trị KN tại góc nghiêng 0° → 90° Starboard',
+    width: 700,
+    x: 450,
+    y: 160,
+  },
+  containerYard: {
+    id: 'containerYard',
+    title: 'Bãi chứa & Crane',
+    subtitle: 'Sơ đồ xếp dỡ container và crane cảng',
+    width: 440,
+    x: 300,
+    y: 100,
+  },
+  bayPlan: {
+    id: 'bayPlan',
+    title: 'Bay Plan',
+    subtitle: 'Mặt cắt từng bay — vị trí Bay·Row·Tier (BBRRTT) của container',
+    width: 880,
+    x: 150,
+    y: 70,
+  },
+  autoStow: {
+    id: 'autoStow',
+    title: 'Xếp dỡ tự động & bài học',
+    subtitle: 'Theo cảng, khối lượng; cập cảng; kịch bản thiết lập sẵn',
+    width: 620,
+    x: 240,
+    y: 90,
+  },
+  stabilityCalc: {
+    id: 'stabilityCalc',
+    title: 'Bảng tính ổn định',
+    subtitle: 'KG, GM₀, Δ, mớn, chúi, GZ, IMO, thời tiết, chu kỳ lắc, mặt thoáng',
+    width: 760,
+    x: 200,
+    y: 80,
+  },
+  operationImpact: {
+    id: 'operationImpact',
+    title: 'Ảnh hưởng thao tác',
+    subtitle: 'Xếp / dỡ / di chuyển làm thông số thay đổi ra sao',
+    width: 720,
+    x: 260,
+    y: 110,
+  },
+  settingsHub: {
+    id: 'settingsHub',
+    title: 'Cài đặt',
+    subtitle: 'Mở thành cửa sổ riêng',
+    width: 340,
+    x: 320,
+    y: 120,
+  },
+  dossierHub: {
+    id: 'dossierHub',
+    title: 'Hồ sơ tàu',
+    subtitle: 'Thủy tĩnh, KN, bố trí chung, két',
+    width: 360,
+    x: 340,
+    y: 140,
   },
 };
 

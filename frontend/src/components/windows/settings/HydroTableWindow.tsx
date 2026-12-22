@@ -47,7 +47,7 @@ export function HydroTableWindow() {
       {dossier.rows.length === 0 ? (
         <p className="text-xs text-slate-500 dark:text-slate-400">Chưa có dữ liệu thủy tĩnh.</p>
       ) : (
-        <div className="max-h-[430px] overflow-auto rounded-lg border border-slate-200 dark:border-white/10">
+        <div className="max-h-[430px] overflow-auto rounded-lg group-data-[maximized]/window:max-h-none border border-slate-200 dark:border-white/10">
           <table className="w-full border-collapse text-[11px] tabular-nums">
             <thead className="sticky top-0 bg-slate-100 dark:bg-slate-800">
               <tr>

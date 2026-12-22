@@ -1,11 +1,14 @@
 import { useMemo, useState } from 'react';
-import { TANKS, soundingTable, totalCapacity, type TankGroup } from '../../../services/tanks';
+import { useAppSelector } from '../../../app/hooks';
+import { TANKS, tankConditions, soundingTable, totalCapacity, type TankGroup } from '../../../services/tanks';
 import { formatCompact, formatNumber } from '../../../utils/math';
 import { Select } from '../../ui';
 
 const GROUPS: TankGroup[] = ['Nước dằn', 'Nhiên liệu', 'Nước ngọt', 'Khác'];
 
 export function TankTableWindow() {
+  const loading = useAppSelector(state => state.stowage.tankFills ?? state.stowage.ballastFill);
+  const fills = useMemo(() => new Map(tankConditions(loading).map(t=>[t.id,t.fill])), [loading]);
   const [tankId, setTankId] = useState(TANKS[1].id);
   const tank = TANKS.find((item) => item.id === tankId) ?? TANKS[0];
   const rows = useMemo(() => soundingTable(tank), [tank]);
@@ -26,7 +29,37 @@ export function TankTableWindow() {
         ))}
       </div>
 
-      <div className="max-h-[240px] overflow-auto rounded-lg border border-slate-200 dark:border-white/10">
+      <p className="text-xs font-semibold">Két nước dằn · Lái → Mũi</p>
+      <p className="text-[11px]">Sơ đồ quy ước, không theo tỷ lệ. Mạn trái ở trên, mạn phải ở dưới. Chọn két để tra dung tích.</p>
+      <div className="grid grid-cols-6 grid-rows-5 gap-1 rounded-[30px_60px_60px_30px] border border-cyan-600/50 p-3">
+        {TANKS.filter(t=>t.group==='Nước dằn').map(t=>{
+          const end=t.id.endsWith('peak');
+          const wing=t.id.startsWith('wing-');
+          const col=wing?'3 / 5':end ? (t.id==='aftpeak'?1:6) : 6-Number(t.id.slice(-1));
+          const row=wing?(t.id==='wing-p'?1:5):end?'2 / 5':t.id.startsWith('db')?3:t.id.startsWith('sb-p')?2:4;
+          return <button key={t.id} title={t.name} aria-pressed={t.id===tankId} onClick={()=>setTankId(t.id)}
+            style={{gridColumn:col,gridRow:row}}
+            className={t.id===tankId?'rounded bg-cyan-700 text-white text-[10px]':'rounded bg-cyan-500/10 text-[10px] hover:bg-cyan-500/30'}>
+            {end? (col===1?'Lái':'Mũi'):t.id.toUpperCase()}<br/>{formatNumber(100*(fills.get(t.id) ?? 0),0)}% · {t.capacity} m³
+          </button>;
+        })}
+      </div>
+      <p className="text-xs font-semibold">Két phòng máy và thượng tầng</p>
+      <div className="grid grid-cols-3 gap-1">
+        {TANKS.filter(item => item.group !== 'Nước dằn').map(item => (
+          <button
+            key={item.id}
+            aria-pressed={item.id === tankId}
+            onClick={() => setTankId(item.id)}
+            className="rounded bg-slate-500/10 p-1 text-[11px] hover:bg-cyan-500/20 aria-pressed:bg-cyan-700 aria-pressed:text-white"
+          >
+            {item.name}
+            <span className="block font-mono">{item.capacity} m³</span>
+          </button>
+        ))}
+      </div>
+      <p aria-live="polite" className="rounded border border-cyan-500/40 p-2 text-xs">{tank.name} · {tank.position} · {tank.capacity} m³ · Thước đầy {formatNumber(tank.soundingFull, 1)} m</p>
+      <div className="max-h-[240px] overflow-auto rounded-lg group-data-[maximized]/window:max-h-none border border-slate-200 dark:border-white/10">
         <table className="w-full border-collapse text-[11px] tabular-nums">
           <thead className="sticky top-0 bg-slate-100 dark:bg-slate-800">
             <tr>
@@ -73,7 +106,7 @@ export function TankTableWindow() {
         </p>
       </div>
 
-      <div className="max-h-[220px] overflow-auto rounded-lg border border-slate-200 dark:border-white/10">
+      <div className="max-h-[220px] overflow-auto rounded-lg group-data-[maximized]/window:max-h-none border border-slate-200 dark:border-white/10">
         <table className="w-full border-collapse text-[11px] tabular-nums">
           <thead className="sticky top-0 bg-slate-100 dark:bg-slate-800">
             <tr>

@@ -1,8 +1,12 @@
-import { useDeferredValue, useEffect } from 'react';
+import { hullClearance } from '../services/clearance';
+import { BERTH_BED_Y } from '../services/port';
+import { useOutletContext } from 'react-router-dom';
+import { useDeferredValue, useEffect, useMemo } from 'react';
 import { useAppDispatch, useAppSelector } from '../app/hooks';
 import { ShipViewer } from '../components/three/ShipViewer';
+import { BottomDock } from '../components/windows/BottomDock';
 import { setHydroResult } from '../features/hydro/hydroSlice';
-import { resetDossier, setDossier } from '../features/dossier/dossierSlice';
+import { logImpact, resetDossier, setDossier } from '../features/dossier/dossierSlice';
 import { selectStowage, setHatchOpen } from '../features/stowage/stowageSlice';
 import { selectSettings } from '../features/settings/settingsSlice';
 import {
@@ -25,12 +29,13 @@ export function WorkspacePage() {
   const pointCount = useDeferredValue(settings.pointCount);
   const seed = useDeferredValue(settings.samplingSeed);
 
-  const { status, ship: shipObject, cloud, meta, error, sampleMs, deckYAt } = useShipPointCloud({
+  const { status, ship: shipObject, cloud, meta, error, sampleMs, deckYAt, hullGeometry } = useShipPointCloud({
     url: ship.modelUrl,
     pointCount,
     seed,
     containers: stowage.containers,
     hatchOpen: stowage.hatchOpen,
+    colorBy: stowage.colorBy,
   });
 
   useEffect(() => {
@@ -82,43 +87,55 @@ export function WorkspacePage() {
     settings.draft,
     settings.kg,
     stowage.containers,
-    stowage.ballastFill,
+    stowage.tankFills ?? stowage.ballastFill,
     stowage.density,
     deckYAt,
+    stowage.lastOp,
   );
 
-  useEffect(() => {
-    if (cloud) {
-      dispatch(
-        setDossier({
-          rows: dossier.rows,
-          kn: dossier.kn,
-          draft: dossier.draft,
-          ops: dossier.ops,
-          criteria: dossier.criteria,
-          weather: dossier.weather,
-        }),
-      );
-    } else {
-      dispatch(resetDossier());
-    }
-  }, [cloud, dossier, dispatch]);
-
   const ops = dossier.ops;
+  const hidden = useOutletContext<boolean>();
   const sinkY = ops ? settings.draft - ops.draftMid : 0;
   const trimRad = ops ? Math.atan(ops.tanTrim) : 0;
   const heelRad = ops ? -Math.atan(ops.tanHeel) : 0;
 
+  const clearance = useMemo(
+    () => ops ? hullClearance(hullGeometry, sinkY, trimRad, heelRad, BERTH_BED_Y) : null,
+    [ops, hullGeometry, sinkY, trimRad, heelRad],
+  );
+
+  useEffect(() => {
+    if (cloud) {
+      dispatch(setDossier({ ...dossier, clearance }));
+    } else {
+      dispatch(resetDossier());
+    }
+  }, [cloud, dossier, clearance, dispatch]);
+
+  // Ghi nhật ký "trước → sau" khi thao tác mới nhất đã tính xong (đúng với danh sách hiện tại).
+  const impact = dossier.impact;
+  useEffect(() => {
+    if (impact && impact.after.cargoTeu === stowage.containers.reduce((n,c) => n + (c.feet === 20 ? 1 : 2), 0)) {
+      dispatch(logImpact(impact));
+    }
+  }, [impact, stowage.containers.length, dispatch]);
+
   return (
-    <ShipViewer
-      ship={shipObject}
-      cloud={cloud}
-      loading={status === 'loading'}
-      error={error}
-      sinkY={sinkY}
-      trimRad={trimRad}
-      heelRad={heelRad}
-      waterlineDraft={ops ? ops.draftMid : settings.draft}
-    />
+    <div className="flex h-full min-h-0 flex-col">
+      <div className="min-h-0 flex-1">
+        <ShipViewer
+          deckYAt={deckYAt}
+          ship={shipObject}
+          cloud={cloud}
+          loading={status === 'loading'}
+          error={error}
+          sinkY={sinkY}
+          trimRad={trimRad}
+          heelRad={heelRad}
+          waterlineDraft={ops ? ops.draftMid : settings.draft}
+        />
+      </div>
+      <div hidden={hidden}><BottomDock /></div>
+    </div>
   );
 }

@@ -1,0 +1,57 @@
+import { positionCode, tierCapacity } from './autoStow';
+import { occupies, rowsForBay, type CargoContainer } from './stowage';
+
+export interface BayPlanIssue {
+  code: string;
+  message: string;
+  ids: number[];
+}
+
+/** Kiểm tra các quy tắc hình học của Bay Plan trước khi đưa hàng lên tàu. */
+export function validateBayPlan(containers: CargoContainer[]): BayPlanIssue[] {
+  const issues: BayPlanIssue[] = [];
+  const seen = new Set<string>();
+  const add = (code: string, message: string, ids: number[]) => {
+    const key = code + ':' + ids.join(',');
+    if (!seen.has(key)) {
+      seen.add(key);
+      issues.push({code, message, ids});
+    }
+  };
+  const at = (c: CargoContainer, tier: number) => containers.filter(x =>
+    x.bay === c.bay && x.row === c.row && x.zone === c.zone && x.tier === tier,
+  );
+
+  for (const c of containers) {
+    const code = positionCode(c);
+    const bay = Number(code.slice(0, 2));
+    // `tier` trong CargoContainer là chỉ số nội bộ bắt đầu từ 0. Mã BBRRTT
+    // hiển thị 02/04/06 hoặc 82/84/86, vì vậy không được dùng số TT để so
+    // trực tiếp với số tầng tối đa.
+    const [rowStart, rowEnd] = rowsForBay(c.bay, c.zone);
+    if (c.row < rowStart || c.row > rowEnd) add('row', `${code} nằm ngoài hàng cho phép của Bay`, [c.id]);
+    if (c.tier >= tierCapacity(c.bay, c.zone)) add('tier', `${code} vượt sức chứa tầng của Bay`, [c.id]);
+    if ((bay % 2 === 1) !== (c.feet === 20)) add('size-bay', `${code} sai quan hệ Bay lẻ 20 ft / Bay chẵn 40 ft`, [c.id]);
+
+    const sameTier = at(c, c.tier);
+    if (sameTier.some(x => x.feet !== c.feet)) {
+      add('mixed-tier', `${code} trộn 20 ft và 40 ft trong cùng tầng`, sameTier.map(x => x.id));
+    }
+    if (c.tier > 0) {
+      const support = at(c, c.tier - 1);
+      if (c.feet === 40) {
+        const bow = support.find(x => occupies(x, 'bow'));
+        const stern = support.find(x => occupies(x, 'stern'));
+        if (!bow || !stern || (bow.feet === 20) !== (stern.feet === 20)) {
+          add('support-40', `${code} là 40 ft nhưng thiếu hai điểm đỡ phía dưới`, [c.id, ...support.map(x => x.id)]);
+        }
+      } else {
+        const half = c.half ?? 'bow';
+        if (!support.some(x => x.feet === 20 && occupies(x, half))) {
+          add('support-20', `${code} là 20 ft nhưng chưa có hàng 20 ft đỡ bên dưới`, [c.id, ...support.map(x => x.id)]);
+        }
+      }
+    }
+  }
+  return issues;
+}

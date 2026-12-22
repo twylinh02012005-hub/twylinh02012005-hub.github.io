@@ -8,43 +8,66 @@ import { formatNumber } from '../../utils/math';
 import { Katex } from '../math/Katex';
 import { Button } from '../ui';
 
-export function Toolbar() {
+export function Toolbar({hidden,toggle}: {hidden:boolean;toggle:()=>void}) {
   const dispatch = useAppDispatch();
   const settings = useAppSelector(selectSettings);
   const ship = useAppSelector(selectShip);
   const shipName = (ship.meta?.name ?? 'SV Feeder 1200').replace(/[\\{}$&#^_~]/g, ' ').trim();
   const draftMax = formatNumber(FEEDER_DESIGN_DRAFT, 1).replace(',', '{,}');
-  const shipTex =
-    `\\text{${shipName}} \\;\\vert\\; L_{pp}=${FEEDER_LPP}\\,\\mathrm{m}` +
-    ` \\;\\vert\\; B=${FEEDER_BEAM}\\,\\mathrm{m}` +
-    ` \\;\\vert\\; D=${FEEDER_DEPTH}\\,\\mathrm{m}` +
-    ` \\;\\vert\\; T_{\\max}=${draftMax}\\,\\mathrm{m}`;
+  const shipCells = [
+    `\\text{${shipName}}`,
+    `L_{pp}=${FEEDER_LPP}\\,\\mathrm{m}`,
+    `B=${FEEDER_BEAM}\\,\\mathrm{m}`,
+    `D=${FEEDER_DEPTH}\\,\\mathrm{m}`,
+    `T_{\\max}=${draftMax}\\,\\mathrm{m}`,
+  ];
+  const openModel = () => dispatch(toggleWindow('model'));
 
   return (
-    <header className="col-span-full z-20 flex h-12 items-center gap-2 border-b border-slate-200 bg-white/80 px-3 backdrop-blur dark:border-white/10 dark:bg-slate-950/70">
+    <header className="col-span-full z-20 flex min-h-14 flex-wrap py-1 items-center gap-2 border-b border-slate-200 bg-white/80 px-3 backdrop-blur dark:border-white/10 dark:bg-slate-950/70">
       <div className="flex items-center gap-2 pr-1">
         <span className="grid size-7 place-items-center rounded-lg bg-cyan-500 text-slate-950">
           <Ship className="size-4" />
         </span>
         <div className="leading-tight">
-          <p className="text-sm font-semibold text-slate-900 dark:text-white">Tính ổn định</p>
-          <p className="text-[10px] text-slate-500 dark:text-slate-400">Point Cloud Workbench</p>
+          <p className="text-sm font-semibold text-slate-900 dark:text-white">Mô phỏng xếp dỡ và ổn định</p>
+          <p className="text-[10px] text-slate-500 dark:text-slate-400">TÀU CONTAINER</p>
         </div>
       </div>
 
       <div className="mx-1 hidden h-6 w-px bg-slate-200 sm:block dark:bg-white/10" />
 
-      <Button
-        variant="ghost"
-        size="sm"
-        className="hidden sm:inline-flex"
-        onClick={() => dispatch(toggleWindow('model'))}
+      <table
+        role="button"
+        tabIndex={0}
         title="Thông tin mô hình"
+        onClick={openModel}
+        onKeyDown={(event) => {
+          if (event.key === 'Enter' || event.key === ' ') {
+            event.preventDefault();
+            openModel();
+          }
+        }}
+        className="hidden cursor-pointer border-collapse overflow-hidden rounded-md text-[13px] text-slate-600 outline-none ring-1 ring-slate-200 transition-colors hover:bg-slate-900/[0.03] focus-visible:ring-2 focus-visible:ring-cyan-500 lg:table dark:text-slate-300 dark:ring-white/10 dark:hover:bg-white/5"
       >
-        <Katex tex={shipTex} className="text-[13px] text-slate-600 dark:text-slate-300" />
-      </Button>
+        <tbody>
+          <tr>
+            {shipCells.map((tex, index) => (
+              <td
+                key={index}
+                className="whitespace-nowrap border-l border-slate-200 px-2.5 py-1 first:border-l-0 dark:border-white/10"
+              >
+                <Katex tex={tex} />
+              </td>
+            ))}
+          </tr>
+        </tbody>
+      </table>
 
-      <div className="ml-auto flex items-center gap-1">
+      <div className="ml-auto flex flex-wrap items-center gap-1">
+        <Button size="sm" variant="outline" onClick={toggle}>{hidden ? "Hiện bảng" : "Ẩn bảng"}</Button>
+        <Button size="sm" variant="ghost" onClick={() => dispatch(toggleWindow("generalArrangement"))}>Bố trí chung</Button>
+        <Button size="sm" variant="ghost" onClick={() => dispatch(toggleWindow("dossierHub"))}>Hồ sơ</Button>
         <Button
           variant="ghost"
           size="sm"

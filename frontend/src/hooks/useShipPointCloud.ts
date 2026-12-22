@@ -11,6 +11,7 @@ export interface ShipPointCloudParams {
   seed: number;
   containers: CargoContainer[];
   hatchOpen: boolean;
+  colorBy?: 'port' | 'weight';
 }
 
 export interface ShipSceneState {
@@ -22,6 +23,7 @@ export interface ShipSceneState {
   meta: ShipModelMeta | null;
   error: string | null;
   sampleMs: number;
+  hullGeometry: BufferGeometry;
   deckYAt: (z: number) => number;
 }
 
@@ -61,7 +63,7 @@ function buildMeta(assets: ContainerShipAssets): ShipModelMeta {
  * Dựng tàu mẫu SV Feeder 1200 một lần, lấy mẫu đám mây điểm đều trên vỏ trơn
  * mỗi khi mật độ/seed thay đổi (cho phân tích thuỷ tĩnh và lớp phủ điểm).
  */
-export function useShipPointCloud({ pointCount, seed, containers, hatchOpen }: ShipPointCloudParams): ShipSceneState {
+export function useShipPointCloud({ pointCount, seed, containers, hatchOpen, colorBy = 'port' }: ShipPointCloudParams): ShipSceneState {
   const assetsRef = useRef<ContainerShipAssets | null>(null);
   if (!assetsRef.current) {
     assetsRef.current = buildContainerShip();
@@ -69,9 +71,9 @@ export function useShipPointCloud({ pointCount, seed, containers, hatchOpen }: S
   const assets = assetsRef.current;
 
   useEffect(() => {
-    assets.setContainers(containers, hatchOpen);
+    assets.setContainers(containers, hatchOpen, colorBy);
     assets.setHatchOpen(hatchOpen);
-  }, [assets, containers, hatchOpen]);
+  }, [assets, containers, hatchOpen, colorBy]);
 
   useEffect(() => {
     const current = assets;
@@ -97,6 +99,7 @@ export function useShipPointCloud({ pointCount, seed, containers, hatchOpen }: S
     meta,
     error: null,
     sampleMs: sampled.sampleMs,
+    hullGeometry: assets.hullGeometry,
     deckYAt: assets.deckYAt,
   };
 }

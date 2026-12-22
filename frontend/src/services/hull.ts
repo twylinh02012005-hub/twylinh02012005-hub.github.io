@@ -23,6 +23,11 @@ export interface SmoothHull {
   params: HullParams;
   /** Cao độ boong chính (mâm) tại vị trí dọc thân z. */
   deckYAt: (z: number) => number;
+  /** Giới hạn mặt cắt tại vị trí dọc và cao độ, dùng để giữ chi tiết trong vỏ. */
+  sectionAt: (z: number, y: number) => { keel: number; halfBreadth: number };
+  /** Nửa chiều rộng mép boong theo tọa độ dọc thực tế. */
+  deckHalfBreadthAt: (z: number) => number;
+  openings: Array<{ z0: number; z1: number; halfAt: (z: number) => number }>;
   bounds: Bounds3;
 }
 
@@ -107,7 +112,7 @@ export function buildSmoothHull(input: {
   keelRiseBow?: number;
   stemRake?: number;
   flareBow?: number;
-  deckOpenings?: Array<{ z0: number; z1: number }>;
+  deckOpenings?: Array<{ z0: number; z1: number; halfWidth?: number | 'fit'; insetAt?: (z: number) => number }>;
 }): SmoothHull {
   const sheerStern = input.sheerStern ?? 0.55;
   const sheerBow = input.sheerBow ?? 1.25;
@@ -131,13 +136,94 @@ export function buildSmoothHull(input: {
 
   const stationZ = (s: number): number => -loa / 2 + s * loa;
   const deckYAtS = (s: number): number =>
-    keelY + depthDeck + sheerStern * smoothstep(0.28, 0, s) + sheerBow * smoothstep(0.72, 1, s);
+    keelY + depthDeck + sheerStern * smoothstep(0.28, 0, s) + sheerBow * smoothstep(0.92, 1, s);
   const keelYAtS = (s: number): number => {
-    const sternRise = keelRiseStern * smoothstep(0.1, 0, s);
+    const sternRise = keelRiseStern * smoothstep(0.083, 0.01, s);
     const bowRise = keelRiseBow * smoothstep(0.8, 1, s);
     return keelY + sternRise + bowRise;
   };
   const deckYAt = (z: number): number => deckYAtS((z + loa / 2) / loa);
+
+  const deckAt = (z: number) => {
+    const deckZ = (i: number): number => {
+      const s = i / (HULL_STATIONS - 1);
+      return stationZ(s) + stemRake * smoothstep(0.82, 1, s);
+    };
+    if (z < deckZ(0) || z > deckZ(HULL_STATIONS - 1)) return { half: 0, y: deckYAt(z) };
+    let lo = 0;
+    let hi = HULL_STATIONS - 1;
+    while (hi - lo > 1) {
+      const mid = Math.floor((lo + hi) / 2);
+      if (deckZ(mid) < z) lo = mid;
+      else hi = mid;
+    }
+    const widthAt = (i: number): number => {
+      const s = i / (HULL_STATIONS - 1);
+      return halfBeam * Math.max(catmullRom(HALF_BREADTH_PROFILE, s), 0.015)
+        * (1 + flareBow * smoothstep(0.82, 1, s));
+    };
+    const t = (z - deckZ(lo)) / (deckZ(hi) - deckZ(lo));
+    return {
+      half: widthAt(lo) * (1 - t) + widthAt(hi) * t,
+      y: deckYAtS(lo / (HULL_STATIONS - 1)) * (1 - t) + deckYAtS(hi / (HULL_STATIONS - 1)) * t,
+    };
+  };
+  const deckHalfBreadthAt = (z: number): number => deckAt(z).half;
+  const openings = deckOpenings.map((opening) => {
+    if (opening.halfWidth !== 'fit') return { ...opening, halfAt: () => Number(opening.halfWidth ?? Infinity) };
+    let halfWidth = 11.9;
+    for (let z = opening.z0 - 0.25; z <= opening.z1 + 0.25; z += 0.25) {
+      halfWidth = Math.min(halfWidth, deckHalfBreadthAt(z) - 0.6);
+    }
+    return { ...opening, halfAt: (z: number) => Math.max(0.3, halfWidth - (opening.insetAt?.(z) ?? 0)) };
+  });
+
+  const sectionAt = (z: number, y: number): { keel: number; halfBreadth: number } => {
+    // Giao mặt phẳng (y, z) với các tam giác mạn phải thực tế của lưới vỏ.
+    const station = Math.max(0, Math.min(STATIONS - 1, (z + loa / 2) / loa * (STATIONS - 1)));
+    const keelIndex = Math.min(Math.floor(station), STATIONS - 2);
+    const keelT = station - keelIndex;
+    const keel = keelYAtS(keelIndex / (STATIONS - 1)) * (1 - keelT)
+      + keelYAtS((keelIndex + 1) / (STATIONS - 1)) * keelT;
+    if (y <= keel) return { keel, halfBreadth: 0 };
+
+    const point = (i: number, j: number): [number, number, number] => {
+      const offset = (i * loopSize + SECTION_POINTS - 1 + j) * 3;
+      return [positions[offset], positions[offset + 1], positions[offset + 2]];
+    };
+    const intersect = (a: number[], b: number[], c: number[]): number | null => {
+      const det = (b[1] - c[1]) * (a[2] - c[2]) + (c[2] - b[2]) * (a[1] - c[1]);
+      if (Math.abs(det) < 1e-10) return null;
+      const u = ((b[1] - c[1]) * (z - c[2]) + (c[2] - b[2]) * (y - c[1])) / det;
+      const v = ((c[1] - a[1]) * (z - c[2]) + (a[2] - c[2]) * (y - c[1])) / det;
+      const w = 1 - u - v;
+      return u >= -1e-7 && v >= -1e-7 && w >= -1e-7 ? u * a[0] + v * b[0] + w * c[0] : null;
+    };
+    const span = Math.ceil(Math.abs(stemRake) / (loa / (STATIONS - 1))) + 2;
+    const first = Math.max(0, Math.floor(station) - span);
+    const last = Math.min(STATIONS - 2, Math.floor(station) + span);
+    for (let i = first; i <= last; i += 1) {
+      // Các điểm gần đáy không cách đều theo chiều cao; tìm trên lưới thật.
+      let lower = 0;
+      let upper = SECTION_POINTS - 1;
+      while (upper - lower > 1) {
+        const mid = Math.floor((lower + upper) / 2);
+        if (point(i, mid)[1] < y) lower = mid;
+        else upper = mid;
+      }
+      const j0 = Math.max(0, lower - 5);
+      const j1 = Math.min(SECTION_POINTS - 2, lower + 5);
+      for (let j = j0; j <= j1; j += 1) {
+        const a = point(i, j);
+        const b = point(i + 1, j);
+        const c = point(i, j + 1);
+        const d = point(i + 1, j + 1);
+        const x = intersect(a, c, b) ?? intersect(b, c, d);
+        if (x !== null) return { keel, halfBreadth: Math.max(0, x) };
+      }
+    }
+    return { keel, halfBreadth: 0 };
+  };
 
   const STATIONS = HULL_STATIONS;
   const SECTION_POINTS = HULL_SECTION_POINTS; // mỗi nửa mặt cắt, gồm keel và boong
@@ -177,13 +263,19 @@ export function buildSmoothHull(input: {
       return g * (1 + flareBow * bowFactor * smoothstep(0.55, 1, v));
     };
     const rakeZ = (v: number): number => z + stemRake * bowFactor * Math.pow(v, 1.6);
+    // Đáy phẳng rộng ở giữa tàu, lượn dần lên vùng hông; không thêm mesh
+    // chồng lấn để mặt vỏ và phần tính toán cùng dùng một hình học.
+    const bottomHeight = (v: number): number => {
+      const transition = 0.2;
+      return v < transition ? v * v * (2 * transition - v) / (transition * transition) : v;
+    };
     for (let j = SECTION_POINTS - 1; j >= 0; j -= 1) {
       const v = j / (SECTION_POINTS - 1);
-      section.push([-half * sectionShape(v), yKeel + v * (yDeck - yKeel), rakeZ(v)]);
+      section.push([-half * sectionShape(v), yKeel + bottomHeight(v) * (yDeck - yKeel), rakeZ(v)]);
     }
     for (let j = 1; j < SECTION_POINTS; j += 1) {
       const v = j / (SECTION_POINTS - 1);
-      section.push([half * sectionShape(v), yKeel + v * (yDeck - yKeel), rakeZ(v)]);
+      section.push([half * sectionShape(v), yKeel + bottomHeight(v) * (yDeck - yKeel), rakeZ(v)]);
     }
 
     for (const [x, y, pz] of section) {
@@ -204,45 +296,72 @@ export function buildSmoothHull(input: {
   }
 
   // Mặt boong: dải ngang giữa hai mạn, hơi cong (camber).
-  const DECK_ACROSS = 17;
+  const sideSteps = 32;
+  const DECK_ACROSS = sideSteps * 2 + 1;
+  // Thêm các mép hầm vào lưới boong để tránh khe hở giữa các trạm.
+  const cuts = new Set<number>();
+  for (let i = 0; i < STATIONS; i++) {
+    const t = i / (STATIONS - 1);
+    cuts.add(stationZ(t) + stemRake * smoothstep(0.82, 1, t));
+  }
+  for (const { z0, z1 } of openings) cuts.add(z0).add((z0 + z1) / 2).add(z1);
   const deckStart = positions.length / 3;
-  for (let i = 0; i < STATIONS; i += 1) {
-    const s = i / (STATIONS - 1);
-    const bowFactorDeck = smoothstep(0.82, 1, s);
-    const z = stationZ(s) + stemRake * bowFactorDeck;
-    const halfBase = halfBeam * Math.max(catmullRom(HALF_BREADTH_PROFILE, s), 0.015);
-    const half = halfBase * (1 + flareBow * bowFactorDeck);
-    const yDeck = deckYAtS(s);
-    for (let k = 0; k < DECK_ACROSS; k += 1) {
-      const f = k / (DECK_ACROSS - 1);
-      const x = -half + 2 * half * f;
-      const camber = 0.016 * beam * (1 - Math.pow(2 * f - 1, 2));
-      positions.push(x, yDeck + camber, z);
+  const rows = [...cuts].sort((a, b) => a - b);
+  for (const [i, z] of rows.entries()) {
+    const { half, y } = deckAt(z);
+    const edge = openings.find(o => z >= o.z0 && z <= o.z1);
+    const inner = Math.min(half, edge?.halfAt(z) ?? 0);
+    const mid = (rows[i - 1] + z) / 2;
+    const open = openings.some(o => mid > o.z0 && mid < o.z1);
+    for (let k = 0; k < DECK_ACROSS; k++) {
+      const f = k / (DECK_ACROSS - 1) * 2 - 1;
+      const fraction = edge ? Math.max(0, (Math.abs(f) * sideSteps - 1) / (sideSteps - 1)) : Math.abs(f);
+      const x = Math.sign(f) * (inner + (half - inner) * fraction);
+      const camber = 0.016 * beam * (1 - (x / Math.max(half, 0.001)) ** 2);
+      const idx = positions.length / 3;
+      positions.push(x, y + camber, z);
       colors.push(deckColor.r, deckColor.g, deckColor.b);
       parts.push(2);
-    }
-  }
-  for (let i = 0; i < STATIONS - 1; i += 1) {
-    const sMid = (i + 0.5) / (STATIONS - 1);
-    const zMid = stationZ(sMid) + stemRake * smoothstep(0.82, 1, sMid);
-    if (deckOpenings.some((opening) => zMid > opening.z0 && zMid < opening.z1)) continue;
-    for (let k = 0; k < DECK_ACROSS - 1; k += 1) {
-      const a = deckStart + i * DECK_ACROSS + k;
-      const b = a + DECK_ACROSS;
-      indices.push(a, b, a + 1, b, b + 1, a + 1);
+      if (!i || !k || (open && Math.abs(k - DECK_ACROSS / 2) < 1)) continue;
+      const prev = idx - DECK_ACROSS;
+      indices.push(prev - 1, idx - 1, prev, idx - 1, idx, prev);
     }
   }
 
-  // Đuôi phẳng (transom): quạt tam giác từ tâm vòng mặt cắt đầu tiên.
-  const sternSectionStart = 0;
+  // Mặt đuôi có pháp tuyến riêng, đi theo cả mép cong của boong.
   const sternCenterIndex = positions.length / 3;
-  const sternY = keelYAtS(0) + (deckYAtS(0) - keelYAtS(0)) * 0.45;
-  positions.push(0, sternY, stationZ(0));
-  const sc = sideColor(sternY);
-  colors.push(sc.r, sc.g, sc.b);
+  const sternY = (keelYAtS(0) + deckYAtS(0)) / 2;
+  const addTransomVertex = (x: number, y: number) => {
+    const c = sideColor(y);
+    positions.push(x, y, stationZ(0));
+    colors.push(c.r, c.g, c.b);
+    parts.push(1);
+  };
+  addTransomVertex(0, sternY);
+  for (let j = 0; j < loopSize; j++) {
+    addTransomVertex(positions[3 * j], positions[3 * j + 1]);
+  }
+  for (let k = DECK_ACROSS - 2; k > 0; k--) {
+    const offset = 3 * (deckStart + k);
+    addTransomVertex(positions[offset], positions[offset + 1]);
+  }
+  const rimCount = loopSize + DECK_ACROSS - 2;
+  for (let j = 0; j < rimCount; j++) {
+    const first = sternCenterIndex + 1;
+    indices.push(sternCenterIndex, first + (j + 1) % rimCount, first + j);
+  }
+
+  // Khép kín mặt cắt cuối ở mũi, tránh lộ khe khi nhìn từ dưới đáy.
+  const bowStart = (STATIONS - 1) * loopSize;
+  const bowCenterIndex = positions.length / 3;
+  const bowMid = bowStart + Math.floor((SECTION_POINTS - 1) / 2);
+  const bowY = positions[bowMid * 3 + 1];
+  positions.push(0, bowY, positions[bowMid * 3 + 2]);
+  const bc = sideColor(bowY);
+  colors.push(bc.r, bc.g, bc.b);
   parts.push(1);
   for (let j = 0; j < loopSize - 1; j += 1) {
-    indices.push(sternCenterIndex, sternSectionStart + j + 1, sternSectionStart + j);
+    indices.push(bowCenterIndex, bowStart + j, bowStart + j + 1);
   }
 
   const geometry = new BufferGeometry();
@@ -257,5 +376,5 @@ export function buildSmoothHull(input: {
     max: { x: halfBeam * (1 + flareBow), y: deckYAtS(1), z: loa / 2 + stemRake },
   };
 
-  return { geometry, params, deckYAt, bounds };
+  return { geometry, params, deckYAt, sectionAt, deckHalfBreadthAt, openings, bounds };
 }

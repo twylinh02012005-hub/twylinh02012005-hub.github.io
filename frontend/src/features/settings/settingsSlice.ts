@@ -32,7 +32,7 @@ const initialState: SettingsState = {
   slices: 64,
   draft: 6.8,
   kg: 7.2,
-  showWaterline: true,
+  showWaterline: false,
   autoRotate: false,
 };
 

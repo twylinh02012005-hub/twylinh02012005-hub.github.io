@@ -1,13 +1,17 @@
-import { Loader2, RotateCcw, TriangleAlert } from 'lucide-react';
+import { Box, Loader2, Waves, TriangleAlert } from 'lucide-react';
 import { useRef } from 'react';
 import type { Object3D } from 'three';
-import { useAppSelector } from '../../app/hooks';
-import { selectSettings } from '../../features/settings/settingsSlice';
+import { useAppDispatch, useAppSelector } from '../../app/hooks';
+import { selectSettings, updateSettings } from '../../features/settings/settingsSlice';
 import { useShipViewer } from '../../hooks/useShipViewer';
 import type { PointCloudData } from '../../types/ship';
-import { Button } from '../ui';
+const views = [
+  ['perspective', 'Phối cảnh'], ['top', 'Trên'], ['left', 'Trái'], ['right', 'Phải'],
+  ['bow', 'Mũi'], ['stern', 'Lái'], ['underwater', 'Dưới nước'],
+] as const;
 
 export interface ShipViewerProps {
+  deckYAt: (z:number)=>number;
   ship: Object3D | null;
   cloud: PointCloudData | null;
   loading: boolean;
@@ -18,11 +22,13 @@ export interface ShipViewerProps {
   waterlineDraft: number;
 }
 
-export function ShipViewer({ ship, cloud, loading, error, sinkY, trimRad, heelRad, waterlineDraft }: ShipViewerProps) {
+export function ShipViewer({ deckYAt, ship, cloud, loading, error, sinkY, trimRad, heelRad, waterlineDraft }: ShipViewerProps) {
   const containerRef = useRef<HTMLDivElement>(null);
   const settings = useAppSelector(selectSettings);
 
-  const { resetView } = useShipViewer(containerRef, {
+  const dispatch = useAppDispatch();
+  const { setView } = useShipViewer(containerRef, {
+    deckYAt,
     ship,
     cloud,
     pointSize: settings.pointSize,
@@ -44,25 +50,30 @@ export function ShipViewer({ ship, cloud, loading, error, sinkY, trimRad, heelRa
     <div className="relative h-full min-h-0 w-full overflow-hidden">
       <div ref={containerRef} className="absolute inset-0" />
 
-      <div className="pointer-events-none absolute inset-x-0 top-0 flex items-start justify-end gap-3 p-3">
-        <Button
-          variant="subtle"
-          size="sm"
-          onClick={resetView}
-          className="pointer-events-auto border border-slate-200 bg-white/75 text-slate-700 backdrop-blur hover:bg-white dark:border-white/10 dark:bg-slate-950/55 dark:text-slate-200 dark:hover:bg-slate-900/80"
-          title="Đặt lại góc nhìn"
-        >
-          <RotateCcw className="size-3.5" />
-          Góc nhìn
-        </Button>
+      <div className="pointer-events-none absolute inset-x-0 top-0 flex justify-end p-3">
+        <div role="group" aria-label="Góc nhìn tàu" className="pointer-events-auto flex flex-wrap rounded-xl border border-slate-300/60 bg-white/90 p-1 text-slate-700 shadow-sm backdrop-blur dark:border-white/10 dark:bg-slate-950/80 dark:text-slate-200">
+          {views.map(([id, label]) => (
+            <button
+              key={id}
+              type="button"
+              title={id === 'perspective' ? 'Phối cảnh (Perspective) · Đặt lại góc nhìn' : label}
+              className="flex items-center gap-1.5 rounded-lg px-2.5 py-2 text-xs font-medium hover:bg-cyan-500/15 focus-visible:ring-2 focus-visible:ring-cyan-500 active:bg-cyan-500/25"
+              onClick={() => {
+                if (settings.autoRotate) dispatch(updateSettings({ autoRotate: false }));
+                setView(id);
+              }}
+            >
+              {id === 'perspective' && <Box className="size-4" />}
+              {id === 'underwater' && <Waves className="size-4 text-cyan-500" />}
+              {label}
+            </button>
+          ))}
+        </div>
       </div>
 
-      <div className="pointer-events-none absolute inset-x-0 bottom-0 flex items-end justify-between gap-3 p-3 text-[11px] text-slate-400">
+      <div className="pointer-events-none absolute inset-x-0 bottom-0 flex items-end gap-3 p-3 text-[11px] text-slate-400">
         <span className="rounded-md bg-white/70 px-2 py-1 text-slate-600 backdrop-blur dark:bg-slate-950/45 dark:text-slate-400">
-          Kéo để xoay · Cuộn để zoom · Chuột phải để dịch
-        </span>
-        <span className="rounded-md bg-white/70 px-2 py-1 font-mono text-slate-600 backdrop-blur dark:bg-slate-950/45 dark:text-slate-400">
-          {settings.showWaterline ? `WL ${settings.draft.toFixed(1)} m` : 'WL tắt'}
+          Rê chuột để xem ô · Bấm để xếp/dỡ · Kéo để xoay · Cuộn để zoom
         </span>
       </div>
 

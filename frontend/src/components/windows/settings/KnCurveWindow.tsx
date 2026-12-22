@@ -111,7 +111,7 @@ export function KnCurveWindow() {
         </g>
       </svg>
 
-      <div className="max-h-[300px] overflow-auto rounded-lg border border-slate-200 dark:border-white/10">
+      <div className="max-h-[300px] overflow-auto rounded-lg group-data-[maximized]/window:max-h-none border border-slate-200 dark:border-white/10">
         <table className="w-full border-collapse text-[11px] tabular-nums">
           <thead className="sticky top-0 bg-slate-100 dark:bg-slate-800">
             <tr>

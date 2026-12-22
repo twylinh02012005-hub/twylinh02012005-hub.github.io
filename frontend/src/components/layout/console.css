@@ -1,0 +1,42 @@
+.console{height:100%;overflow:auto;padding:14px;background:white;font-size:12px;flex-direction:column;gap:9px;accent-color:#0891b2;scrollbar-width:thin}
+.console:not(.hidden){display:flex}
+.dark .console{background:#101b2c;color:#dbe7f4;color-scheme:dark}
+.console>*{flex-shrink:0}
+.console-card{display:flex;flex-direction:column;gap:9px;padding:11px;border:1px solid #8499b54d;border-radius:10px;background:#ffffffb8;box-shadow:0 1px 2px #0f172a0d}
+.dark .console-card{background:#17243ab8;border-color:#ffffff1a;box-shadow:none}
+.console-card h2{border-top:0;margin:0;padding:0}
+.console h2{font-size:11px;font-weight:700;text-transform:uppercase;letter-spacing:.09em;color:#0891b2;border-top:1px solid #8499b533;padding-top:12px;margin-top:5px}
+.dark .console h2{color:#67e8f9}
+.console h2:first-child{border:0;margin:0;padding:0}
+.console b{float:right}
+.console small{font-size:11px;opacity:.82}
+.console i{display:inline-block;width:11px;height:11px;border-radius:3px;margin-right:6px}
+.console .strip{display:flex;gap:4px;text-align:center}
+.console .strip>*{flex:1}
+.console :is(button,select,input:not([type=checkbox],[type=range])){padding:7px 4px;border:1px solid #8499b550;border-radius:6px;background:#8499b510;min-width:0}
+.console select,.console label input:not([type=checkbox]){width:100%}
+.console label input[type=checkbox]{width:14px;height:14px;flex:none}
+.console option{color:CanvasText;background:Canvas}
+.console button:hover,.console button[aria-pressed=true]{background:#06b6d422;border-color:#0891b2}
+.console button.primary{background:#0e7490;color:white;font-weight:600}
+.console button,.console summary{cursor:pointer}
+
+.console .reading{display:flex;justify-content:space-between;align-items:baseline;gap:8px;font-variant-numeric:tabular-nums}
+.console .reading span:first-child{opacity:.86}
+.console .reading strong{text-align:right;font-weight:600}
+.console .draft-cards{display:grid;grid-template-columns:repeat(3,1fr);gap:6px;text-align:center}
+.console .draft-cards div{background:#8499b51a;padding:7px 0;border-radius:6px}
+.console .draft-cards strong{display:block;font-size:20px;font-variant-numeric:tabular-nums}
+
+.console.readings{gap:7px;padding:14px 16px 20px;font-size:12px}
+.console.readings h2{font-size:14px;letter-spacing:0;text-transform:none;color:inherit;padding-top:17px;margin:10px 0 5px}
+.console.readings h2:first-child{padding-top:0;margin-top:0}
+.readings .reading strong{flex-shrink:0;max-width:60%}
+.readings .draft-cards strong{font-size:22px;letter-spacing:-.04em}
+.readings summary{color:#08768c;font-weight:600;padding:4px 0}
+.dark .readings summary{color:#67e8f9}
+.readings details>div{padding:3px 0}
+.readings .check-list{display:grid;gap:8px;margin-top:7px;padding:10px;border:1px solid #8499b54d;border-radius:8px}
+.readings h3{font-weight:700;font-size:12px}
+.readings .criterion{border-top:1px solid #8499b533;padding-top:7px}
+.readings .criterion small{font-variant-numeric:tabular-nums}

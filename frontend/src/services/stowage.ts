@@ -49,7 +49,24 @@ export const PORTS: PortInfo[] = [
   },
 ];
 
+/** Màu container theo cảng dỡ hoặc theo khối lượng (xanh nhạt → đỏ đậm). */
+export function containerColor(
+  container: Pick<CargoContainer, 'port' | 'shade' | 'weight'>,
+  mode: 'port' | 'weight' = 'port',
+): string {
+  if (mode === 'port') {
+    const info = PORTS.find((p) => p.id === container.port) ?? PORTS[3];
+    return info.palette[container.shade % info.palette.length];
+  }
+  const t = Math.max(0, Math.min(1, (container.weight - 4) / 26));
+  return `hsl(${Math.round(200 - 200 * t)} 62% ${Math.round(66 - 20 * t)}%)`;
+}
+
+export type BayHalf = 'bow' | 'stern';
 export interface CargoContainer {
+  half?: BayHalf;
+  feet?: 20 | 40;
+  origin?: string;
   id: number;
   bay: number;
   row: number;
@@ -61,13 +78,16 @@ export interface CargoContainer {
 }
 
 export const BAY_CENTERS = [-39, -25.6, -12.2, 1.2, 14.6, 28, 41.4, 54.8];
-export const BAY_TIER_CAPS = [0, 4, 5, 5, 5, 5, 4, 3];
+// Sức chứa tầng boong theo Bay 02 → 30. Bay 30 vẫn có 3 tầng boong ở khu đuôi.
+// Bốn vị trí boong đồng nhất cho mọi Bay: 82, 84, 86, 88.
+export const BAY_TIER_CAPS = [3, 4, 5, 5, 5, 5, 4, 3];
 export const OPEN_BAYS = [2, 3, 4, 5];
-export const COVERED_BAYS = [0, 1, 6, 7];
+export const COVERED_BAYS = BAY_CENTERS.map((_, bay) => bay);
 export const ROWS = 10;
 export const ROW_PITCH = 2.5;
 export const TIER_PITCH = 2.62;
 export const MAX_DECK_TIERS = 5;
+// Năm tầng hầm hiển thị theo Bay Plan tham chiếu: 02, 04, 06, 08, 10.
 export const MAX_HOLD_TIERS = 4;
 export const CONT_40 = { w: 2.44, h: 2.59, l: 12.2 };
 export const LPP = 140;
@@ -106,8 +126,22 @@ export function rowsForBay(bay: number, zone: CargoZone): [number, number] {
   return [1, 8];
 }
 
+/**
+ * Dải hàng thực tế của một tầng trong mặt cắt Bay.
+ * Trong hầm, các tầng trên thu hẹp theo hình thân tàu; vì vậy không thể
+ * vẽ/xếp cùng một dải hàng cho mọi tầng như một hình chữ nhật.
+ */
+export function rowsForTier(bay: number, zone: CargoZone, tier: number): [number, number] {
+  const [lo, hi] = rowsForBay(bay, zone);
+  if (zone !== 'hold') return [lo, hi];
+  const capacity = bay === 7 ? 3 : MAX_HOLD_TIERS;
+  // Tầng đáy giữ toàn bộ bề rộng; hai tầng trên thu hẹp dần theo mạn tàu.
+  const inset = tier >= capacity - 1 ? 2 : tier === capacity - 2 ? 1 : 0;
+  return [Math.min(lo + inset, hi), Math.max(hi - inset, lo)];
+}
+
 export function tierLabel(zone: CargoZone, tier: number): string {
-  const value = zone === 'deck' ? (tier + 1) * 2 : 82 + tier * 2;
+  const value = zone === 'deck' ? 82 + tier * 2 : (tier + 1) * 2;
   return String(value).padStart(2, '0');
 }
 
@@ -141,20 +175,28 @@ export function initialStow(seed = 11): CargoContainer[] {
 
   // Hàng trong hầm (mọi bay), 4 tầng, thu hẹp hàng ở hai đầu tàu.
   BAY_CENTERS.forEach((_, bay) => {
-    const [rowStart, rowEnd] = rowsForBay(bay, 'hold');
     const cap = bay === 7 ? 3 : MAX_HOLD_TIERS;
-    for (let row = rowStart; row <= rowEnd; row += 1) {
-      if (random() < 0.08) continue;
-      const edgeRow = row === rowStart || row === rowEnd;
-      let tiers = cap - (random() < 0.25 ? 1 : 0);
-      if (edgeRow && (bay === 0 || bay === 7)) tiers -= 1;
-      tiers = Math.max(tiers, 1);
-      for (let tier = 0; tier < tiers; tier += 1) {
+    for (let tier = 0; tier < cap; tier += 1) {
+      const [tierStart, tierEnd] = rowsForTier(bay, 'hold', tier);
+      for (let row = tierStart; row <= tierEnd; row += 1) {
         containers.push(makeContainer(random, nextId, bay, row, tier, 'hold'));
         nextId += 1;
       }
     }
   });
+
+  // Một vài container 20 ft mẫu để Bay Plan thể hiện được hai nửa bay.
+  for (const [bay, row, half] of [[7, 4, 'bow'], [6, 5, 'stern'], [1, 6, 'bow']] as const) {
+    const tier = stackHeight(containers, bay, row, 'hold');
+    const cap = bay === 7 ? 3 : MAX_HOLD_TIERS;
+    if (tier >= cap) continue;
+    containers.push({
+      ...makeContainer(random, nextId, bay, row, tier, 'hold'),
+      feet: 20,
+      half,
+    });
+    nextId += 1;
+  }
 
   // Hàng trên boong: chỉ trên các hầm đóng nắp, bay sát lầu cầu để trống.
   BAY_CENTERS.forEach((_, bay) => {
@@ -162,11 +204,7 @@ export function initialStow(seed = 11): CargoContainer[] {
     if (cap <= 0 || !COVERED_BAYS.includes(bay)) return;
     const [rowStart, rowEnd] = rowsForBay(bay, 'deck');
     for (let row = rowStart; row <= rowEnd; row += 1) {
-      if (random() < 0.08) continue;
-      const edgeRow = row === rowStart || row === rowEnd;
-      let tiers = cap - (random() < 0.3 ? 1 : 0) - (random() < 0.12 ? 1 : 0);
-      if (edgeRow && bay === 7) tiers -= 1;
-      tiers = Math.max(tiers, 1);
+      const tiers = cap;
       for (let tier = 0; tier < tiers; tier += 1) {
         containers.push(makeContainer(random, nextId, bay, row, tier, 'deck'));
         nextId += 1;
@@ -174,7 +212,41 @@ export function initialStow(seed = 11): CargoContainer[] {
     }
   });
 
-  return containers;
+  // Trạng thái ban đầu phải cho thấy cả hai kích thước trên tàu. Việc đổi
+  // một ô 40 ft thành 20 ft là an toàn vì mỗi ô chỉ có một container.
+  const stackSizes = new Map<string, { feet: 20 | 40 }>();
+  const mixed: CargoContainer[] = [];
+  containers.forEach((container) => {
+    const key = `${container.bay}:${container.row}:${container.zone}`;
+    let size = stackSizes.get(key);
+    if (!size) {
+      const stackParity = container.bay + container.row + (container.zone === 'deck' ? 1 : 0);
+      size = stackParity % 2 === 0 ? { feet: 20 } : { feet: 40 };
+      stackSizes.set(key, size);
+    }
+    if (size.feet === 20) {
+      mixed.push({ ...container, id: mixed.length + 1, feet: 20, half: 'bow' });
+      mixed.push({ ...container, id: mixed.length + 1, feet: 20, half: 'stern' });
+    } else {
+      mixed.push({ ...container, id: mixed.length + 1, feet: 40, half: undefined });
+    }
+  });
+  return mixed;
+}
+
+type Footprint = Pick<CargoContainer, 'feet' | 'half'>;
+
+export function occupies(c: Footprint, half: BayHalf): boolean {
+  return c.feet !== 20 || (c.half ?? 'bow') === half;
+}
+
+export function overlaps(a: Footprint, b: Footprint): boolean {
+  return a.feet !== 20 || occupies(b, a.half ?? 'bow');
+}
+
+export function cargoZ(c: Footprint & {bay: number}): number {
+  const offset = c.feet === 20 ? (c.half === 'stern' ? -1 : 1) * CONT_40.l / 4 : 0;
+  return BAY_CENTERS[c.bay] + offset;
 }
 
 export function stackHeight(
@@ -182,10 +254,11 @@ export function stackHeight(
   bay: number,
   row: number,
   zone: CargoZone = 'deck',
+  half?: BayHalf,
 ): number {
   let height = 0;
   for (const container of containers) {
-    if (container.zone === zone && container.bay === bay && container.row === row) {
+    if (container.zone === zone && container.bay === bay && container.row === row && (!half || occupies(container, half))) {
       height = Math.max(height, container.tier + 1);
     }
   }
@@ -197,10 +270,11 @@ export function topContainer(
   bay: number,
   row: number,
   zone: CargoZone = 'deck',
+  half?: BayHalf,
 ): CargoContainer | null {
   let top: CargoContainer | null = null;
   for (const container of containers) {
-    if (container.zone === zone && container.bay === bay && container.row === row) {
+    if (container.zone === zone && container.bay === bay && container.row === row && (!half || occupies(container, half))) {
       if (!top || container.tier > top.tier) top = container;
     }
   }
@@ -222,7 +296,7 @@ export function containerCenterHeight(container: CargoContainer, deckYAt: (z: nu
   if (container.zone === 'hold') {
     return HOLD_TANK_TOP_Y + CONT_40.h / 2 + container.tier * TIER_PITCH;
   }
-  const bayZ = BAY_CENTERS[container.bay];
+  const bayZ = cargoZ(container);
   return deckYAt(bayZ) + 1.65 + CONT_40.h / 2 + container.tier * TIER_PITCH;
 }
 
@@ -246,13 +320,13 @@ export function cargoTotals(
   for (const container of containers) {
     weight += container.weight;
     momentVertical += container.weight * containerCenterHeight(container, deckYAt);
-    momentLongFromAP += container.weight * (BAY_CENTERS[container.bay] + LPP / 2);
+    momentLongFromAP += container.weight * (cargoZ(container) + LPP / 2);
     momentTransverse += container.weight * rowCenterX(container.row);
   }
 
   return {
     weight,
-    teu: containers.length * 2,
+    teu: containers.reduce((n,c) => n + (c.feet === 20 ? 1 : 2), 0),
     momentVertical,
     momentLongFromAP,
     momentTransverse,

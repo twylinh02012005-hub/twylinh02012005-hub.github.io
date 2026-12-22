@@ -1,16 +1,18 @@
-import { useMemo } from 'react';
+import { useMemo, useState } from 'react';
+import { TankTableWindow } from './TankTableWindow';
 import { useAppSelector } from '../../../app/hooks';
 import { selectSettings } from '../../../features/settings/settingsSlice';
 import {
   BAY_CENTERS,
   BAY_TIER_CAPS,
+  buildFeederHull,
   FEEDER_BEAM,
   FEEDER_DEPTH,
   FEEDER_DESIGN_DRAFT,
   FEEDER_LOA,
   FEEDER_LPP,
 } from '../../../services/containerShip';
-import { HULL_SECTION_POINTS, HULL_STATIONS, buildSmoothHull } from '../../../services/hull';
+import { HULL_SECTION_POINTS, HULL_STATIONS } from '../../../services/hull';
 import { formatNumber } from '../../../utils/math';
 
 const STATIONS = HULL_STATIONS;
@@ -27,28 +29,38 @@ interface HullProfile {
 }
 
 export function GeneralArrangementWindow() {
+  const [tanks, setTanks] = useState(false);
+  return (
+    <div className="space-y-3">
+      <div className="flex gap-1 rounded-lg bg-slate-500/10 p-1">
+        {['Mặt bên và mặt bằng', 'Bản vẽ bố trí két'].map((label, index) => (
+          <button
+            key={label}
+            aria-pressed={tanks === (index === 1)}
+            onClick={() => setTanks(index === 1)}
+            className="flex-1 rounded-md px-2 py-2 text-xs font-semibold hover:bg-cyan-500/10 aria-pressed:bg-cyan-700 aria-pressed:text-white"
+          >
+            {label}
+          </button>
+        ))}
+      </div>
+      {tanks ? <TankTableWindow /> : <HullDrawing />}
+    </div>
+  );
+}
+
+function HullDrawing() {
   const settings = useAppSelector(selectSettings);
+  const draft = useAppSelector(state => state.dossier.ops?.draftMid) ?? settings.draft;
 
   const profile = useMemo<HullProfile>(() => {
-    const hull = buildSmoothHull({
-      loa: FEEDER_LOA,
-      beam: FEEDER_BEAM,
-      keelY: 0,
-      centerX: 0,
-      centerZ: 0,
-      depthDeck: FEEDER_DEPTH,
-      designDraft: FEEDER_DESIGN_DRAFT,
-      sheerStern: 0.9,
-      sheerBow: 1.8,
-      keelRiseStern: 2.2,
-      keelRiseBow: 4.2,
-    });
+    const hull = buildFeederHull();
     const position = hull.geometry.getAttribute('position');
     const deck: HullProfile['deck'] = [];
     const keel: HullProfile['keel'] = [];
     for (let i = 0; i < STATIONS; i += 1) {
-      const deckVertex = (i * LOOP + DECK_INDEX) * 3;
-      const keelVertex = (i * LOOP + KEEL_INDEX) * 3;
+      const deckVertex = i * LOOP + DECK_INDEX;
+      const keelVertex = i * LOOP + KEEL_INDEX;
       deck.push({
         z: position.getZ(deckVertex),
         y: position.getY(deckVertex),
@@ -103,7 +115,7 @@ export function GeneralArrangementWindow() {
           Nhìn bên — mũi phía phải
         </h3>
         <svg viewBox="0 0 920 300" className="w-full" role="img" aria-label="Bản bố trí chung nhìn bên">
-          <rect x={side.X(-76)} y={side.Y(settings.draft)} width={side.X(76) - side.X(-76)} height={side.Y(0) - side.Y(settings.draft)} fill="#0d5c6e" opacity="0.16" />
+          <rect x={side.X(-76)} y={side.Y(draft)} width={side.X(76) - side.X(-76)} height={side.Y(0) - side.Y(draft)} fill="#0d5c6e" opacity="0.16" />
           <path d={side.hullPath} fill="#3a5a74" fillOpacity="0.28" stroke="#67c7d8" strokeWidth="1.8" />
 
           {BAY_CENTERS.map((bayZ, i) => {
@@ -147,9 +159,9 @@ export function GeneralArrangementWindow() {
           <text x={side.X(-78)} y={side.Y(FEEDER_DESIGN_DRAFT) - 4} fontSize="11" fill="#f59e0b">
             T hè {formatNumber(FEEDER_DESIGN_DRAFT, 1)} m
           </text>
-          <line x1={side.X(-78)} x2={side.X(78)} y1={side.Y(settings.draft)} y2={side.Y(settings.draft)} stroke="#22d3ee" strokeWidth="1.4" strokeDasharray="2 4" />
-          <text x={side.X(-78)} y={side.Y(settings.draft) + 14} fontSize="11" fill="#22d3ee">
-            T hiện tại {formatNumber(settings.draft, 1)} m
+          <line x1={side.X(-78)} x2={side.X(78)} y1={side.Y(draft)} y2={side.Y(draft)} stroke="#22d3ee" strokeWidth="1.4" strokeDasharray="2 4" />
+          <text x={side.X(-78)} y={side.Y(draft) + 14} fontSize="11" fill="#22d3ee">
+            T hiện tại {formatNumber(draft, 1)} m
           </text>
 
           <g stroke="currentColor" className="text-slate-400" strokeWidth="1">
