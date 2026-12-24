@@ -1,15 +1,16 @@
 import { attachCargoPicker } from './cargoPicker';
 import { store } from '../app/store';
-import { landCargoAt } from '../features/stowage/stowageSlice';
+import { landCargoBatch } from '../features/stowage/stowageSlice';
 import { selectScreenCovered } from '../features/windows/windowsSlice';
-import { cranePace, cycleItems } from '../services/cranePace';
+import { CargoStream, overLaneSeconds } from '../services/cargoStream';
+import { cranePace, nextToMove, waitingFor } from '../services/cranePace';
 import { floatingPose } from '../services/loadingDossier';
 import { ResolutionGovernor } from '../services/resolutionGovernor';
 import { BAY_CENTERS, cargoZ, containerColor, rowCenterX, containerCenterHeight, type CargoContainer } from '../services/stowage';
 import { useCallback, useEffect, useRef, type RefObject } from 'react';
 import * as THREE from 'three';
 import { OrbitControls } from 'three/examples/jsm/controls/OrbitControls.js';
-import { buildPortScene, PICKED, type CraneCargo, type PortScene } from '../services/port';
+import { buildPortScene, OVER_LANE, PICKED, type CraneCargo, type PortScene } from '../services/port';
 import { BERTH_BED_Y } from '../services/shipConstants';
 import { convexHull } from '../services/hydrostatics';
 import { useAnimationFrame } from './useAnimationFrame';
@@ -47,6 +48,8 @@ interface SceneBundle {
   overlay: THREE.Points | null;
   waterline: THREE.LineLoop | null;
   port: PortScene;
+  /** Các container đang nối nhau qua lại giữa cầu tàu và tàu khi chạy nhanh. */
+  stream: CargoStream;
   zoom: number;
   /** Cần vẽ lại khung hình (camera, vật thể hoặc cài đặt vừa đổi). */
   dirty: boolean;
@@ -74,9 +77,20 @@ function attitude(waterY: number): Attitude | null {
   return ops && floatingPose(ops, waterY);
 }
 
-/** Lượt cẩu đang chạy: `item` treo trên cẩu, `before` là hàng lên hoặc rời tàu trước nó trong cùng lượt. */
-interface CraneCycle { item: CargoContainer | null; before: CargoContainer[]; landed: number; progress: number }
-const idleCycle = (): CraneCycle => ({ item: null, before: [], landed: 0, progress: 0 });
+/** Một lượt cẩu ở nhịp nhanh nhất dài chừng này (s). */
+const CYCLE_SECONDS = 1.5;
+/** Khi còn hàng phải xong trước: cẩu treo container chờ trên cao (xếp), hoặc chờ trước khi hạ khung chụp (dỡ). */
+const WAIT_AT = { load: 0.7, discharge: 0.2 };
+
+/** Lượt cẩu đang chạy. `next` là container của lượt sau, xe đã chở sẵn tới chờ. */
+interface CraneCycle {
+  item: CargoContainer | null;
+  next: CargoContainer | null;
+  progress: number;
+  /** Còn bao lâu tới container kế tiếp của dòng (s). */
+  due: number;
+}
+const idleCycle = (): CraneCycle => ({ item: null, next: null, progress: 0, due: 0 });
 
 function poseShip({ shipHolder, pointsHolder, focusHolder }: Pick<SceneBundle, 'shipHolder' | 'pointsHolder' | 'focusHolder'>, pose: Attitude): void {
   for (const holder of [shipHolder, pointsHolder, focusHolder]) {
@@ -216,7 +230,8 @@ export function useShipViewer(
     focusHolder.add(bayFocusFill);
 
     const port = buildPortScene();
-    scene.add(port.group, port.water);
+    const stream = new CargoStream();
+    scene.add(port.group, port.water, stream.group);
 
     const air = new THREE.Color();
     const sea = new THREE.Color('#064459');
@@ -275,6 +290,7 @@ export function useShipViewer(
       overlay: null,
       waterline: null,
       port,
+      stream,
       zoom: 0,
       dirty: true,
       shadowDirty: true,
@@ -335,6 +351,7 @@ export function useShipViewer(
         (bundle.overlay.material as THREE.Material).dispose();
       }
       port.dispose();
+      stream.dispose();
       renderer.dispose();
       renderer.forceContextLoss();
       renderer.domElement.remove();
@@ -428,7 +445,7 @@ export function useShipViewer(
   useAnimationFrame((delta) => {
     const bundle = bundleRef.current;
     if (!bundle) return;
-    const { controls, camera, port } = bundle;
+    const { controls, camera, port, stream } = bundle;
     // Khung 3D bị che kín hoặc ra ngoài màn hình: không vẽ, nhưng cẩu vẫn phải làm hàng tiếp.
     const visible = bundle.onScreen && !selectScreenCovered(store.getState());
     const animate = visible && options.showPort && options.portAnimation;
@@ -455,8 +472,8 @@ export function useShipViewer(
         bundle.shadowDirty = true;
       }
     }
-    const {lift, speed: rate, colorBy} = store.getState().stowage;
-    const { pace: wanted, perCycle } = cranePace(lift ? rate : 1, !!lift?.bulk);
+    const {lift, speed: rate, colorBy, containers} = store.getState().stowage;
+    const { pace: wanted, gap } = cranePace(lift ? rate : 1, !!lift?.bulk);
     const pace = paceRef.current;
     pace.crane = THREE.MathUtils.damp(pace.crane, wanted, PACE_RATE, delta);
     pace.traffic = THREE.MathUtils.damp(pace.traffic, lift?.paused ? 0 : wanted, PACE_RATE, delta);
@@ -481,37 +498,64 @@ export function useShipViewer(
     const ship = options.ship;
     if (animate || lift) port.advanceTraffic(delta * pace.traffic);
     const motions = cycles.current;
-    const queue = ship && lift ? lift.queue : [];
+    const waiting = ship && lift ? lift.queue : [];
+    const kind = lift?.kind ?? 'load';
+    const running = !!lift && !lift.paused;
+    stream.keep((item, flying) => (flying === 'load' ? waiting.includes(item) : !containers.some((c) => c.id === item.id)));
+    /** Container đã xong trong khung hình này. */
+    const landed = stream.advance(lift?.paused ? 0 : delta);
+    // Store chỉ bỏ chúng khỏi hàng đợi ở cuối khung hình. Phải bỏ ngay tại đây, không thì dòng phóng lại chính chúng.
+    const queue = landed.length ? waiting.filter((c) => !landed.includes(c)) : waiting;
     for (const [i,motion] of motions.entries()) {
+      if (motion.next && (!queue.includes(motion.next) || stream.airborne.has(motion.next))) motion.next = null;
       if (motion.item && !queue.includes(motion.item)) {
         port.drive(i, 0, null, 0);
-        Object.assign(motion, idleCycle());
+        Object.assign(motion, { item: null, progress: 0 });
       }
     }
+    const held = () => motions.flatMap(({ item, next }) => [item, next]);
+    /** Đã rời chỗ cũ hoặc đang trên đường, nên không còn chặn container khác. */
+    const away = new Set(stream.airborne);
+    if (kind === 'discharge') for (const { item, progress } of motions) if (item && progress >= PICKED) away.add(item);
+    const pickFor = (bay: number) => nextToMove(queue, { bay, zone: queue[0].zone, kind, airborne: away, held: held() });
+    /**
+     * Container cho chính cẩu. Có dòng chạy kèm thì cẩu nhận container ở sau vài chục lượt của dòng: cẩu đặt xuống
+     * vừa lúc dòng làm tới đó, nên không chồng nào phải đợi cẩu.
+     */
+    const ahead = gap < Infinity ? Math.round(CYCLE_SECONDS / gap) : 0;
+    const pickForCrane = (bay: number, zone: CargoContainer['zone'], cyclesAhead: number) => {
+      if (!ahead) return nextToMove(queue, { bay, zone, kind, airborne: new Set([...away, ...motions.flatMap(({ item }) => (item ? [item] : []))]), held: held() });
+      const free = queue.filter((c) => c.bay === bay && c.zone === zone && !away.has(c) && !held().includes(c));
+      return cyclesAhead > 1 && free.length < ahead * cyclesAhead ? undefined : free[Math.min(free.length - 1, ahead * cyclesAhead)];
+    };
     // The cranes share rails. Keep their bay order and finish the hold before closing it.
-    if (queue.length && !lift?.paused) {
+    if (queue.length && running) {
       const [left, right] = motions;
       const zone = queue[0].zone;
-      const start = (motion: CraneCycle, first: CargoContainer | undefined) => {
-        if (!first) return;
-        const items = cycleItems(queue, first, perCycle);
-        Object.assign(motion, idleCycle(), { item: items.pop(), before: items });
+      const start = (motion: CraneCycle, bay: number | undefined) => {
+        if (bay === undefined) return;
+        motion.item = motion.next?.bay === bay ? motion.next : pickForCrane(bay, zone, 1) ?? null;
+        motion.next = null;
+        motion.progress = 0;
       };
+      const bays = queue.filter((c) => c.zone === zone && !stream.airborne.has(c)).map((c) => c.bay);
       if (!left.item && !right.item) {
-        const first = queue[0];
-        const second = queue.find(c => c.zone === zone && c.bay !== first.bay);
-        if (second) {
-          start(left, first.bay < second.bay ? first : second);
-          start(right, first.bay < second.bay ? second : first);
-        } else {
-          start(motions[first.bay < BAY_CENTERS.length/2 ? 0 : 1], first);
+        const first = left.next?.bay ?? right.next?.bay ?? bays[0];
+        const second = bays.find((bay) => bay !== first);
+        if (second !== undefined) {
+          start(left, Math.min(first, second));
+          start(right, Math.max(first, second));
+        } else if (first !== undefined) {
+          start(motions[first < BAY_CENTERS.length/2 ? 0 : 1], first);
         }
       } else if (!left.item && right.item) {
-        start(left, queue.find(c => c.zone === zone && c.bay < right.item!.bay));
+        start(left, left.next?.bay ?? bays.find((bay) => bay < right.item!.bay));
       } else if (!right.item && left.item) {
-        start(right, queue.find(c => c.zone === zone && c.bay > left.item!.bay));
+        start(right, right.next?.bay ?? bays.find((bay) => bay > left.item!.bay));
       }
     }
+    const place = (item: CargoContainer) =>
+      ship!.localToWorld(new THREE.Vector3(rowCenterX(item.row), containerCenterHeight(item, options.deckYAt), cargoZ(item)));
     for (const [i,motion] of motions.entries()) {
       const item = motion.item;
       if (!item || !ship) {
@@ -522,27 +566,60 @@ export function useShipViewer(
         }
         continue;
       }
-      if (!lift?.paused) motion.progress = Math.min(1, motion.progress + delta * pace.crane / 8);
-      const place = new THREE.Vector3(rowCenterX(item.row), containerCenterHeight(item, options.deckYAt), cargoZ(item));
-      ship.localToWorld(place);
+      const blockers = waitingFor(queue, item, kind);
+      if (motion.next && blockers.includes(motion.next)) motion.next = null;
+      if (running) {
+        const limit = blockers.length ? Math.max(motion.progress, WAIT_AT[kind]) : 1;
+        motion.progress = Math.min(limit, motion.progress + delta * pace.crane / 8);
+      }
       const look = (c: CargoContainer): CraneCargo => ({ color: containerColor(c, colorBy), short: c.feet === 20, id: c.id });
       // Container kế tiếp trong cùng bay, để xe của lượt sau vào chờ với đúng container đó.
-      const following = cycleItems(queue, item, perCycle + 1).slice(1).pop();
-      motion.progress = port.drive(i, lift?.paused ? 0 : delta * pace.crane, place, motion.progress, look(item), lift?.kind ?? 'load',
-        following && look(following));
+      motion.next ??= pickForCrane(item.bay, item.zone, 2) ?? null;
+      motion.progress = port.drive(i, running ? delta * pace.crane : 0, place(item), motion.progress, look(item), kind,
+        motion.next ? look(motion.next) : undefined);
       bundle.dirty = true;
       bundle.shadowDirty = true;
-      // Các container trước trong lượt lên tàu rải đều cả lượt; khi dỡ thì phải rời tàu trước lúc cẩu nhấc container cuối.
-      const share = Math.min(1, motion.progress / (lift?.kind === 'discharge' ? PICKED : 1));
-      const landed = Math.min(motion.before.length, Math.floor(share * (motion.before.length + 1)));
-      while (!lift?.paused && motion.landed < landed) {
-        store.dispatch(landCargoAt(motion.before[motion.landed].id));
-        motion.landed += 1;
+      if (!running) continue;
+      // Dòng container chỉ chạy khi cẩu đã đứng ở bay (tiến độ rời 0).
+      if (gap < Infinity && motion.progress > 0) {
+        motion.due -= delta;
+        while (motion.due <= 0 && !stream.full) {
+          let flying = pickFor(item.bay);
+          if (!flying && motion.next) {
+            motion.next = null;
+            flying = pickFor(item.bay);
+          }
+          if (!flying) {
+            motion.due = 0;
+            // Bay chỉ còn container cẩu đang giữ: giao nốt cho dòng để cẩu sang bay kế tiếp, không đợi xe.
+            const overLane = kind === 'discharge' && Math.abs(motion.progress - OVER_LANE) < 1e-6;
+            const onSpot = motion.progress < PICKED && waitingFor(queue, item, kind).every((c) => away.has(c) || stream.airborne.has(c));
+            if (overLane || onSpot) {
+              stream.launch(item, i, containerColor(item, colorBy), kind, overLane ? overLaneSeconds(port.lanePoint(i), place(item)) : 0);
+              if (kind === 'discharge') landed.push(item);
+              port.handOver(i);
+              Object.assign(motion, { item: null, progress: 0 });
+            }
+            break;
+          }
+          stream.launch(flying, i, containerColor(flying, colorBy), kind, -motion.due);
+          // Hàng dỡ rời tàu ngay lúc nhấc lên; hàng xếp chỉ tính khi đã đặt xuống ô.
+          if (kind === 'discharge') landed.push(flying);
+          motion.due += gap;
+        }
       }
-      if (motion.progress >= 1 && !lift?.paused) {
-        store.dispatch(landCargoAt(item.id));
-        Object.assign(motion, idleCycle());
+      if (motion.item && motion.progress >= 1) {
+        landed.push(item);
+        motion.item = null;
+        motion.progress = 0;
       }
+    }
+    if (landed.length) store.dispatch(landCargoBatch(landed.map((c) => c.id)));
+    if (stream.active || stream.group.visible) {
+      if (ship && stream.active) stream.draw(port.lanePoint, place, ship.getWorldQuaternion(new THREE.Quaternion()));
+      stream.group.visible = stream.active;
+      bundle.dirty = true;
+      bundle.shadowDirty = true;
     }
     options.setLifted(new Set(lift?.kind === 'discharge'
       ? motions.flatMap(({ item, progress }) => (item && progress >= PICKED ? [item.id] : [])) : []));

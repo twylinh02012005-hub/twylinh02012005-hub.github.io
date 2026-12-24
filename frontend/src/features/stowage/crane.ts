@@ -46,16 +46,18 @@ function finishLift(state: StowageState) {
   state.lift = null;
 }
 
-/** Cẩu đặt xong container thứ `index` của hàng đợi. Đọc mảng gốc, vì duyệt bản nháp của Immer phải bọc từng container. */
-function landItem(state: StowageState, find: (queue: CargoContainer[]) => number): void {
+/** Cẩu làm xong các container `pick` chọn trong hàng đợi. Đọc mảng gốc, vì duyệt bản nháp của Immer phải bọc từng container. */
+function landItems(state: StowageState, pick: (item: CargoContainer, index: number) => boolean): void {
   const { lift } = state;
   if (!lift || lift.paused) return;
   const queue = original(lift.queue) ?? lift.queue;
-  const item = queue[find(queue)];
-  if (!item) return;
-  const rest = queue.filter((c) => c !== item);
-  if (lift.kind === 'discharge') state.containers = (original(state.containers) ?? state.containers).filter((c) => c.id !== item.id);
-  else state.containers.push(item);
+  const landed = new Set(queue.filter(pick));
+  if (!landed.size) return;
+  const rest = queue.filter((c) => !landed.has(c));
+  if (lift.kind === 'discharge') {
+    const ids = new Set([...landed].map((c) => c.id));
+    state.containers = (original(state.containers) ?? state.containers).filter((c) => !ids.has(c.id));
+  } else state.containers.push(...landed);
   if (!rest.length) {
     state.lift = null;
     return;
@@ -73,8 +75,12 @@ export const craneReducers = {
   pauseCrane(state: StowageState) {
     if (state.lift) state.lift.paused = !state.lift.paused;
   },
-  landCargo(state: StowageState) { landItem(state, () => 0); },
+  landCargo(state: StowageState) { landItems(state, (_item, index) => index === 0); },
   landCargoAt(state: StowageState, action: PayloadAction<number>) {
-    landItem(state, (queue) => queue.findIndex((item) => item.id === action.payload));
+    landItems(state, (item) => item.id === action.payload);
+  },
+  /** Nhiều container tới nơi trong cùng một khung hình thì ghi một lần. */
+  landCargoBatch(state: StowageState, action: PayloadAction<number[]>) {
+    landItems(state, (item) => action.payload.includes(item.id));
   },
 };

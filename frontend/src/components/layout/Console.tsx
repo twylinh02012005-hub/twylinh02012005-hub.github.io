@@ -7,6 +7,7 @@ import { formatFixed, formatNumber } from '../../utils/math';
 import { openWindow } from '../../features/windows/windowsSlice';
 import { removePlan, savePlan, selectSavedPlans, type SavedPlan } from '../../features/plans/plansSlice';
 import { toggleFold, useUi, type ControlsTab, type ReadingsTab } from '../../features/ui/uiSlice';
+import { bulkSeconds } from '../../services/cranePace';
 import { PORTS, ROUTE, BAY_CENTERS, rowsForBay, stackHeight, topContainer } from '../../services/stowage';
 import { LESSONS } from '../../services/lessons';
 import { usePlannedAssessment, useSafetyAssessment } from '../../hooks/useSafetyAssessment';
@@ -82,8 +83,7 @@ export function Controls({ tab, className = '' }: { tab?: ControlsTab; className
     const short = cargo.filter(c => c.feet === 20).length;
     return { short, long:cargo.length-short, ballast:Math.round(setup.ballastFill*100), issues:validateBayPlan(setup.containers).length };
   }, [preset, lessonScenario, zone]);
-  // Đo thực tế: khoảng 2 giây mỗi container ở 1×, nhanh dần theo đúng tốc độ đã chọn.
-  const craneSeconds = (preview.short + preview.long) * 2 / (s.speed || 1);
+  const craneSeconds = bulkSeconds(preview.short + preview.long, s.speed || 1);
   const craneTime = craneSeconds < 90 ? Math.max(1, Math.round(craneSeconds / 5) * 5) + ' giây' : Math.round(craneSeconds / 60) + ' phút';
   const clearance = useCalmDossier().clearance;
   const savedPlans = useAppSelector(selectSavedPlans);

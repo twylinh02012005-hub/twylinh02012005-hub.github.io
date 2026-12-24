@@ -1,7 +1,7 @@
 import { CanvasTexture, InstancedBufferAttribute, type BufferGeometry, type Material, type MeshBasicMaterial, type MeshStandardMaterial } from 'three';
 
 const carriers = ['MAERSK', 'MSC', 'CMA CGM', 'COSCO', 'Hapag-Lloyd', 'EVERGREEN', 'ONE', 'HMM'];
-const carrierIndex = (id: number) => Math.abs(id * 5) % carriers.length;
+export const carrierIndex = (id: number) => Math.abs(id * 5) % carriers.length;
 export const carrierName = (id: number) => carriers[carrierIndex(id)];
 
 // One alpha atlas for the whole port. Keep the dispatch ID across truck, crane and ship.

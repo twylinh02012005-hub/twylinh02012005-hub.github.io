@@ -1,0 +1,1 @@
+import{a8 as u,aY as f}from"./index-8pL1Q1Dt.js";const m=[10,20,30,40,50,60,70,80],A=Array.from({length:11},(o,r)=>7e3+r*2e3);function K(o,r,n){return A.map(a=>({displacement:a,draft:f(o,a/n),kn:u(r,a/n,0,m).map(t=>t.kn)}))}export{m as K,K as b};

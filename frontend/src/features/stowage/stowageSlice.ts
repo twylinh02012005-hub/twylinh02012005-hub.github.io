@@ -70,7 +70,7 @@ const stowageSlice = createSlice({
 });
 
 export const {
-  setCraneSpeed, pauseCrane, completeCrane, landCargo, landCargoAt,
+  setCraneSpeed, pauseCrane, completeCrane, landCargo, landCargoAt, landCargoBatch,
   setPlanMode,
   setSelectedPort,
   setCargoOptions,

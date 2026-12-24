@@ -20,9 +20,11 @@ import {
   SphereGeometry,
   Vector3,
 } from 'three';
+import { LANE_Y } from './cargoStream';
 import { mulberry32 } from '../utils/math';
 import { markMoving, mergeStatic } from './mergeStatic';
 import { buildLand, DEPOT_X, LAND_ROAD_Z } from './harborLand';
+import { beside, bend, buildRoute, shiftLane, type Spot } from './roadPath';
 import { buildGate, buildMedianLamps, GATE_LANES, GATE_MEDIAN, GATE_Z } from './portGate';
 import { buildWaitingShip } from './containerShip';
 import { box, INSTANCED_DEPTH, mat } from './sceneKit';
@@ -84,6 +86,9 @@ export interface CraneCargo {
 export interface PortScene {
   advanceTraffic: (seconds: number) => void;
   drive: (index: number, delta: number, target: Vector3 | null, progress: number, cargo?: CraneCargo, mode?: 'load' | 'discharge', next?: CraneCargo) => number;
+  handOver: (index: number) => void;
+  /** Điểm nhận hàng trên làn xe, ngay dưới cẩu (hệ tọa độ cảnh). */
+  lanePoint: (index: number) => Vector3;
   water: Mesh;
   group: Group;
   update: (time: number, draft: number) => void;
@@ -260,6 +265,8 @@ function buildYard(parent: Group): ForkliftRig[] {
     box(parent, laneMat, across, 0.08, 9, from + across / 2, QUAY_TOP_Y + 0.04, z);
     for (let x = from + 3; x <= YARD_END_X - 5; x += 6) box(parent, dashMat, 2.6, 0.1, 0.25, x, QUAY_TOP_Y + 0.11, z);
   }
+  // Lối ngang phía nam kéo dài tới vòng quay đầu của xe, thấp hơn mặt đường xe để không nhấp nháy.
+  box(parent, laneMat, from - 46, 0.06, 9, (from + 46) / 2, QUAY_TOP_Y + 0.03, -93);
   for (const x of yardLanes) {
     for (const sign of [-1, 1]) box(parent, laneMat, 4, .08, 84, x, QUAY_TOP_Y + .04, sign * 46.5);
     for (let z = -84; z <= 84; z += 6) {
@@ -439,15 +446,15 @@ const CRANE_GAP = 10;
 const CRANE_IDLE = 1.5;
 /** Phần lượt cẩu đã qua khi khung chụp nhấc container lên khỏi chỗ cũ. */
 export const PICKED = 0.36;
+/** Lượt dỡ dừng ở đây, container treo trên làn, cho tới khi xe đỗ xong. */
+export const OVER_LANE = 0.78;
 const NO_CARGO: CraneCargo = { color: '#ffffff', short: false, id: 0 };
 const RAIL_TOP = 0.36;
 
 /** Hai đường ray cẩu bờ chạy dọc cầu tàu: nền, tà vẹt, thanh ray và chốt chặn hai đầu. */
 function buildCraneRails(parent: Group): void {
-  // Đầu bắc ngắn hơn đầu nam để nhường chỗ cho đường xe chuyển sang làn ra cổng.
-  const from = -82, to = 76;
-  const length = to - from;
-  const middle = (from + to) / 2;
+  // Hai đầu ray dừng trước chỗ đường xe quay đầu và chỗ chuyển sang làn ra cổng.
+  const length = 152;
   const bed = mat('#3f464b', 0.95, 0.02);
   const steel = mat('#c3ccd2', 0.35, 0.75);
   const stop = mat('#c2412d', 0.7, 0.1);
@@ -455,12 +462,12 @@ function buildCraneRails(parent: Group): void {
   const sleepers = new InstancedMesh(new BoxGeometry(1.7, 0.1, 0.5), mat('#8b8478', 0.95, 0.02), count * CRANE_RAILS.length);
   const matrix = new Matrix4();
   CRANE_RAILS.forEach((x, side) => {
-    box(parent, bed, 2.1, 0.06, length, x, QUAY_TOP_Y + 0.03, middle);
-    box(parent, steel, 0.5, 0.08, length, x, QUAY_TOP_Y + 0.15, middle);
-    box(parent, steel, 0.24, RAIL_TOP - 0.19, length, x, QUAY_TOP_Y + (RAIL_TOP + 0.19) / 2, middle);
-    for (const end of [-1, 1]) box(parent, stop, 1.1, 1.3, 0.8, x, QUAY_TOP_Y + 0.65, middle + end * (length / 2 - 0.4));
+    box(parent, bed, 2.1, 0.06, length, x, QUAY_TOP_Y + 0.03, 0);
+    box(parent, steel, 0.5, 0.08, length, x, QUAY_TOP_Y + 0.15, 0);
+    box(parent, steel, 0.24, RAIL_TOP - 0.19, length, x, QUAY_TOP_Y + (RAIL_TOP + 0.19) / 2, 0);
+    for (const end of [-1, 1]) box(parent, stop, 1.1, 1.3, 0.8, x, QUAY_TOP_Y + 0.65, end * (length / 2 - 0.4));
     for (let i = 0; i < count; i += 1) {
-      matrix.setPosition(x, QUAY_TOP_Y + 0.08, from + 1 + i * 2);
+      matrix.setPosition(x, QUAY_TOP_Y + 0.08, -length / 2 + 1 + i * 2);
       sleepers.setMatrixAt(side * count + i, matrix);
     }
   });
@@ -629,75 +636,14 @@ function buildBackdrop(parent: Group): BuoyRig[] {
   return buoys;
 }
 
-type Spot = [x: number, z: number];
-
-/** Đường gấp khúc trên mặt bằng, mỗi góc vuông bo thành cung tròn. */
-function roundCorners(corners: Spot[], radius: number): Spot[] {
-  const points: Spot[] = [corners[0]];
-  for (let i = 1; i + 1 < corners.length; i += 1) {
-    const [x, z] = corners[i];
-    const toward = ([tx, tz]: Spot): Spot => {
-      const size = Math.hypot(tx - x, tz - z);
-      return [(tx - x) / size, (tz - z) / size];
-    };
-    const [ax, az] = toward(corners[i - 1]);
-    const [bx, bz] = toward(corners[i + 1]);
-    // Các góc đều vuông: tâm cung cách mỗi cạnh đúng bằng bán kính.
-    for (let k = 0; k <= 12; k += 1) {
-      const angle = (k / 12) * Math.PI / 2;
-      const a = radius * (1 - Math.sin(angle));
-      const b = radius * (1 - Math.cos(angle));
-      points.push([x + ax * a + bx * b, z + az * a + bz * b]);
-    }
-  }
-  points.push(corners[corners.length - 1]);
-  return points;
-}
-
-/**
- * Chuyển từ làn này sang làn kia, cả hai chạy dọc theo z. Độ cong tăng từ 0 rồi giảm về 0
- * nên xe đánh lái từ từ, không bị gãy hướng ở chỗ nối với đoạn thẳng.
- */
-function shiftLane([x0, z0]: Spot, [x1, z1]: Spot): Spot[] {
-  const steps = Math.ceil(Math.abs(z1 - z0));
-  return Array.from({ length: steps + 1 }, (_, i): Spot => {
-    const t = i / steps;
-    return [x0 + (x1 - x0) * t ** 3 * (10 - 15 * t + 6 * t * t), z0 + (z1 - z0) * t];
-  });
-}
-
-/** Tra vị trí trên tuyến theo quãng đường đã đi (m). */
-function buildRoute(points: Spot[]) {
-  const sums = [0];
-  for (let i = 1; i < points.length; i += 1) {
-    sums.push(sums[i - 1] + Math.hypot(points[i][0] - points[i - 1][0], points[i][1] - points[i - 1][1]));
-  }
-  const at = (s: number): Spot => {
-    let i = 1;
-    while (i < sums.length - 1 && sums[i] < s) i += 1;
-    const t = (s - sums[i - 1]) / (sums[i] - sums[i - 1]);
-    const [x0, z0] = points[i - 1];
-    const [x1, z1] = points[i];
-    return [x0 + (x1 - x0) * t, z0 + (z1 - z0) * t];
-  };
-  /** Quãng đường tới điểm nằm trên một đoạn thẳng dọc theo z. */
-  const distanceAt = (x: number, z: number): number => {
-    const i = points.findIndex(([px, pz], k) => k > 0 && Math.abs(px - x) < 1e-6 && Math.abs(points[k-1][0] - x) < 1e-6
-      && (pz - z) * (points[k-1][1] - z) <= 0);
-    return sums[i - 1] + Math.abs(z - points[i - 1][1]);
-  };
-  return { points, length: sums[sums.length - 1], at, distanceAt };
-}
-
 function buildQuayTraffic(group: Group) {
   // Tim đường xe nằm giữa hai chân cẩu.
   const outboundX = (CRANE_RAILS[0] + CRANE_RAILS[1]) / 2;
-  /** Đường nối ngang ở đầu nam cầu tàu. */
-  const southZ = -90;
+  /** Chỗ bắt đầu và kết thúc vòng quay đầu ở phía nam cầu tàu. */
+  const turnZ = -68;
   /** Đoạn chuyển sang làn ra: từ sau chỗ xe dừng xa nhất dưới cẩu tới trước vạch dừng của cổng. */
   const shiftFrom = 64;
   const shiftTo = 114;
-  const radius = 8;
   const laneX = 2.25;
   const inX = GATE_LANES.in;
   const outX = GATE_LANES.out;
@@ -705,21 +651,13 @@ function buildQuayTraffic(group: Group) {
   // Một chiều, không cắt nhau: từ kho ngoài cổng vào làn vào, dọc đường sau cầu tàu, vòng xuống dưới cẩu,
   // rồi chuyển dần sang làn ra của cổng.
   const shift = shiftLane([outboundX, shiftFrom], [outX, shiftTo]);
-  const route = buildRoute([
-    ...roundCorners([
-      [farX, LAND_ROAD_Z - laneX],
-      [inX, LAND_ROAD_Z - laneX],
-      [inX, southZ],
-      [outboundX, southZ],
-      shift[0],
-    ], radius),
-    ...shift.slice(1, -1),
-    ...roundCorners([
-      shift[shift.length - 1],
-      [outX, LAND_ROAD_Z + laneX],
-      [farX, LAND_ROAD_Z + laneX],
-    ], radius),
-  ]);
+  /** Khoảng từ góc rẽ tới hai đầu khúc cua nối cổng với đường bộ; làn ra hẹp chỗ hơn vì sát dải phân cách. */
+  const inTurn = 24, outTurn = 18;
+  const inZ = LAND_ROAD_Z - laneX, outZ = LAND_ROAD_Z + laneX;
+  const enter = bend([inX + inTurn, inZ], [inX, inZ - inTurn], Math.PI / 2);
+  const uTurn = bend([inX, turnZ], [outboundX, turnZ], -Math.PI);
+  const leave = bend([outX, outZ - outTurn], [outX + outTurn, outZ], -Math.PI / 2);
+  const route = buildRoute([[farX, inZ], ...enter, ...uTurn, ...shift, ...leave, [farX, outZ]]);
   const length = route.length;
   /** Vị trí trên tuyến ứng với z = 0 dưới chân cẩu. */
   const laneZero = route.distanceAt(outboundX, 0);
@@ -747,14 +685,6 @@ function buildQuayTraffic(group: Group) {
     surfaces.get(white)!.push(x-1.15*way,y,z+.45*way, x,y,z+3*way, x+1.15*way,y,z+.45*way);
   }
 
-  /** Đường song song, cách chuỗi điểm `offset` mét sang bên. */
-  const beside = (points: Spot[], offset: number) => points.map(([x, z], i): Spot => {
-    const [ax, az] = points[Math.max(0, i - 1)];
-    const [bx, bz] = points[Math.min(points.length - 1, i + 1)];
-    const size = Math.hypot(bx - ax, bz - az);
-    return [x + (bz - az) / size * offset, z - (bx - ax) / size * offset];
-  });
-
   /** Dải mặt đường chạy theo một chuỗi điểm. */
   function ribbon(material: MeshStandardMaterial, points: Spot[], width: number) {
     const y = QUAY_TOP_Y + (material === asphalt ? .08 : .115);
@@ -768,16 +698,30 @@ function buildQuayTraffic(group: Group) {
 
   // Mặt đường phủ hết tuyến xe chạy, kể cả các khúc cua.
   ribbon(asphalt, route.points, 6);
-  const south = southZ + radius;
+  /** Vạch mép và vạch đứt chạy theo khúc cong; dừng ở chỗ nhập vào phần đường của làn `other`. */
+  const markCurve = (curve: Spot[], other: Spot[] = []) => {
+    const clear = ([x, z]: Spot) => other.every(([ox, oz]) => Math.hypot(x - ox, z - oz) > 2.76);
+    for (const side of [-1,1]) {
+      ribbon(yellow,beside(curve,side*2.76).filter(clear),.22);
+      const dashes = beside(curve,side*1.98);
+      for (let i=2; i+3<dashes.length; i+=7) {
+        const dash = dashes.slice(i,i+4);
+        if (dash.every(clear)) ribbon(white,dash,.17);
+      }
+    }
+  };
+  markCurve(uTurn);
+  markCurve(shift);
+  // Hai làn nhập vào đường bộ: vạch trong của mỗi làn kéo tới khi chụm vào nhau.
+  const roadX = inX + inTurn;
+  const merge = [...leave];
+  for (let x=outX+outTurn+1; x<roadX; x+=1) merge.push([x,outZ]);
+  merge.push([roadX,outZ]);
+  markCurve(enter,merge);
+  markCurve(merge,enter);
   for (const side of [-1,1]) {
-    band(yellow,outboundX+side*2.76,.22,south,shiftFrom);
-    for (let z=south+1; z<shiftFrom-3; z+=7) band(white,outboundX+side*1.98,.17,z,z+3.5);
-    // Vạch kẻ chạy liền qua đoạn chuyển làn.
-    ribbon(yellow,beside(shift,side*2.76),.22);
-    const dashes = beside(shift,side*1.98);
-    for (let i=2; i+3<dashes.length; i+=7) ribbon(white,dashes.slice(i,i+4),.17);
-    // Đường nối ngang ở đầu nam.
-    ribbon(yellow,[[outboundX+radius,southZ+side*2.76],[inX-radius,southZ+side*2.76]],.22);
+    band(yellow,outboundX+side*2.76,.22,turnZ,shiftFrom);
+    for (let z=turnZ+1; z<shiftFrom-3; z+=7) band(white,outboundX+side*1.98,.17,z,z+3.5);
   }
   for (let z=-64; z<=64; z+=32) arrow(outboundX,z);
 
@@ -788,8 +732,8 @@ function buildQuayTraffic(group: Group) {
       for (let z=from+1; z<to-3; z+=7) if (Math.abs(z+1.75-GATE_Z)>12) band(white,x+side*1.98,.17,z,z+3.5);
     }
   };
-  lane(inX,south,LAND_ROAD_Z-9);
-  lane(outX,shiftTo,LAND_ROAD_Z-9);
+  lane(inX,turnZ,inZ-inTurn);
+  lane(outX,shiftTo,outZ-outTurn);
   for (let z=-60; z<=96; z+=39) arrow(inX,z,-1);
   // Vạch dừng trước cổng.
   band(white,inX,5.2,GATE_Z+9.4,GATE_Z+9.9);
@@ -799,10 +743,10 @@ function buildQuayTraffic(group: Group) {
   box(group, mat('#6f9160', 1, 0), GATE_MEDIAN.width-.6, .3, 22, GATE_MEDIAN.x, QUAY_TOP_Y+.1, 151);
 
   // Đường bộ hai chiều ra kho hàng ngoài cổng.
-  ribbon(asphalt,[[inX-1,LAND_ROAD_Z],[DEPOT_X+1,LAND_ROAD_Z]],10);
-  ribbon(yellow,[[outX+radius,LAND_ROAD_Z+4.7],[DEPOT_X,LAND_ROAD_Z+4.7]],.22);
-  ribbon(yellow,[[inX+radius,LAND_ROAD_Z-4.7],[DEPOT_X,LAND_ROAD_Z-4.7]],.22);
-  for (let x=inX+radius; x<DEPOT_X-4; x+=7) ribbon(white,[[x,LAND_ROAD_Z],[x+3.8,LAND_ROAD_Z]],.22);
+  ribbon(asphalt,[[roadX,LAND_ROAD_Z],[DEPOT_X+1,LAND_ROAD_Z]],10);
+  ribbon(yellow,[[roadX,outZ+2.76],[DEPOT_X,outZ+2.76]],.22);
+  ribbon(yellow,[[roadX,inZ-2.76],[DEPOT_X,inZ-2.76]],.22);
+  for (let x=roadX; x<DEPOT_X-4; x+=7) ribbon(white,[[x,LAND_ROAD_Z],[x+3.8,LAND_ROAD_Z]],.22);
   for (const [material, vertices] of surfaces) {
     const geometry = new BufferGeometry();
     geometry.setAttribute('position',new Float32BufferAttribute(vertices,3));
@@ -1264,7 +1208,7 @@ export function buildPortScene(): PortScene {
         job.vehicle ??= call(false);
         const vehicle = job.vehicle;
         const ready = !!vehicle && vehicle.stop !== null && vehicle.stop - vehicle.s <= .001;
-        if (!ready) p = Math.min(p, .78);
+        if (!ready) p = Math.min(p, OVER_LANE);
         if (vehicle && p >= 1) {
           load(vehicle, cargo);
           vehicle.cargo.visible = true;
@@ -1315,5 +1259,12 @@ export function buildPortScene(): PortScene {
     // Cẩu không có hàng: trả về 1 khi còn đang chuyển động để khung hình được vẽ lại.
     return target ? p : Number(moving);
   }
-  return { group, water, update, loadVisible, setNight, dispose, drive, advanceTraffic: traffic.advance };
+  /** Cẩu giao container đang giữ cho dòng container rồi rảnh tay. Xe đã đỗ dưới cẩu thì rời đi với rơ moóc trống. */
+  const handOver = (index: number) => {
+    const vehicle = jobs[index].vehicle;
+    if (vehicle && vehicle.stop !== null && vehicle.stop - vehicle.s <= .001) vehicle.cargo.visible = false;
+    drive(index, 0, null, 0);
+  };
+  const lanePoint = (index: number) => new Vector3(traffic.outboundX, LANE_Y, cranes[index].crane.position.z);
+  return { group, water, lanePoint, update, loadVisible, setNight, dispose, drive, handOver, advanceTraffic: traffic.advance };
 }

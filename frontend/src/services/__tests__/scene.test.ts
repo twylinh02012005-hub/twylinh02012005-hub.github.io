@@ -245,34 +245,35 @@ describe('xe trên cầu tàu', () => {
     expect(Math.min(...others)).toBeGreaterThan(4);
   });
 
-  it('từ dưới cẩu ra cổng: xe đánh lái từ từ, không gãy hướng', () => {
+  it('mọi khúc cua trên tuyến: xe đánh lái từ từ, không gãy hướng', () => {
     const port = buildPortScene();
     const trucks: Object3D[] = [];
     port.group.traverse((object) => { if (object.name === 'quay-truck') trucks.push(object); });
-    const last = new Map<Object3D, { yaw: number; at: Vector3 }>();
-    let sharpest = 0;
-    let widest = 0;
-    let seen = 0;
-    for (let i = 0; i < 600; i += 1) {
+    // Vòng quay đầu phía nam, đoạn chuyển làn ra cổng, và hai góc rẽ nối cổng với đường bộ.
+    const areas = [
+      { name: 'quay đầu', in: (_: number, z: number) => z < -60, radius: 0, seen: 0 },
+      { name: 'chuyển làn', in: (x: number, z: number) => x < 44 && z > 50 && z < 125, radius: 0, seen: 0 },
+      { name: 'rẽ đường bộ', in: (x: number, z: number) => x < 100 && z > 135, radius: 0, seen: 0 },
+    ];
+    const sharpest = areas.map(() => 0);
+    let before = trucks.map((truck) => ({ yaw: truck.rotation.y, at: truck.position.clone() }));
+    for (let i = 0; i < 1200; i += 1) {
       port.advanceTraffic(0.1);
-      for (const truck of trucks) {
-        const { x, z } = truck.position;
-        if (x > 44 || z < 0 || z > 150) { last.delete(truck); continue; }
-        const yaw = truck.rotation.y;
-        const before = last.get(truck);
-        const moved = before ? before.at.distanceTo(truck.position) : 0;
-        if (before && moved > 0.2) {
-          sharpest = Math.max(sharpest, Math.abs(yaw - before.yaw) / moved);
-          seen += 1;
-        }
-        widest = Math.max(widest, Math.abs(yaw));
-        last.set(truck, { yaw, at: truck.position.clone() });
-      }
+      trucks.forEach((truck, k) => {
+        const moved = before[k].at.distanceTo(truck.position);
+        const area = areas.findIndex((item) => item.in(truck.position.x, truck.position.z));
+        if (area < 0 || moved < 0.2 || moved > 2) return;
+        const turn = truck.rotation.y - before[k].yaw;
+        sharpest[area] = Math.max(sharpest[area], Math.abs(Math.atan2(Math.sin(turn), Math.cos(turn))) / moved);
+        areas[area].seen += 1;
+      });
+      before = trucks.map((truck) => ({ yaw: truck.rotation.y, at: truck.position.clone() }));
     }
-    expect(seen).toBeGreaterThan(500);
-    // Bán kính quay không dưới 20 m, thân xe lệch khỏi trục đường không quá 35°.
-    expect(1 / sharpest).toBeGreaterThan(20);
-    expect((widest * 180) / Math.PI).toBeLessThan(35);
+    areas.forEach((area, i) => { area.radius = 1 / sharpest[i]; });
+    for (const area of areas) expect(area.seen).toBeGreaterThan(200);
+    expect(areas[0].radius).toBeGreaterThan(12);
+    expect(areas[1].radius).toBeGreaterThan(20);
+    expect(areas[2].radius).toBeGreaterThan(12);
   });
 });
 
