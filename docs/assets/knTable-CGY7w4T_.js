@@ -1,0 +1,1 @@
+import{K as u,a_ as K}from"./index-BpUK9a40.js";const _=[10,20,30,40,50,60,70,80],f=Array.from({length:11},(a,r)=>7e3+r*2e3);function A(a,r,n){return f.map(o=>({displacement:o,draft:K(a,o/n),kn:u(r,o/n,0,_).map(t=>t.kn)}))}export{_ as K,A as b};

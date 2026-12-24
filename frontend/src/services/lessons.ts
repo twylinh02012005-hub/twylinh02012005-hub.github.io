@@ -1,12 +1,16 @@
 import {
   autoStow,
+  containerCapacity,
   generateCargo,
+  levelCapacity,
   type AutoStowOptions,
   type Booking,
   type StowStrategy,
 } from './autoStow';
+import { buildScenario, scenarioTitle, scenarioWarning, type ScenarioId } from './scenarios';
 import type { CargoContainer } from './stowage';
 import { stowBase } from './loadingStability';
+import { ballastFills, ballastFraction, type TankLoading } from './tanks';
 
 /**
  * Bài học (kịch bản) xếp dỡ thiết lập sẵn. Mỗi bài dựng một trạng thái tải
@@ -17,13 +21,19 @@ import { stowBase } from './loadingStability';
 export interface LessonSetup {
   containers: CargoContainer[];
   ballastFill: number;
+  /** Mức đầy từng két; bỏ trống thì phân bổ ballastFill theo thứ tự bơm mặc định. */
+  tankFills?: Record<string, number>;
   density: number;
+  /** Danh sách hàng của bài; bỏ trống thì dùng STANDARD_BOOKINGS với số lượng thực xếp. */
+  bookings?: Booking[];
 }
 
 export interface Lesson {
   id: string;
   title: string;
   goal: string;
+  /** Bài cố ý xếp sai: lỗi và cách sửa, dùng cho cảnh báo. */
+  wrong?: string;
   watch: string[];
   tasks: string[];
   /** Công thức trọng tâm của bài (KaTeX). */
@@ -31,10 +41,29 @@ export interface Lesson {
   build: () => LessonSetup;
 }
 
-export const STANDARD_BOOKINGS: Booking[] = [
-  { port: 'danang', count: 150, minWeight: 8, maxWeight: 24 },
-  { port: 'haiphong', count: 160, minWeight: 8, maxWeight: 26 },
-  { port: 'hongkong', count: 170, minWeight: 6, maxWeight: 26 },
+/** Cảng càng xa hàng càng nặng, nên hàng nặng nằm dưới mà vẫn đúng thứ tự dỡ. */
+const byPort = (danang: number, haiphong: number, hongkong: number): Booking[] => [
+  { port: 'danang', count: danang, minWeight: 8, maxWeight: 14 },
+  { port: 'haiphong', count: haiphong, minWeight: 14, maxWeight: 18 },
+  { port: 'hongkong', count: hongkong, minWeight: 18, maxWeight: 24 },
+];
+
+/** Số hàng mỗi cảng lấp kín trọn tầng: Hồng Kông 02–04, Hải Phòng 06–08, Đà Nẵng tầng hầm 10 và tầng boong 82. */
+export const STANDARD_BOOKINGS: Booking[] = byPort(
+  levelCapacity('hold', [4]) + levelCapacity('deck', [0]), levelCapacity('hold', [2, 3]), levelCapacity('hold', [0, 1]));
+
+/** Kết quả xếp tự động không đổi và mất vài trăm mili giây, nên mỗi bài chỉ tính một lần. */
+const once = <T,>(make: () => T): (() => T) => {
+  let value: T | undefined;
+  return () => (value ??= make());
+};
+/** Kín hầm và một tầng boong của các bay đã chọn. */
+const fullBays = (inBay: (bay: number) => boolean) => levelCapacity('hold', [0, 1, 2, 3, 4], inBay) + levelCapacity('deck', [0], inBay);
+/** Bài 10: mỗi cảng đầy hầm và một tầng boong của một khu bay (Đà Nẵng Bay 22–30, Hải Phòng Bay 14–18, Hồng Kông Bay 02–10), nên hàng Hồng Kông ở mũi nhẹ hơn, để tàu không chúi mũi sau khi dỡ Đà Nẵng ở phía lái. */
+const VOYAGE_BOOKINGS: Booking[] = [
+  { port: 'danang', count: fullBays((bay) => bay <= 2), minWeight: 8, maxWeight: 18 },
+  { port: 'haiphong', count: fullBays((bay) => bay === 3 || bay === 4), minWeight: 10, maxWeight: 24 },
+  { port: 'hongkong', count: fullBays((bay) => bay >= 5), minWeight: 5, maxWeight: 18 },
 ];
 
 /** Xếp tự động với phần nền (tàu không + dằn + tiêu hao) ứng với mức dằn của bài. */
@@ -42,7 +71,7 @@ function stow(
   bookings: Booking[],
   strategy: StowStrategy,
   seed: number,
-  ballastFill: number,
+  ballastFill: TankLoading,
   extra: Partial<AutoStowOptions> = {},
 ): CargoContainer[] {
   return autoStow(generateCargo(bookings, seed), {
@@ -52,6 +81,29 @@ function stow(
   }).containers;
 }
 
+/** Bài 11: tàu chở nhiều nhất mà boong chưa che tầm nhìn. Xếp lớp theo tuyến: Hồng Kông tầng 02–04, Hải Phòng tầng 06–10 và tầng boong 82, Đà Nẵng từ tầng boong 84 trở lên. */
+const PRACTICAL_PORTS = [levelCapacity('hold', [2, 3, 4]) + levelCapacity('deck', [0]), levelCapacity('hold', [0, 1])] as const;
+const PRACTICAL_BOOKINGS = byPort(containerCapacity(true) - PRACTICAL_PORTS[0] - PRACTICAL_PORTS[1], ...PRACTICAL_PORTS);
+const total = (bookings: Booking[]) => bookings.reduce((sum, b) => sum + b.count, 0);
+const ballast = (tanks: Record<string, number>) => {
+  const tankFills = { ...ballastFills(0), ...tanks };
+  return { tankFills, ballastFill: ballastFraction(tankFills) };
+};
+/** Ba két đáy giữa và lái đầy: tàu ít chúi khi đủ hàng, và vẫn đạt tầm nhìn sau khi dỡ hết hàng. */
+const LEVEL_BALLAST = ballast({ db2: 1, db3: 1, db4: 1 });
+/** Bài 10: khu bay mỗi cảng tách nhau nên dồn nước dằn về giữa và lái để tàu đạt sau cả ba cảng. */
+const VOYAGE_BALLAST = ballast({ db3: 1, db4: 1, 'sb-p3': 1, 'sb-s3': 1, 'sb-p4': 1, 'sb-s4': 1 });
+
+/** Bài xếp sai lấy tên, cảnh báo và sơ đồ hàng từ kịch bản "Sai:" cùng loại, để hai danh sách luôn khớp nhau. */
+const fromScenario = (id: ScenarioId, number: number) => ({
+  title: `Bài ${number} — ${scenarioTitle(id)}`,
+  wrong: scenarioWarning(id),
+  build: () => buildScenario(id),
+});
+
+/** Lô hàng dùng chung của bài 2 và bài 9. */
+const standardCargo = once(() => stow(STANDARD_BOOKINGS, 'port-tier', 21, LEVEL_BALLAST.tankFills, { withinLimits: true }));
+
 export const LESSONS: Lesson[] = [
   {
     id: 'ballast',
@@ -59,135 +111,142 @@ export const LESSONS: Lesson[] = [
     goal: 'Hiểu trạng thái nhẹ tải: Δ nhỏ, mớn nhỏ, KM lớn → GM lớn, tàu "cứng", chu kỳ lắc ngắn.',
     watch: ['Δ, T_M, T_A, T_F', 'GM₀ và chu kỳ lắc T_φ', 'Diện tích hứng gió A lớn khi mạn khô cao'],
     tasks: [
-      'Tăng nước dằn 90% → 100% (bơm két mũi 620 m³): độ chúi đổi bao nhiêu? Kiểm tra δt = w·(x − LCF)/(100·MCTC).',
-      'So sánh T_φ = 2CB/√GM với bài 3.',
+      'Tăng nước dằn 90% → 100% (bơm đầy két đỉnh mạn và két mũi, khoảng 830 m³): độ chúi đổi bao nhiêu? Kiểm tra δt = w·(x − LCF)/(100·MCTC).',
+      'So sánh T_φ = 2CB/√GM với bài 2.',
     ],
     formula: 'T_\\varphi = \\dfrac{2\\,C\\,B}{\\sqrt{GM_0}}',
     build: () => ({ containers: [], ballastFill: 0.9, density: 1.025 }),
   },
   {
     id: 'standard',
-    title: 'Bài 2 — Đầy hàng, xếp chuẩn theo cảng & khối lượng',
-    goal: 'Xếp 480 FEU cho 3 cảng: cảng dỡ sau nằm dưới, nặng dưới nhẹ trên, cân bằng mạn và chúi.',
+    title: 'Bài 2 — Xếp chuẩn theo cảng và khối lượng',
+    goal: `Xếp ${total(STANDARD_BOOKINGS)} container cho 3 cảng, kín năm tầng hầm và một tầng boong: cân bằng mạn và chúi, dỡ lần lượt từng cảng không phải đảo chuyển.`,
     watch: ['KG, GM₀ ≥ 0,15 m', 'Độ chúi gần 0, nghiêng ≈ 0°', 'Các tiêu chí IMO 2.2 và thời tiết 2.3'],
     tasks: [
-      'Mở Bay Plan: kiểm tra mã BBRRTT của một container Hải Phòng trong hầm.',
-      'Dỡ một container nặng ở tầng 82 rồi xem bảng "Ảnh hưởng thao tác".',
+      'Mở Mặt cắt bay trong Hồ sơ: kiểm tra mã BBRRTT của một container Hải Phòng trong hầm.',
+      'Dỡ một container ở tầng trên cùng của chồng rồi xem bảng "Ảnh hưởng thao tác".',
     ],
     formula: 'KG = \\dfrac{\\sum w_i\\,z_i}{\\Delta}',
     build: () => ({
-      containers: stow(STANDARD_BOOKINGS, 'port-tier', 21, 0.35),
-      ballastFill: 0.35,
+      containers: standardCargo(),
+      ...LEVEL_BALLAST,
       density: 1.025,
     }),
   },
   {
     id: 'heavy-top',
-    title: 'Bài 3 — Sai: Hàng nặng xếp trên cao',
-    goal: 'Cùng lô hàng như bài 2 nhưng xếp nhẹ dưới, nặng trên: KG tăng, GM₀ giảm, GZ và diện tích giảm.',
-    watch: ['KG tăng bao nhiêu so với bài 2?', 'GM₀, GZ max, diện tích 0–30°', 'Chu kỳ lắc dài ra'],
-    tasks: ['Tính ΔKG = Σw·Δz/Δ bằng tay cho 10 container đổi chỗ, so với kết quả máy.'],
+    ...fromScenario('topheavy', 3),
+    goal: 'Hàng nặng trên boong, hàng nhẹ trong hầm: KG cao hơn KM nên GM₀ âm. Tàu trượt mọi tiêu chí ổn định.',
+    watch: ['KG, KM và GM₀ so với bài 2', 'Đường cong GZ nằm dưới trục 0', 'Các tiêu chí IMO 2.2 và thời tiết 2.3'],
+    tasks: [
+      'Bấm "Dỡ tại Đà Nẵng" trong mục Cập cảng (các tầng boong từ tầng 84 trở lên). KG giảm bao nhiêu, GM₀ đã dương và các tiêu chí đã đạt chưa?',
+      'Nạp lại bài, tính bằng tay GG₁ khi đổi chỗ một container boong nặng w₁ với một container hầm nhẹ w₂: dùng w = w₁ − w₂.',
+    ],
     formula: 'GG_1 = \\dfrac{w\\,(z_2 - z_1)}{\\Delta}',
-    build: () => ({
-      containers: stow(STANDARD_BOOKINGS, 'heavy-top', 21, 0.2),
-      ballastFill: 0.2,
-      density: 1.025,
-    }),
   },
   {
     id: 'list',
-    title: 'Bài 4 — Sai: Hàng lệch mạn, tàu nghiêng',
-    goal: 'Hàng dồn về mạn phải: TCG ≠ 0 sinh góc nghiêng tĩnh φ = arctan(TCG/GM₀).',
-    watch: ['TCG và góc nghiêng φ', 'GZ bị giảm một lượng TCG·cosφ', 'Tiêu chí thời tiết φ₀'],
+    ...fromScenario('list', 4),
+    goal: 'Hàng boong nặng, mạn phải cao hơn mạn trái một tầng: TCG ≠ 0 và GM₀ âm. Công thức φ = arctan(TCG/GM₀) chỉ dùng được khi GM₀ > 0, nên phần mềm báo "Mất ổn định".',
+    watch: ['TCG và dấu của GM₀', 'GZ bị giảm một lượng TCG·cosφ', 'Các tiêu chí IMO 2.2 và thời tiết 2.3'],
     tasks: [
-      'Dùng chế độ "Di chuyển" chuyển container từ hàng lẻ (mạn phải) sang hàng chẵn (mạn trái) đến khi φ < 0,5°.',
-      'Kiểm tra: tanφ₁ = w·d/(Δ·GM) cho mỗi lần di chuyển.',
+      'Bấm "Dỡ tại Đà Nẵng" trong mục Cập cảng. TCG còn bao nhiêu, GM₀ đã dương và các tiêu chí đã đạt chưa?',
+      'Sau đó dùng chế độ "Di chuyển" chuyển một container sang mạn kia và kiểm tra tanφ₁ = w·d/(Δ·GM).',
     ],
-    formula: '\\tan\\varphi = \\dfrac{TCG}{GM_0} = \\dfrac{\\sum w_i\\,y_i}{\\Delta\\,GM_0}',
-    build: () => ({
-      containers: stow(STANDARD_BOOKINGS.map((b) => ({ ...b, count: Math.round(b.count * 0.22) })), 'port-tier', 33, 0.45, { sideBias: 'starboard' }),
-      ballastFill: 0.45,
-      density: 1.025,
-    }),
+    formula: '\\tan\\varphi = \\dfrac{TCG}{GM_0} = \\dfrac{\\sum w_i\\,y_i}{\\Delta\\,GM_0}\\quad (GM_0 > 0)',
   },
   {
     id: 'trim',
-    title: 'Bài 5 — Sai: Hàng dồn về mũi, tàu chúi mũi',
-    goal: 'LCG nằm trước LCB tạo mômen chúi Δ·(LCG − LCB), tàu chúi mũi: T_F > T_A.',
-    watch: ['LCG, LCB, LCF, MCTC', 'Độ chúi t và mớn mũi/lái', 'Nước dằn két mũi ảnh hưởng ra sao'],
+    ...fromScenario('head', 5),
+    goal: 'Hàng dồn về mũi, Bay 26 và Bay 30 để trống: LCG nằm trước LCB tạo mômen chúi Δ·(LCG − LCB), T_F > T_A. Hàng nặng nằm trên boong nên GM₀ cũng âm.',
+    watch: ['LCG, LCB, LCF, MCTC', 'Độ chúi t, mớn mũi so với mớn thiết kế 8,60 m', 'GM₀ và các tiêu chí ổn định'],
     tasks: [
-      'Di chuyển hàng từ Bay 02–06 về Bay 18–22; mỗi lần quan sát δt = w·d/(100·MCTC).',
-      'Giảm nước dằn: két mũi bơm sau cùng nên rút trước — chúi mũi giảm.',
+      'Di chuyển hàng từ Bay 02–06 về Bay 26–30; mỗi lần quan sát δt = w·d/(100·MCTC).',
+      'Rút hết két mũi trong tab Két và nước dằn: mớn mũi và độ chúi giảm bao nhiêu?',
+      'Bấm "Dỡ tại Đà Nẵng" trong mục Cập cảng: các tiêu chí ổn định đã đạt chưa, tàu còn chúi mũi không?',
     ],
     formula: 't = \\dfrac{\\Delta\\,(LCB - LCG)}{100\\,MCTC}',
-    build: () => ({
-      containers: stow(STANDARD_BOOKINGS.map((b) => ({ ...b, count: Math.round(b.count * 0.5) })), 'weight', 44, 1, { longBias: 'fwd' }),
-      ballastFill: 1,
-      density: 1.025,
-    }),
+  },
+  {
+    id: 'hog',
+    ...fromScenario('hog', 6),
+    goal: 'Hàng dồn về hai đầu tàu, Bay 14 và Bay 18 để trống: hai đầu nặng hơn lực nổi, giữa tàu nhẹ hơn, nên thân tàu bị uốn vồng. Hàng nặng nằm trên boong nên GM₀ cũng âm.',
+    watch: ['Đường mômen uốn và đường giới hạn trong tab Sức bền dọc', 'Mômen lớn nhất bằng bao nhiêu % giới hạn', 'GM₀ và các tiêu chí ổn định'],
+    tasks: [
+      'Bấm "Dỡ tại Đà Nẵng" trong mục Cập cảng: các tiêu chí ổn định đã đạt chưa, mômen vồng còn vượt giới hạn không?',
+      'Nạp lại bài, rút hết két mũi và két lái trong tab Két và nước dằn: mômen vồng giảm bao nhiêu? Vì sao?',
+    ],
+    formula: 'Q(x) = \\int_0^x (w - b)\\,dx,\\quad M(x) = \\int_0^x Q\\,dx',
+  },
+  {
+    id: 'vis',
+    ...fromScenario('vis', 7),
+    goal: 'Hàng boong cao tới năm tầng, cao ngang hoặc hơn tầm mắt ở buồng lái, nên không thấy mặt biển trước mũi. Hàng nằm cao nên GM₀ cũng âm.',
+    watch: ['Vùng khuất trước mũi trong thẻ Kiểm tra an toàn, giới hạn 300 m', 'Số tầng boong từng bay', 'GM₀ và các tiêu chí ổn định'],
+    tasks: [
+      'Bấm "Dỡ tại Đà Nẵng" trong mục Cập cảng (các tầng boong từ tầng 84 trở lên). Vùng khuất còn bao nhiêu mét, GM₀ đã dương chưa?',
+      'Tính bằng tay tầm khuất X từ mắt người quan sát, với h_e là độ cao mắt, h_c là độ cao mép trên container so với mặt nước, d là khoảng cách ngang giữa hai điểm.',
+    ],
+    formula: 'X = \\dfrac{d\\,h_e}{h_e - h_c}\\quad (h_e > h_c)',
   },
   {
     id: 'free-surface',
-    title: 'Bài 6 — Két dằn lưng chừng, hiệu chỉnh mặt thoáng',
-    goal: 'Két đáy đang bơm dở có mặt thoáng rộng → GM giảm một lượng FSC = Σρ·i/Δ.',
-    watch: ['Bảng két: két nào "lưng chừng"', 'ΣFSM, FSC, GM rắn và GM₀', 'i = l·b³/(12·n²) — vách dọc chia n ngăn'],
+    ...fromScenario('fsm', 8),
+    goal: 'Két đáy, két đỉnh mạn, két mũi và két lái đều đầy một nửa. Nước chảy theo góc nghiêng nên GM giảm một lượng FSC = Σρ·i/Δ; hàng nặng trên boong làm GM₀ âm.',
+    watch: ['Bảng két: két nào "lưng chừng"', 'ΣFSM, FSC, GM chưa hiệu chỉnh và GM₀', 'i = l·b³/(12·n²), vách dọc chia két thành n ngăn'],
     tasks: [
-      'Đổi nước dằn 10% → 16% (két đáy hầm 4 vừa đầy): FSC và GM₀ thay đổi ra sao?',
+      'Trong tab Két và nước dằn, bơm đầy bốn két đáy, bơm cạn két đỉnh mạn, két mũi và két lái. FSC và GM₀ thay đổi ra sao, các tiêu chí đã đạt chưa?',
       'Vì sao két đáy có sống đáy giữa (n = 2) có FSM chỉ bằng 1/4 két liền?',
     ],
     formula: 'FSC = \\dfrac{\\sum \\rho_l\\, i_x}{\\Delta},\\quad i_x = \\dfrac{l\\,b^3}{12\\,n^2}',
-    build: () => ({
-      containers: stow(STANDARD_BOOKINGS.map((b) => ({ ...b, count: Math.round(b.count * 0.6) })), 'port-tier', 55, 0.1),
-      ballastFill: 0.1,
-      density: 1.025,
-    }),
   },
   {
     id: 'fresh-water',
-    title: 'Bài 7 — Vào vùng nước ngọt',
+    title: 'Bài 9 — Vào vùng nước ngọt',
     goal: 'Cùng Δ nhưng ρ giảm → ∇ = Δ/ρ tăng, tàu chìm sâu thêm FWA = Δ/(4·TPC) (mm).',
     watch: ['Mớn trung bình trước/sau khi đổi ρ', 'TPC và FWA', 'GM thay đổi nhẹ vì KB, BM đổi'],
     tasks: ['Đổi vùng nước 1,025 → 1,000 trong cửa sổ "Ổn định khi xếp dỡ" và tính FWA bằng tay.'],
     formula: 'FWA = \\dfrac{\\Delta}{4\\,TPC}\\ (\\text{mm})',
     build: () => ({
-      containers: stow(STANDARD_BOOKINGS, 'port-tier', 21, 0.35),
-      ballastFill: 0.35,
+      containers: standardCargo(),
+      ...LEVEL_BALLAST,
       density: 1,
     }),
   },
   {
     id: 'voyage',
-    title: 'Bài 8 — Chuyến đi 3 cảng, dỡ tuần tự',
-    goal: 'Mỗi cảng một khu bay. Dỡ lần lượt Đà Nẵng → Hải Phòng → Hồng Kông và theo dõi ổn định sau từng cảng.',
+    title: 'Bài 10 — Chuyến đi 3 cảng, dỡ tuần tự',
+    goal: 'Mỗi cảng một khu bay, có hàng ở cả hầm và boong. Dỡ lần lượt Đà Nẵng → Hải Phòng → Hồng Kông và theo dõi ổn định sau từng cảng.',
     watch: ['Δ, mớn giảm sau mỗi cảng', 'Chúi thay đổi vì hàng mỗi cảng nằm ở khu bay khác nhau', 'GM₀ tăng hay giảm?'],
     tasks: [
-      'Bấm "Dỡ hàng tại cảng" lần lượt cho từng cảng trong mục Cập cảng.',
+      'Bấm nút "Dỡ tại…" lần lượt cho từng cảng trong mục Cập cảng.',
       'Mỗi lần dỡ, đối chiếu kết quả gần đúng (công thức) và chính xác trong "Ảnh hưởng thao tác".',
+      'Dỡ xong cả ba cảng, tăng nước dằn lên 70% cho chuyến chạy không hàng. Mớn mũi, độ chúi và vùng khuất trước mũi đổi ra sao?',
     ],
     formula: 'KG_1 = \\dfrac{\\Delta\\,KG - w\\,z_w}{\\Delta - w}',
-    build: () => ({
-      containers: stow(STANDARD_BOOKINGS, 'port-bay', 66, 0.3),
-      ballastFill: 0.3,
+    build: once(() => ({
+      containers: stow(VOYAGE_BOOKINGS, 'port-bay', 66, VOYAGE_BALLAST.tankFills, { withinLimits: true }),
+      bookings: VOYAGE_BOOKINGS,
+      ...VOYAGE_BALLAST,
       density: 1.025,
-    }),
+    })),
   },
   {
     id: 'practical-plan',
     title: 'Bài 11 — Phương án xếp dỡ hợp lý',
-    goal: 'Xếp 300 container để dỡ lần lượt tại Đà Nẵng, Hải Phòng và Hồng Kông. Hạn chế đảo chuyển và theo dõi độ nghiêng sau mỗi cảng.',
-    watch: ['Số container bị đè và số trường hợp nặng trên nhẹ', 'GM, độ nghiêng và độ chúi trước và sau khi dỡ hàng'],
+    goal: `Xếp ${total(PRACTICAL_BOOKINGS)} container, kín hầm và kín boong tới giới hạn tầm nhìn. Cảng tới trước xếp ở trên: Hồng Kông dưới đáy hầm, Hải Phòng ở giữa, Đà Nẵng trên cùng. Tàu đạt mọi tiêu chí ổn định, kể cả sau khi dỡ từng cảng.`,
+    watch: ['Số container trên boong và trong hầm', 'GM, độ nghiêng và độ chúi trước và sau khi dỡ hàng'],
     tasks: [
-      'Mở Xếp tự động, ghi lại số container bị đè và GM của phương án ban đầu.',
-      'Giữ nguyên danh sách hàng và seed, thử xếp theo khối lượng. So sánh số container phải đảo chuyển ở Đà Nẵng.',
+      'Ghi lại GM và số container trên boong của phương án ban đầu.',
+      'Bơm cạn ba két đáy trong tab Két và nước dằn. GM và mớn thay đổi ra sao, phương án còn đạt không?',
       'Nạp lại bài, dỡ lần lượt theo thứ tự ba cảng và ghi lại độ nghiêng, độ chúi và GM sau mỗi lần dỡ.',
     ],
     formula: 'GM_0 = KM_T - (KG + FSC)',
-    build: () => ({
-      // Phân khu theo cảng dỡ: các bay liền nhau cùng cảng, giảm khoảng trống
-      // và tránh phải đảo chuyển container khi dỡ theo thứ tự cảng.
-      containers: stow(STANDARD_BOOKINGS.map(b => ({ ...b, count: b.count - 60 })), 'port-tier', 21, 0.35),
-      ballastFill: 0.35,
+    build: once(() => ({
+      containers: stow(PRACTICAL_BOOKINGS, 'port-deck', 21, LEVEL_BALLAST.tankFills, { withinLimits: true }),
+      bookings: PRACTICAL_BOOKINGS,
+      ...LEVEL_BALLAST,
       density: 1.025,
-    }),
+    })),
   },
 ];

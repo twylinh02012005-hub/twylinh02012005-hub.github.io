@@ -55,6 +55,13 @@ export interface HydrostaticRow {
   cwp: number;
 }
 
+/** Một dòng bảng KN: giá trị theo KN_TABLE_ANGLES. */
+export interface KnRow {
+  displacement: number;
+  draft: number;
+  kn: number[];
+}
+
 export interface KnPoint {
   angle: number;
   kn: number;
@@ -184,7 +191,40 @@ export interface ImpactResult {
   /** Container di chuyển: tổng w và dịch chuyển trọng tâm trung bình theo khối lượng. */
   shifted: MassSummary & { dz: number; dx: number; dy: number };
   before: OpsResult;
+  /** Trạng thái trước nhưng đã dùng nước dằn, tiêu hao và tỷ trọng nước mới: tách riêng ảnh hưởng của hàng. */
+  base: OpsResult;
   after: OpsResult;
+}
+
+/** Giới hạn mômen nước lặng tham chiếu ở giữa tàu (t·m), suy từ IACS UR S7/S11. */
+export interface StrengthLimits {
+  cb: number;
+  /** Môđun chống uốn tối thiểu (cm³). */
+  sectionModulus: number;
+  hog: number;
+  sag: number;
+}
+
+export interface StrengthResult {
+  /** Hoành độ từ AP (m) của các mép đoạn; shear, moment và giới hạn lấy tại đây. */
+  position: number[];
+  /** Hoành độ tâm đoạn (m); weight và buoyancy lấy tại đây. */
+  centers: number[];
+  /** t/m */
+  weight: number[];
+  buoyancy: number[];
+  /** t */
+  shear: number[];
+  /** t·m, dương là vồng (hogging), âm là võng (sagging). */
+  moment: number[];
+  limitHog: number[];
+  limitSag: number[];
+  totalWeight: number;
+  maxShear: { value: number; x: number };
+  maxMoment: { value: number; x: number };
+  /** Vị trí có tỷ lệ mômen/giới hạn lớn nhất. */
+  governing: { value: number; x: number; limit: number; usage: number } | null;
+  limits: StrengthLimits | null;
 }
 
 export interface ImoCriterion {

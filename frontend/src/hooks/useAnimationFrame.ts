@@ -14,7 +14,8 @@ export function useAnimationFrame(callback: (delta: number) => void, active = tr
     let last = performance.now();
 
     const tick = (now: number) => {
-      const delta = Math.min((now - last) / 1000, 0.05);
+      // Khung đầu có thể mang mốc thời gian sớm hơn `last`; bước âm sẽ làm hoạt cảnh chạy ngược.
+      const delta = Math.min(Math.max((now - last) / 1000, 0), 0.05);
       last = now;
       callbackRef.current(delta);
       frame = requestAnimationFrame(tick);

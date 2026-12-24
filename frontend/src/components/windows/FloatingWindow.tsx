@@ -12,11 +12,25 @@ import {
   type WindowInstance,
 } from '../../features/windows/windowsSlice';
 import { useWindowDrag } from '../../hooks/useWindowDrag';
+import { LazyBoundary } from '../ui/LazyBoundary';
 import { windowRegistry } from './windowRegistry';
 
 export interface FloatingWindowProps {
   instance: WindowInstance;
 }
+
+/** Khoảng hở tới mép màn hình và chiều cao nhỏ nhất của cửa sổ (px). */
+const EDGE = 8;
+const MIN_HEIGHT = 240;
+
+/** Giữ cả cửa sổ trong màn hình, để thanh tiêu đề và nút đóng luôn bấm được trên điện thoại. */
+const placeOnScreen = (x: number, y: number, width: number) => ({
+  left: `clamp(${EDGE}px, ${x}px, max(${EDGE}px, 100vw - ${width + EDGE}px))`,
+  top: `clamp(${EDGE}px, ${y}px, max(${EDGE}px, 100dvh - ${MIN_HEIGHT + EDGE}px))`,
+  width,
+  maxWidth: `calc(100vw - ${2 * EDGE}px)`,
+  maxHeight: `min(82vh, 760px, max(${MIN_HEIGHT}px, 100dvh - ${y + EDGE}px))`,
+});
 
 const controlClass =
   'rounded-md p-1 text-slate-400 transition-colors hover:bg-slate-900/5 hover:text-slate-700 dark:hover:bg-white/10 dark:hover:text-white';
@@ -48,17 +62,11 @@ export function FloatingWindow({ instance }: FloatingWindowProps) {
       style={
         maximized
           ? { zIndex: instance.z }
-          : {
-              left: instance.x,
-              top: instance.y,
-              width: descriptor.width,
-              maxWidth: 'calc(100vw - 16px)',
-              zIndex: instance.z,
-            }
+          : { ...placeOnScreen(instance.x, instance.y, descriptor.width), zIndex: instance.z }
       }
       className={clsx(
         'group/window fixed flex flex-col overflow-hidden rounded-xl border border-slate-200 bg-white/95 shadow-2xl shadow-slate-950/25 backdrop-blur-md dark:border-white/10 dark:bg-slate-900/95',
-        maximized ? 'inset-2' : 'max-h-[min(82vh,760px)]',
+        maximized && 'inset-2',
       )}
     >
       <header
@@ -69,7 +77,7 @@ export function FloatingWindow({ instance }: FloatingWindowProps) {
         }}
         className={clsx(
           'flex select-none items-start justify-between gap-3 border-b border-slate-200/80 px-3.5 py-2.5 dark:border-white/10',
-          !maximized && 'cursor-move',
+          !maximized && 'cursor-move touch-none',
         )}
       >
         <div className="min-w-0">
@@ -112,8 +120,8 @@ export function FloatingWindow({ instance }: FloatingWindowProps) {
           </button>
         </div>
       </header>
-      <div className="min-h-0 flex-1 overflow-y-auto p-3.5">
-        <Content />
+      <div className="min-h-0 flex-1 overflow-y-auto p-3">
+        <LazyBoundary><Content /></LazyBoundary>
       </div>
     </section>,
     document.body,

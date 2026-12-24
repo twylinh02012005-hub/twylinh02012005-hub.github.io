@@ -1,8 +1,11 @@
-import { Box, Loader2, Maximize2, Minimize2, Waves, TriangleAlert, Video, X } from 'lucide-react';
-import { useRef, useState } from 'react';
+import { Box, FileText, Loader2, Maximize2, Minimize2, Waves, TriangleAlert, Video, X } from 'lucide-react';
+import { useRef } from 'react';
 import type { Object3D } from 'three';
 import { useAppDispatch, useAppSelector } from '../../app/hooks';
+import { completeCrane, pauseCrane } from '../../features/stowage/stowageSlice';
 import { selectSettings, updateSettings } from '../../features/settings/settingsSlice';
+import { useUi } from '../../features/ui/uiSlice';
+import { toggleWindow } from '../../features/windows/windowsSlice';
 import { useShipViewer } from '../../hooks/useShipViewer';
 import type { PointCloudData } from '../../types/ship';
 const views = [
@@ -12,27 +15,41 @@ const views = [
 
 export interface ShipViewerProps {
   deckYAt: (z:number)=>number;
+  setLifted: (ids: ReadonlySet<number>) => void;
   ship: Object3D | null;
   cloud: PointCloudData | null;
   loading: boolean;
   error: string | null;
-  sinkY: number;
-  trimRad: number;
-  heelRad: number;
-  waterlineDraft: number;
-  /** Khung 3D đang phóng to (các bảng bên bị ẩn). */
-  maximized?: boolean;
-  onToggleMaximize?: () => void;
 }
 
-export function ShipViewer({ deckYAt, ship, cloud, loading, error, sinkY, trimRad, heelRad, waterlineDraft, maximized = false, onToggleMaximize }: ShipViewerProps) {
+/** Khi phóng to, các nút nổi nằm ở mép trái nên thanh tiến độ lùi vào trong. Tiến độ lượt cẩu, luôn thấy trên khung 3D để có thể kết thúc ngay. */
+function LiftProgress({ maximized }: { maximized: boolean }) {
+  const dispatch = useAppDispatch();
+  const lift = useAppSelector((state) => state.stowage.lift);
+  if (!lift || lift.total < 2) return null;
+  const button = 'pointer-events-auto rounded-md px-2.5 py-1 font-semibold';
+  return (
+    <div role="status" className={(maximized ? 'left-16' : 'left-16 lg:left-3') + ' pointer-events-none absolute top-3 flex max-lg:right-16 max-lg:w-fit max-lg:flex-wrap items-center gap-2 rounded-xl border border-slate-300/60 bg-white/95 px-3 py-2 text-xs text-slate-700 shadow-sm dark:border-white/10 dark:bg-slate-900/95 dark:text-slate-200'}>
+      <span className="tabular-nums">{lift.kind === 'discharge' ? 'Đang dỡ' : 'Đang xếp'} {lift.index}/{lift.total} container</span>
+      <progress className="w-24" max={lift.total} value={lift.index} />
+      <button type="button" className={button + ' bg-slate-500/15'} onClick={() => dispatch(pauseCrane())}>{lift.paused ? 'Tiếp tục' : 'Tạm dừng'}</button>
+      <button type="button" className={button + ' bg-cyan-700 text-white'} onClick={() => dispatch(completeCrane())}>{lift.kind === 'discharge' ? 'Dỡ xong ngay' : 'Xếp xong ngay'}</button>
+    </div>
+  );
+}
+
+export function ShipViewer({ deckYAt, setLifted, ship, cloud, loading, error }: ShipViewerProps) {
   const containerRef = useRef<HTMLDivElement>(null);
   const settings = useAppSelector(selectSettings);
-  const [viewsOpen, setViewsOpen] = useState(false);
+  // Chỉ theo dõi mớn khi đường nước đang bật; tư thế tàu do cảnh 3D tự đọc store.
+  const waterlineDraft = useAppSelector((state) => (state.settings.showWaterline ? state.dossier.ops?.draftMid : undefined) ?? state.settings.draft);
+  const [viewsOpen, setViewsOpen] = useUi('viewsOpen');
+  const [maximized, setMaximized] = useUi('viewerMaximized');
 
   const dispatch = useAppDispatch();
   const { setView } = useShipViewer(containerRef, {
     deckYAt,
+    setLifted,
     ship,
     cloud,
     pointSize: settings.pointSize,
@@ -42,9 +59,6 @@ export function ShipViewer({ deckYAt, ship, cloud, loading, error, sinkY, trimRa
     portAnimation: settings.portAnimation,
     showWaterline: settings.showWaterline,
     draft: settings.draft,
-    sinkY,
-    trimRad,
-    heelRad,
     waterlineDraft,
     autoRotate: settings.autoRotate,
     theme: settings.theme,
@@ -53,8 +67,9 @@ export function ShipViewer({ deckYAt, ship, cloud, loading, error, sinkY, trimRa
   return (
     <div className="relative h-full min-h-0 w-full overflow-hidden">
       <div ref={containerRef} className="absolute inset-0" />
+      <LiftProgress maximized={maximized} />
 
-      <div className="pointer-events-none absolute inset-x-0 top-0 flex justify-end p-3">
+      <div className="pointer-events-none absolute inset-x-0 top-0 flex flex-col items-end gap-2.5 p-3">
         {!viewsOpen ? (
           <button
             type="button"
@@ -71,7 +86,7 @@ export function ShipViewer({ deckYAt, ship, cloud, loading, error, sinkY, trimRa
             <button
               key={id}
               type="button"
-              title={id === 'perspective' ? 'Phối cảnh (Perspective) · Đặt lại góc nhìn' : label}
+              title={id === 'perspective' ? 'Phối cảnh · Đặt lại góc nhìn' : label}
               className="flex items-center gap-1.5 rounded-lg px-2.5 py-2 text-xs font-medium hover:bg-cyan-500/15 focus-visible:ring-2 focus-visible:ring-cyan-500 active:bg-cyan-500/25"
               onClick={() => {
                 if (settings.autoRotate) dispatch(updateSettings({ autoRotate: false }));
@@ -94,6 +109,15 @@ export function ShipViewer({ deckYAt, ship, cloud, loading, error, sinkY, trimRa
           </button>
         </div>
         )}
+        <button
+          type="button"
+          onClick={() => dispatch(toggleWindow('report'))}
+          aria-label="Xem và xuất báo cáo"
+          title="Xem và xuất báo cáo"
+          className="pointer-events-auto grid size-10 place-items-center rounded-xl border border-slate-300/60 bg-white/90 text-slate-700 shadow-sm backdrop-blur hover:bg-cyan-500/15 focus-visible:ring-2 focus-visible:ring-cyan-500 dark:border-white/10 dark:bg-slate-950/80 dark:text-slate-200"
+        >
+          <FileText className="size-5" />
+        </button>
       </div>
 
       <div className="pointer-events-none absolute inset-x-0 bottom-0 flex items-end gap-3 p-3 text-[11px] text-slate-400">
@@ -102,18 +126,16 @@ export function ShipViewer({ deckYAt, ship, cloud, loading, error, sinkY, trimRa
         </span>
       </div>
 
-      {onToggleMaximize && (
-        <button
-          type="button"
-          onClick={onToggleMaximize}
-          aria-pressed={maximized}
-          aria-label={maximized ? 'Thu nhỏ khung 3D, hiện các bảng' : 'Phóng to khung 3D, ẩn các bảng'}
-          title={maximized ? 'Thu nhỏ (hiện các bảng)' : 'Phóng to (ẩn các bảng)'}
-          className="absolute bottom-2 right-2 z-20 grid size-7 place-items-center rounded-md text-white/80 drop-shadow-[0_1px_2px_rgba(0,0,0,0.6)] transition-colors hover:bg-black/20 hover:text-white focus-visible:ring-2 focus-visible:ring-cyan-400"
-        >
-          {maximized ? <Minimize2 className="size-4" /> : <Maximize2 className="size-4" />}
-        </button>
-      )}
+      <button
+        type="button"
+        onClick={() => setMaximized(!maximized)}
+        aria-pressed={maximized}
+        aria-label={maximized ? 'Thu nhỏ khung 3D, hiện các bảng' : 'Phóng to khung 3D, ẩn các bảng'}
+        title={maximized ? 'Thu nhỏ (hiện các bảng)' : 'Phóng to (ẩn các bảng)'}
+        className="absolute bottom-2 right-2 z-20 grid size-7 place-items-center rounded-md text-white/80 drop-shadow-[0_1px_2px_rgba(0,0,0,0.6)] transition-colors hover:bg-black/20 hover:text-white focus-visible:ring-2 focus-visible:ring-cyan-400"
+      >
+        {maximized ? <Minimize2 className="size-4" /> : <Maximize2 className="size-4" />}
+      </button>
 
       {(loading || error) && (
         <div className="absolute inset-0 grid place-items-center bg-slate-950/35 backdrop-blur-[2px]">

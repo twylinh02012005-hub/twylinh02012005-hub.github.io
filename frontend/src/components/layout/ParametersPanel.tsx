@@ -1,7 +1,7 @@
 import { useAppDispatch, useAppSelector } from '../../app/hooks';
 import { selectSettings, updateSettings } from '../../features/settings/settingsSlice';
-import { HULL_DRAFT_MAX, HULL_KG_MAX } from '../../services/hull';
-import { formatCompact } from '../../utils/math';
+import { HULL_DRAFT_MAX, HULL_KG_MAX } from '../../services/shipConstants';
+import { formatCompact, formatFixed } from '../../utils/math';
 import { Slider } from '../ui';
 
 /** Khối tham số dùng chung: card “Tham số” trong Sidebar và cửa sổ popup Tham số. */
@@ -12,13 +12,13 @@ export function ParametersPanel() {
   return (
     <div className="space-y-3.5">
       <Slider
-        label="Mớn nước T"
+        label="Mớn nước $T$"
         min={0}
         max={HULL_DRAFT_MAX}
         step={0.1}
         value={Math.min(settings.draft, HULL_DRAFT_MAX)}
         onChange={(draft) => dispatch(updateSettings({ draft }))}
-        format={(value) => `${value.toFixed(1)} m`}
+        format={(value) => `${formatFixed(value, 1)} m`}
       />
       <Slider
         label="KG · trọng tâm"
@@ -27,7 +27,7 @@ export function ParametersPanel() {
         step={0.1}
         value={Math.min(settings.kg, HULL_KG_MAX)}
         onChange={(kg) => dispatch(updateSettings({ kg }))}
-        format={(value) => `${value.toFixed(1)} m`}
+        format={(value) => `${formatFixed(value, 1)} m`}
       />
       <Slider
         label="Số lát cắt"

@@ -39,7 +39,7 @@ const dossierLinks: LinkItem[] = [
   ['generalArrangement', 'Bố trí chung', DraftingCompass],
   ['tankTable', 'Dung két', Cylinder],
   ['stowagePlan', 'Kế hoạch xếp dỡ', LayoutGrid],
-  ['bayPlan', 'Bay Plan', Grid3x3],
+  ['bayPlan', 'Mặt cắt bay', Grid3x3],
   ['autoStow', 'Xếp tự động & bài học', Wand2],
   ['stabilityCalc', 'Bảng tính ổn định', Calculator],
   ['operationImpact', 'Ảnh hưởng thao tác', GitCompareArrows],
@@ -47,7 +47,7 @@ const dossierLinks: LinkItem[] = [
   ['shipParticulars', 'Thông số tàu', Building2],
   ['hydroInterp', 'Thủy tĩnh nội suy', BarChart3],
   ['knTable', 'Bảng KN', LayoutList],
-  ['containerYard', 'Bãi chứa & Crane', Boxes],
+  ['containerYard', 'Bãi chứa và cẩu bờ', Boxes],
 ];
 
 function LinkGrid({ items }: { items: LinkItem[] }) {

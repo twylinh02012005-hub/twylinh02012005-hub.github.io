@@ -5,6 +5,7 @@ import {
   type ColorMode,
   type Theme,
 } from '../../../features/settings/settingsSlice';
+import { formatFixed } from '../../../utils/math';
 import { Field, SegmentedControl, Slider, Switch } from '../../ui';
 
 export function AppearanceWindow() {
@@ -42,7 +43,7 @@ export function AppearanceWindow() {
         step={0.01}
         value={settings.pointSize}
         onChange={(pointSize) => dispatch(updateSettings({ pointSize }))}
-        format={(value) => value.toFixed(2)}
+        format={(value) => formatFixed(value, 2)}
       />
 
       <div className="flex items-center justify-between gap-3 rounded-lg border border-slate-200 px-3 py-2.5 dark:border-white/10">

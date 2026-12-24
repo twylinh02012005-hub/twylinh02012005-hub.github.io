@@ -20,7 +20,8 @@ export type WindowId =
   | 'stabilityCalc'
   | 'operationImpact'
   | 'settingsHub'
-  | 'dossierHub';
+  | 'dossierHub'
+  | 'report';
 
 export interface WindowDescriptor {
   id: WindowId;
@@ -51,7 +52,7 @@ export const windowCatalog: Record<WindowId, WindowDescriptor> = {
   algorithm: {
     id: 'algorithm',
     title: 'Thuật toán',
-    subtitle: 'Lát cắt thuỷ tĩnh và KG',
+    subtitle: 'Lát cắt thuỷ tĩnh và công thức',
     width: 430,
     x: 330,
     y: 210,
@@ -84,14 +85,14 @@ export const windowCatalog: Record<WindowId, WindowDescriptor> = {
     id: 'hydroTable',
     title: 'Bảng thủy tĩnh',
     subtitle: 'Từ đám mây điểm vỏ, theo mớn nước',
-    width: 620,
-    x: 260,
+    width: 840,
+    x: 240,
     y: 84,
   },
   knCurve: {
     id: 'knCurve',
     title: 'Bảng KN & GZ',
-    subtitle: 'Đường cong ổn định tại mớn nước hiện tại',
+    subtitle: 'Đường cong ổn định của trạng thái tải hiện tại',
     width: 580,
     x: 340,
     y: 130,
@@ -108,22 +109,22 @@ export const windowCatalog: Record<WindowId, WindowDescriptor> = {
     id: 'tankTable',
     title: 'Bảng dung két',
     subtitle: 'Dung tích két và thước đo mực',
-    width: 560,
-    x: 410,
+    width: 760,
+    x: 360,
     y: 170,
   },
   stowagePlan: {
     id: 'stowagePlan',
     title: 'Sơ đồ xếp dỡ theo cảng',
-    subtitle: 'Plan bay × hàng — bấm ô để thêm/dỡ/di chuyển',
-    width: 680,
+    subtitle: 'Mặt bằng bay × hàng — bấm ô để thêm/dỡ/di chuyển',
+    width: 750,
     x: 210,
     y: 80,
   },
   loadingStability: {
     id: 'loadingStability',
     title: 'Ổn định khi xếp dỡ',
-    subtitle: 'KG, Δ, mớn, trim, heel, IMO & thời tiết',
+    subtitle: 'KG, Δ, mớn, độ chúi, góc nghiêng, IMO và thời tiết',
     width: 560,
     x: 330,
     y: 120,
@@ -131,7 +132,7 @@ export const windowCatalog: Record<WindowId, WindowDescriptor> = {
   shipParticulars: {
     id: 'shipParticulars',
     title: 'Thông số tàu',
-    subtitle: 'Hồ sơ tàu Honshu Silvia theo BẢNG THUỶ TĨNH.xlsx',
+    subtitle: 'Kích thước, trọng lượng, sức chở và két của SV Feeder 1200',
     width: 460,
     x: 290,
     y: 100,
@@ -139,31 +140,31 @@ export const windowCatalog: Record<WindowId, WindowDescriptor> = {
   hydroInterp: {
     id: 'hydroInterp',
     title: 'Bảng thủy tĩnh & nội suy',
-    subtitle: 'Giá trị thủy tĩnh và nội suy tại mớn nước nhập vào',
-    width: 640,
-    x: 370,
+    subtitle: 'Tra thủy tĩnh của tàu tại một mớn nước bất kỳ',
+    width: 840,
+    x: 300,
     y: 140,
   },
   knTable: {
     id: 'knTable',
     title: 'Bảng KN / GZ',
-    subtitle: 'Giá trị KN tại góc nghiêng 0° → 90° Starboard',
+    subtitle: 'KN của tàu theo lượng chiếm nước và góc nghiêng',
     width: 700,
     x: 450,
     y: 160,
   },
   containerYard: {
     id: 'containerYard',
-    title: 'Bãi chứa & Crane',
-    subtitle: 'Sơ đồ xếp dỡ container và crane cảng',
+    title: 'Bãi chứa và cẩu bờ',
+    subtitle: 'Sơ đồ xếp dỡ container và cẩu bờ của cảng',
     width: 440,
     x: 300,
     y: 100,
   },
   bayPlan: {
     id: 'bayPlan',
-    title: 'Bay Plan',
-    subtitle: 'Mặt cắt từng bay — vị trí Bay·Row·Tier (BBRRTT) của container',
+    title: 'Mặt cắt bay',
+    subtitle: 'Vị trí Bay·Row·Tier (BBRRTT) của container',
     width: 880,
     x: 150,
     y: 70,
@@ -180,8 +181,8 @@ export const windowCatalog: Record<WindowId, WindowDescriptor> = {
     id: 'stabilityCalc',
     title: 'Bảng tính ổn định',
     subtitle: 'KG, GM₀, Δ, mớn, chúi, GZ, IMO, thời tiết, chu kỳ lắc, mặt thoáng',
-    width: 760,
-    x: 200,
+    width: 800,
+    x: 190,
     y: 80,
   },
   operationImpact: {
@@ -207,6 +208,14 @@ export const windowCatalog: Record<WindowId, WindowDescriptor> = {
     width: 360,
     x: 340,
     y: 140,
+  },
+  report: {
+    id: 'report',
+    title: 'Báo cáo',
+    subtitle: 'Xem và xuất báo cáo của trạng thái tải hiện tại',
+    width: 780,
+    x: 380,
+    y: 76,
   },
 };
 

@@ -122,6 +122,13 @@ export const selectOpenWindows = createSelector(
       .filter((window) => window.open)
       .sort((a, b) => a.z - b.z),
 );
+/** Cả màn hình đang bị một cửa sổ hoặc bảng dưới phóng to che kín, nên khung 3D phía sau không cần vẽ. */
+export const selectScreenCovered = createSelector(
+  [(state: RootState) => state.windows.entities, (state: RootState) => state.ui.dockFull, (state: RootState) => state.ui.viewerMaximized],
+  (entities, dockFull, viewerMaximized): boolean =>
+    // Khi khung 3D phóng to, cửa sổ nổi và bảng dưới đều không hiển thị.
+    !viewerMaximized && (dockFull || Object.values(entities).some((window) => window.open && window.maximized)),
+);
 /** Cửa sổ nổi (chưa dock) để WindowLayer render. */
 export const selectFloatingWindows = createSelector(
   [(state: RootState) => state.windows.entities],

@@ -6,11 +6,15 @@ import type {
   ImoGzCriterion,
   ImpactResult,
   KnPoint,
+  KnRow,
   OpsResult,
   QcvnWeatherResult,
   SmallAngleRow,
+  StrengthResult,
   WeatherResult,
 } from '../../types/ship';
+import type { CargoContainer } from '../../services/stowage';
+import type { SafetyInput } from '../../services/safetyAssessment';
 
 /** Tóm tắt thông số một trạng thái để lưu trong nhật ký thao tác. */
 export interface StateSnapshot {
@@ -33,11 +37,15 @@ export interface ImpactLogEntry {
   after: StateSnapshot;
 }
 
+export type PlannedLoading = Omit<SafetyInput, 'clearance' | 'berthDepth'>;
+
 export interface DossierState {
+  /** Hàng đã dùng để tính các kết quả bên dưới; có thể chậm hơn hàng đang có trên tàu một nhịp. */
+  containers: CargoContainer[] | null;
   clearance: number | null;
   rows: HydrostaticRow[];
-  kn: KnPoint[];
-  draft: number;
+  /** Bảng KN theo lượng chiếm nước; chỉ tính khi cửa sổ Bảng KN đang mở. */
+  knRows: KnRow[];
   ops: OpsResult | null;
   criteria: ImoCriterion[];
   weather: WeatherResult | null;
@@ -45,15 +53,20 @@ export interface DossierState {
   gzCriteria: ImoGzCriterion[];
   cargoKn: KnPoint[];
   smallAngle: SmallAngleRow[];
+  strength: StrengthResult | null;
+  /** Vùng khuất trước mũi nhìn từ buồng lái (m). */
+  blind: number | null;
   impact: ImpactResult | null;
+  /** Trạng thái tải khi cẩu xếp xong cả phương án; null khi không xếp cả loạt. */
+  planned: PlannedLoading | null;
   impactLog: ImpactLogEntry[];
 }
 
 const initialState: DossierState = {
+  containers: null,
   clearance: null,
   rows: [],
-  kn: [],
-  draft: 0,
+  knRows: [],
   ops: null,
   criteria: [],
   weather: null,
@@ -61,7 +74,10 @@ const initialState: DossierState = {
   gzCriteria: [],
   cargoKn: [],
   smallAngle: [],
+  strength: null,
+  blind: null,
   impact: null,
+  planned: null,
   impactLog: [],
 };
 
@@ -84,32 +100,28 @@ const dossierSlice = createSlice({
   name: 'dossier',
   initialState,
   reducers: {
-    setDossier(state, action: PayloadAction<Omit<DossierState, 'impactLog'>>) {
+    /** Ghi kết quả tính. Có so sánh "trước → sau" thì ghi luôn vào nhật ký, mỗi thao tác một dòng. */
+    setDossier(state, action: PayloadAction<Partial<Omit<DossierState, 'impactLog'>>>) {
       Object.assign(state, action.payload);
-    },
-    /** Ghi kết quả "trước → sau" của thao tác vào nhật ký (mỗi opId một lần). */
-    logImpact(state, action: PayloadAction<ImpactResult>) {
-      const impact = action.payload;
-      const index = state.impactLog.findIndex((entry) => entry.opId === impact.opId);
+      const { impact } = action.payload;
+      if (!impact) return;
       const entry: ImpactLogEntry = {
         opId: impact.opId,
         label: impact.label,
         before: snapshotOf(impact.before),
         after: snapshotOf(impact.after),
       };
+      const index = state.impactLog.findIndex((item) => item.opId === impact.opId);
       if (index >= 0) state.impactLog[index] = entry;
       else state.impactLog = [entry, ...state.impactLog].slice(0, 40);
     },
     clearImpactLog(state) {
       state.impactLog = [];
     },
-    resetDossier(state) {
-      return { ...initialState, impactLog: state.impactLog };
-    },
   },
 });
 
-export const { setDossier, logImpact, clearImpactLog, resetDossier } = dossierSlice.actions;
+export const { setDossier, clearImpactLog } = dossierSlice.actions;
 
 export const selectDossier = (state: RootState): DossierState => state.dossier;
 

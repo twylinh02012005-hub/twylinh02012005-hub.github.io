@@ -1,0 +1,210 @@
+import { FEEDER_BEAM, FEEDER_LPP } from './shipConstants';
+import { buildSectionTable, type SectionTable } from './hydrostatics';
+import {
+  cargoGzCurve,
+  computeLoadingStability,
+  containerPosition,
+  imoCriteria,
+  imoGzCriteria,
+  qcvnWeatherCriterion,
+  smallAngleTable,
+  summarizeMass,
+  weatherCriterion,
+} from './loadingStability';
+import {
+  buildStationPolygons,
+  hydrostaticRows,
+  type StationPolygons,
+} from './stabilityCurves';
+import { computeStrength, referenceLimits } from './longitudinalStrength';
+import { blindDistance } from './visibility';
+import type { CargoContainer } from './stowage';
+import type { TankLoading } from './tanks';
+import type { LastOperation } from '../features/stowage/stowageSlice';
+import type { PlannedLoading } from '../features/dossier/dossierSlice';
+import type {
+  HydrostaticRow,
+  ImoCriterion,
+  ImoGzCriterion,
+  ImpactResult,
+  KnPoint,
+  KnRow,
+  OpsResult,
+  QcvnWeatherResult,
+  SmallAngleRow,
+  StrengthLimits,
+  StrengthResult,
+  WeatherResult,
+} from '../types/ship';
+
+export interface DossierData {
+  /** Hàng đã dùng để tính hồ sơ này. */
+  containers: CargoContainer[] | null;
+  rows: HydrostaticRow[];
+  knRows: KnRow[];
+  ops: OpsResult | null;
+  criteria: ImoCriterion[];
+  weather: WeatherResult | null;
+  qcvnWeather: QcvnWeatherResult | null;
+  gzCriteria: ImoGzCriterion[];
+  /** KN tại lượng chiếm nước của trạng thái xếp hàng (dựng GZ có kể KG_f, TCG). */
+  cargoKn: KnPoint[];
+  smallAngle: SmallAngleRow[];
+  strength: StrengthResult | null;
+  blind: number | null;
+  impact: ImpactResult | null;
+  planned: PlannedLoading | null;
+}
+
+/** So sánh danh sách container trước/sau: hàng xếp thêm, hàng dỡ, hàng di chuyển. */
+function diffContainers(
+  before: CargoContainer[],
+  after: CargoContainer[],
+  deckYAt: (z: number) => number,
+) {
+  const prev = new Map(before.map((c) => [c.id, c]));
+  const next = new Map(after.map((c) => [c.id, c]));
+  const loaded = after.filter((c) => !prev.has(c.id));
+  const discharged = before.filter((c) => !next.has(c.id));
+  let weight = 0;
+  let dz = 0;
+  let dx = 0;
+  let dy = 0;
+  let count = 0;
+  for (const c of after) {
+    const old = prev.get(c.id);
+    if (!old) continue;
+    // Cùng id nhưng khác khối lượng/cảng (xếp lại toàn bộ) coi như dỡ + xếp.
+    if (old.weight !== c.weight || old.port !== c.port) {
+      loaded.push(c);
+      discharged.push(old);
+      continue;
+    }
+    if (old.bay === c.bay && old.row === c.row && old.tier === c.tier && old.zone === c.zone) continue;
+    const p1 = containerPosition(old, deckYAt);
+    const p2 = containerPosition(c, deckYAt);
+    weight += c.weight;
+    dz += c.weight * (p2.vcg - p1.vcg);
+    dx += c.weight * (p2.lcgFromAP - p1.lcgFromAP);
+    dy += c.weight * (p2.tcg - p1.tcg);
+    count += 1;
+  }
+  return {
+    loaded: summarizeMass(loaded, deckYAt),
+    discharged: summarizeMass(discharged, deckYAt),
+    shifted: {
+      count,
+      weight,
+      vcg: 0,
+      lcgFromAP: 0,
+      tcg: 0,
+      dz: weight > 0 ? dz / weight : 0,
+      dx: weight > 0 ? dx / weight : 0,
+      dy: weight > 0 ? dy / weight : 0,
+    },
+  };
+}
+
+/** Trạng thái tải đem đi tính. Mọi kết quả trong hồ sơ lấy từ cùng một bản chụp này. */
+export interface LoadState {
+  containers: CargoContainer[];
+  tanks: TankLoading;
+  density: number;
+  lastOp: LastOperation | null;
+}
+
+export interface SolvedState extends LoadState {
+  ops: OpsResult;
+  cargoKn: KnPoint[];
+}
+
+export interface HullModel {
+  table: SectionTable;
+  stations: StationPolygons;
+  limits: StrengthLimits | null;
+}
+
+export const EMPTY_DOSSIER: Omit<DossierData, 'knRows' | 'planned'> = {
+  containers: null,
+  rows: [],
+  ops: null,
+  criteria: [],
+  weather: null,
+  qcvnWeather: null,
+  gzCriteria: [],
+  cargoKn: [],
+  smallAngle: [],
+  strength: null,
+  blind: null,
+  impact: null,
+};
+
+function impactOf(table: SectionTable, solved: SolvedState, deckYAt: (z: number) => number): ImpactResult | null {
+  const { lastOp, ops, containers, tanks, density } = solved;
+  if (!lastOp) return null;
+  const before = computeLoadingStability(table, lastOp.prevContainers, deckYAt, lastOp.prevTanks, lastOp.prevDensity);
+  if (!before) return null;
+  const sameWater = lastOp.prevTanks === tanks && lastOp.prevDensity === density;
+  const base = sameWater ? before : computeLoadingStability(table, lastOp.prevContainers, deckYAt, tanks, density) ?? before;
+  return {
+    opId: lastOp.id,
+    label: lastOp.label,
+    kind: lastOp.kind,
+    ...diffContainers(lastOp.prevContainers, containers, deckYAt),
+    before,
+    base,
+    after: ops,
+  };
+}
+
+/** Các mục còn lại của hồ sơ khi đã có đường cong KN; cả hàm chỉ mất vài mili giây. */
+export function dossierOf({ table, stations, limits }: HullModel, solved: SolvedState, deckYAt: (z: number) => number): Omit<DossierData, 'knRows' | 'planned'> {
+  const { ops, cargoKn, containers, tanks, density } = solved;
+  const curve = cargoGzCurve(cargoKn, ops);
+  return {
+    containers,
+    // KG và tỷ trọng của trạng thái tải, để MTC trong bảng khớp với bảng tính ổn định.
+    rows: hydrostaticRows(table, ops.kgCorr, FEEDER_LPP, FEEDER_BEAM, density),
+    ops,
+    criteria: imoCriteria(curve, ops.gm),
+    weather: weatherCriterion(curve, ops),
+    qcvnWeather: qcvnWeatherCriterion(curve, ops),
+    gzCriteria: imoGzCriteria(curve),
+    cargoKn,
+    smallAngle: smallAngleTable(curve, ops),
+    strength: computeStrength(stations, limits, containers, tanks, density),
+    blind: blindDistance(containers, ops, deckYAt),
+    impact: impactOf(table, solved, deckYAt),
+  };
+}
+
+/** Hình dáng vỏ dùng cho mọi phép tính; chỉ dựng lại khi đám mây điểm hoặc số lát cắt đổi. */
+export function buildHullModel(positions: Float32Array, slices: number): HullModel | null {
+  const table = buildSectionTable(positions, { slices });
+  const stations = buildStationPolygons(positions, 48);
+  return stations && { table, stations, limits: referenceLimits(table) };
+}
+
+/** Trạng thái tải khi cẩu xếp xong cả phương án, để báo trước phương án có đạt không. */
+export function plannedOf({ stations, limits }: HullModel, solved: Omit<SolvedState, 'lastOp'>, deckYAt: (z: number) => number): PlannedLoading {
+  const { ops, cargoKn, containers, tanks, density } = solved;
+  const curve = cargoGzCurve(cargoKn, ops);
+  return {
+    containers,
+    ops,
+    criteria: imoCriteria(curve, ops.gm),
+    weather: weatherCriterion(curve, ops),
+    strength: computeStrength(stations, limits, containers, tanks, density),
+    blind: blindDistance(containers, ops, deckYAt),
+  };
+}
+
+/** Tư thế nổi của mô hình 3D khi mặt nước ở cao độ `waterY`. */
+export function floatingPose(ops: Pick<OpsResult, 'draftStern' | 'draftBow' | 'tanTrim' | 'tanHeel'>, waterY: number) {
+  return {
+    // Mô hình 3D xoay quanh giữa tàu nên dùng mớn tại đó, không dùng mớn tại LCF.
+    sinkY: waterY - (ops.draftStern + ops.draftBow) / 2,
+    trimRad: Math.atan(ops.tanTrim),
+    heelRad: -Math.atan(ops.tanHeel),
+  };
+}

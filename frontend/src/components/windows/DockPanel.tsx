@@ -8,6 +8,7 @@ import {
   undockWindow,
   type WindowInstance,
 } from '../../features/windows/windowsSlice';
+import { LazyBoundary } from '../ui/LazyBoundary';
 import { windowRegistry } from './windowRegistry';
 
 /** Panel phải trong khu vực 3D chứa các cửa sổ đã dock; kèm vùng thả để kéo cửa sổ nổi vào dock. */
@@ -82,7 +83,7 @@ function DockedWindow({ instance }: { instance: WindowInstance }) {
         </div>
       </header>
       <div className="min-h-0 overflow-x-auto p-3.5">
-        <Content />
+        <LazyBoundary><Content /></LazyBoundary>
       </div>
     </section>
   );

@@ -4,6 +4,7 @@ import { selectShip } from '../../features/ship/shipSlice';
 import type { WindowId } from '../../features/windows/windowCatalog';
 import { openWindow } from '../../features/windows/windowsSlice';
 import { formatCompact, formatNumber } from '../../utils/math';
+import { MathText } from '../math/MathText';
 import { Card } from '../ui';
 import { ParametersPanel } from './ParametersPanel';
 import { DossierLinks, SettingsLinks } from './SidebarLinks';
@@ -48,7 +49,7 @@ export function Sidebar() {
           {modelStats.map(([label, value]) => (
             <div key={label} className="min-w-0">
               <dt className="truncate text-slate-500 dark:text-slate-400">{label}</dt>
-              <dd className="truncate font-mono text-slate-800 dark:text-slate-100">{value}</dd>
+              <dd className="truncate tabular-nums text-slate-800 dark:text-slate-100"><MathText>{value}</MathText></dd>
             </div>
           ))}
         </dl>

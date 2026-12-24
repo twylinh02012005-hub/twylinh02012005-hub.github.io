@@ -1,9 +1,9 @@
 import { bayCode } from '../../../services/autoStow';
-import { useMemo, useState } from 'react';
-import { useAppDispatch, useAppSelector } from '../../../app/hooks';
+import { useMemo } from 'react';
+import { useAppDispatch } from '../../../app/hooks';
+import { useCalmStowage } from '../../../hooks/useCalmStowage';
 import {
   planClick,
-  selectStowage,
   setHatchOpen,
   setFocusedBay,
   setNewWeight,
@@ -11,9 +11,11 @@ import {
   setSelectedPort,
   type PlanMode,
 } from '../../../features/stowage/stowageSlice';
+import { useUi } from '../../../features/ui/uiSlice';
 import {
   BAY_CENTERS,
   PORTS,
+  ROUTE,
   ROWS,
 
   displayRowNumber,
@@ -22,7 +24,8 @@ import {
   type PortId,
 } from '../../../services/stowage';
 import { BayDiagram } from '../BayDiagram';
-import { formatCompact, formatNumber } from '../../../utils/math';
+import { Num } from '../../math/Num';
+import { formatNumber } from '../../../utils/math';
 import { Button, Field, SegmentedControl, Slider, Switch } from '../../ui';
 
 const CELL_W = 70;
@@ -40,9 +43,9 @@ interface CellInfo {
 
 export function StowagePlanWindow() {
   const dispatch = useAppDispatch();
-  const stowage = useAppSelector(selectStowage);
+  const stowage = useCalmStowage();
   const { containers } = stowage;
-  const [selectedBay, setSelectedBay] = useState(4);
+  const [selectedBay, setSelectedBay] = useUi('stowagePlanBay');
 
   const cellInfo = useMemo(() => {
     const map = new Map<string, CellInfo>();
@@ -78,7 +81,7 @@ export function StowagePlanWindow() {
   const modeHint =
     stowage.mode === 'add'
       ? stowage.hatchOpen
-        ? 'Nắp hầm đang mở: bấm vào ô để xếp container xuống hầm (dưới boong).'
+        ? 'Bấm vào ô để xếp container xuống hầm. Bay đã có hàng trên boong thì nắp đóng và hàng xếp tiếp lên boong.'
         : `Bấm vào ô trống hoặc chồng hàng để xếp container ${stowage.feet} ft lên boong.`
       : stowage.mode === 'remove'
         ? 'Bấm vào ô để dỡ container trên cùng của chồng đó.'
@@ -95,8 +98,8 @@ export function StowagePlanWindow() {
           <p className="text-xs font-medium text-slate-700 dark:text-slate-200">Nắp hầm hàng (phím tắt H)</p>
           <p className="text-[11px] text-slate-500 dark:text-slate-400">
             {stowage.hatchOpen
-              ? 'Mở: thấy hàng trong hầm; hàng trên boong tạm ẩn như đã dỡ lên bờ.'
-              : 'Đóng: hàng trên boong xếp trên nắp hầm; hàng trong hầm ở dưới boong.'}
+              ? 'Mở nắp ở các bay chưa có hàng trên boong. Bay có hàng trên boong luôn đóng nắp.'
+              : 'Đóng nắp tất cả các bay. Nắp tự mở khi cẩu làm hàng trong hầm của bay đó.'}
           </p>
         </div>
         <Switch
@@ -143,12 +146,12 @@ export function StowagePlanWindow() {
         <Slider
           label="Khối lượng container mới"
           min={4}
-          max={28}
+          max={30}
           step={0.5}
           value={stowage.newWeight}
           onChange={(newWeight) => dispatch(setNewWeight(newWeight))}
           format={(value) => `${formatNumber(value, 1)} t`}
-          hint="Bấm ô trên sơ đồ để xếp. Bay sát lầu cầu (30) trên boong để trống làm khoảng tầm nhìn."
+          hint="Bấm ô trên sơ đồ để xếp."
         />
       )}
 
@@ -183,7 +186,7 @@ export function StowagePlanWindow() {
                   height={CELL_H - 2}
                   rx="3"
                   fill={portInfo ? portInfo.color : 'currentColor'}
-                  fillOpacity={info.port ? 0.45 + totalTiers * 0.07 : 0.08}
+                  fillOpacity={info.port ? Math.min(1, 0.7 + totalTiers * 0.04) : 0.08}
                   stroke={isSource ? '#22d3ee' : 'currentColor'}
                   strokeOpacity={isSource ? 1 : 0.18}
                   strokeWidth={isSource ? 3 : 1}
@@ -201,7 +204,7 @@ export function StowagePlanWindow() {
                     textAnchor="middle"
                     fontSize="9.5"
                     fontWeight="600"
-                    fill="#fff"
+                    fill="#102439"
                     className="pointer-events-none"
                   >
                     {info.holdTiers > 0 && info.deckTiers > 0
@@ -256,7 +259,8 @@ export function StowagePlanWindow() {
             </Button>
           ))}
         </div>
-        <BayDiagram bay={selectedBay} />
+        {/* Mốc cqw: hai mặt cắt chia đôi bề rộng khung nên luôn nằm cạnh nhau. */}
+        <div style={{containerType: 'inline-size'}}><BayDiagram bay={selectedBay} /></div>
       </section>
 
       <div className="flex flex-wrap items-center gap-1.5 text-[11px]">
@@ -270,13 +274,13 @@ export function StowagePlanWindow() {
               {port.dischargeOrder < 99 ? `${port.dischargeOrder}. ` : ''}
               {port.name}
             </span>
-            <span className="font-mono tabular-nums text-slate-500 dark:text-slate-400">
-              {port.teu} TEU · {formatCompact(port.tonnes)} t
+            <span className="tabular-nums text-slate-500 dark:text-slate-400">
+              {port.teu} TEU · <Num value={port.tonnes} digits={0} unit="t" />
             </span>
           </span>
         ))}
         <span className="ml-auto text-slate-500 dark:text-slate-400">
-          Thứ tự dỡ: Đà Nẵng → Hải Phòng → Hồng Kông. Ô ghi số tầng (H+D nếu có cả hầm và boong) ×
+          Thứ tự dỡ: {ROUTE}. Ô ghi số tầng (H+D nếu có cả hầm và boong) ×
           tổng tấn của chồng.
         </span>
       </div>

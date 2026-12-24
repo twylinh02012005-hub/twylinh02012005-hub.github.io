@@ -1,6 +1,6 @@
 import { evaluateHydrostatics, type SectionTable } from './hydrostatics';
 import { lcfAt } from './stabilityCurves';
-import { FEEDER_BEAM, FEEDER_DEPTH, FEEDER_LOA, FEEDER_LPP } from './containerShip';
+import { FEEDER_BEAM, FEEDER_DEPTH, FEEDER_LOA, FEEDER_LPP } from './shipConstants';
 import {
   BAY_CENTERS, cargoZ,
   CONT_40,
@@ -42,6 +42,12 @@ import type {
 
 const G = 9.81;
 const DEG = Math.PI / 180;
+
+/** Góc nghiêng lớn nhất khi vẽ tàu mất ổn định (độ). */
+const DRAWN_LEAN_MAX = 15;
+/** GM ≤ 0: tàu không giữ được tư thế thẳng, góc TCG/GM và chu kỳ lắc không còn ý nghĩa. */
+export const isUnstable = (gm: number): boolean => gm <= 0;
+export const UNSTABLE_LABEL = 'Mất ổn định';
 
 /** Tàu không (lightship) của SV Feeder 1200: buồng máy & thượng tầng ở lái. */
 export const LIGHTSHIP = { weight: 6200, kg: 8.2, lcgFromAP: 61.5, tcg: 0 };
@@ -252,7 +258,9 @@ export function computeLoadingStability(
   const tanTrim = -trimByStern / FEEDER_LPP; // dương = chúi mũi (dùng cho cảnh 3D)
 
   // (5) Nghiêng do TCG
-  const tanHeel = gm > 0.05 ? tcg / gm : tcg * 10;
+  // GM ≤ 0: công thức góc nhỏ không dùng được, giao diện báo "Mất ổn định"; góc này chỉ để vẽ tàu đổ về mạn nặng.
+  const lean = Math.tan(DRAWN_LEAN_MAX * DEG);
+  const tanHeel = gm > 0.05 ? tcg / gm : isUnstable(gm) ? Math.max(-lean, Math.min(lean, tcg * 10)) : tcg * 10;
   const heelDeg = Math.atan(tanHeel) / DEG;
 
   // (6) Chu kỳ lắc theo IMO (IS Code 2008, 2.3.4)
@@ -322,6 +330,12 @@ export function cargoGzCurve(knPoints: KnPoint[], ops: OpsResult): GzCurve {
 /*  Tiêu chí ổn định nguyên vẹn — IMO IS Code 2008, phần A, mục 2.2          */
 /* ------------------------------------------------------------------------ */
 
+/** GZ lớn nhất. Khi GZ không dương ở góc nào, tàu không có tay đòn hồi phục nên góc ứng với GZ max bằng 0. */
+function righting(curve: GzCurve) {
+  const max = maxOf(curve.gz, 0, curve.maxAngle);
+  return max.value > 0 ? max : { ...max, angle: 0 };
+}
+
 export function imoCriteria(curve: GzCurve, gm: number): ImoCriterion[] {
   const phiF = WEATHER.floodAngle;
   const upper40 = Math.min(40, phiF);
@@ -329,7 +343,7 @@ export function imoCriteria(curve: GzCurve, gm: number): ImoCriterion[] {
   const area040 = simpson(curve.gz, 0, upper40);
   const area3040 = simpson(curve.gz, 30, upper40);
   const max30 = maxOf(curve.gz, 30, curve.maxAngle);
-  const max = maxOf(curve.gz, 0, curve.maxAngle);
+  const max = righting(curve);
 
   return [
     { id: 'area030', label: 'Diện tích GZ 0–30°', value: area030, required: 0.055, unit: 'm·rad', pass: area030 >= 0.055 },
@@ -343,11 +357,16 @@ export function imoCriteria(curve: GzCurve, gm: number): ImoCriterion[] {
 
 /** Bổ sung: phạm vi ổn định dương và GZ lớn nhất. */
 export function imoGzCriteria(curve: GzCurve): ImoGzCriterion[] {
-  const max = maxOf(curve.gz, 0, curve.maxAngle);
-  const vanish = firstRoot(curve.gz, Math.max(max.angle, 1), curve.maxAngle);
-  const range = Number.isFinite(vanish) ? vanish : curve.maxAngle;
+  const max = righting(curve);
+  let range = 0;
+  if (max.value > 0) {
+    const vanish = firstRoot(curve.gz, Math.max(max.angle, 1), curve.maxAngle);
+    // GM âm hoặc hàng lệch mạn: GZ chỉ dương từ một góc nào đó trở đi, không phải từ 0°.
+    const start = curve.gz(1) > 0 ? 0 : firstRoot(curve.gz, 1, max.angle);
+    range = (Number.isFinite(vanish) ? vanish : curve.maxAngle) - (Number.isFinite(start) ? start : 0);
+  }
   return [
-    { id: 'gzmax', label: `GZ lớn nhất (ở ${max.angle.toFixed(1)}°)`, value: max.value, required: 0.2, unit: 'm', pass: max.value >= 0.2 },
+    { id: 'gzmax', label: max.value > 0 ? `GZ lớn nhất (ở ${max.angle.toFixed(1).replace('.', ',')}°)` : 'GZ lớn nhất', value: max.value, required: 0.2, unit: 'm', pass: max.value >= 0.2 },
     { id: 'rangePositiveStability', label: 'Phạm vi ổn định dương', value: range, required: 30, unit: '°', pass: range >= 30 },
   ];
 }

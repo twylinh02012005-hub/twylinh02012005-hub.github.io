@@ -1,19 +1,18 @@
 import { BayDiagram } from '../BayDiagram';
 import clsx from 'clsx';
-import { useMemo, useState } from 'react';
-import { useAppDispatch, useAppSelector } from '../../../app/hooks';
+import { useAppDispatch } from '../../../app/hooks';
+import { useCalmStowage } from '../../../hooks/useCalmStowage';
 import {
   dischargeContainer,
   isContainerAccessible,
-  selectStowage,
   setCargoOptions,
   setFocusedBay,
   setNewWeight,
   setSelectedPort,
 } from '../../../features/stowage/stowageSlice';
+import { useUi } from '../../../features/ui/uiSlice';
 import {
   bayCode,
-  overstowed,
   positionCodeSpaced,
   rowCode,
   sideName,
@@ -28,6 +27,8 @@ import {
 } from '../../../services/stowage';
 import { formatNumber } from '../../../utils/math';
 import { Button, Field, SegmentedControl, Slider } from '../../ui';
+import { Num } from '../../math/Num';
+import { MathText } from '../../math/MathText';
 
 type LabelMode = 'weight' | 'port' | 'code';
 type ClickMode = 'select' | 'load' | 'move';
@@ -45,13 +46,12 @@ function deckYAt(z: number): number {
 
 export function BayPlanWindow() {
   const dispatch = useAppDispatch();
-  const stowage = useAppSelector(selectStowage);
+  const stowage = useCalmStowage();
   const { containers, selectedId } = stowage;
-  const [labelMode, setLabelMode] = useState<LabelMode>('weight');
-  const [clickMode, setClickMode] = useState<ClickMode>('select');
-  const [focusBay, setFocusBay] = useState<number | 'all'>('all');
+  const [labelMode, setLabelMode] = useUi('bayPlanLabels');
+  const [clickMode, setClickMode] = useUi('bayPlanClick');
+  const [focusBay, setFocusBay] = useUi('bayPlanBay');
 
-  const overstowIds = useMemo(() => new Set(overstowed(containers).map((c) => c.id)), [containers]);
   const selected = containers.find((c) => c.id === selectedId) ?? null;
   const selectedPos = selected ? containerPosition(selected, deckYAt) : null;
   const selectedAccessible = selected ? isContainerAccessible(stowage, selected) : false;
@@ -128,7 +128,7 @@ export function BayPlanWindow() {
         </div>
       )}
 
-      <p className="text-[11px] text-slate-500 dark:text-slate-400">{hint}</p>
+      <p className="text-[11px] text-slate-500 dark:text-slate-400"><MathText>{hint}</MathText></p>
 
       <div className="flex flex-wrap items-center gap-1.5">
         <Button variant="outline" size="sm" active={focusBay === 'all'} onClick={() => setFocusBay('all')}>
@@ -156,11 +156,11 @@ export function BayPlanWindow() {
                 <span className="text-xs font-semibold text-slate-700 dark:text-slate-200">
                   BAY {bayCode(bay)}
                   <span className="ml-1 font-normal text-slate-400">
-                    ({bay === BAY_CENTERS.length - 1 ? 'mũi' : bay === 0 ? 'lái, sát lầu' : `cách AP ${formatNumber(BAY_CENTERS[bay] + 70, 1)} m`})
+                    ({bay === BAY_CENTERS.length - 1 ? 'mũi' : bay === 0 ? 'lái, sát lầu' : <MathText>{`cách AP ${formatNumber(BAY_CENTERS[bay] + 70, 1)} m`}</MathText>})
                   </span>
                 </span>
-                <span className="font-mono text-[10.5px] tabular-nums text-slate-500 dark:text-slate-400">
-                  {inBay.length} cont · {formatNumber(tonnes, 0)} t
+                <span className="text-[10.5px] tabular-nums text-slate-500 dark:text-slate-400">
+                  {inBay.length} cont · <Num value={tonnes} digits={0} unit="t" />
                 </span>
               </header>
               <BayDiagram bay={bay} mode={clickMode === 'load' ? 'add' : clickMode} labels={labelMode} compact />
@@ -174,7 +174,7 @@ export function BayPlanWindow() {
           <div className="flex flex-wrap items-center justify-between gap-2">
             <div>
               <p className="text-[11px] uppercase tracking-wide text-slate-500 dark:text-slate-400">Container đang chọn</p>
-              <p className="font-mono text-lg font-semibold tracking-wider text-slate-800 dark:text-slate-100">
+              <p className="tabular-nums text-lg font-semibold tracking-wider text-slate-800 dark:text-slate-100">
                 {positionCodeSpaced(selected)}
               </p>
             </div>
@@ -200,20 +200,19 @@ export function BayPlanWindow() {
             </div>
           </div>
           <dl className="mt-2 grid grid-cols-2 gap-x-4 gap-y-1 text-[11px] sm:grid-cols-3">
-            <div><dt className="text-slate-500 dark:text-slate-400">Bay (BB)</dt><dd className="font-mono">{positionCodeSpaced(selected).slice(0,2)} — bay 40′ thứ {8 - selected.bay} từ mũi</dd></div>
-            <div><dt className="text-slate-500 dark:text-slate-400">Row (RR)</dt><dd className="font-mono">{rowCode(selected.row)} — {sideName(selected.row)}</dd></div>
-            <div><dt className="text-slate-500 dark:text-slate-400">Tier (TT)</dt><dd className="font-mono">{tierCode(selected.zone, selected.tier)} — {selected.zone === 'deck' ? 'trên boong' : 'trong hầm'}, tầng {selected.tier + 1}</dd></div>
+            <div><dt className="text-slate-500 dark:text-slate-400">Bay (BB)</dt><dd className="tabular-nums">{positionCodeSpaced(selected).slice(0,2)} — bay 40′ thứ {8 - selected.bay} từ mũi</dd></div>
+            <div><dt className="text-slate-500 dark:text-slate-400">Row (RR)</dt><dd className="tabular-nums">{rowCode(selected.row)} — {sideName(selected.row)}</dd></div>
+            <div><dt className="text-slate-500 dark:text-slate-400">Tier (TT)</dt><dd className="tabular-nums">{tierCode(selected.zone, selected.tier)} — {selected.zone === 'deck' ? 'trên boong' : 'trong hầm'}, tầng {selected.tier + 1}</dd></div>
             <div><dt className="text-slate-500 dark:text-slate-400">Cảng dỡ</dt><dd>{PORTS.find((p) => p.id === selected.port)?.name}</dd></div>
-            <div><dt className="text-slate-500 dark:text-slate-400">Khối lượng w</dt><dd className="font-mono">{formatNumber(selected.weight, 1)} t</dd></div>
-            <div><dt className="text-slate-500 dark:text-slate-400">Bị đè (overstow)</dt><dd>{overstowIds.has(selected.id) ? 'Có — cảng dỡ sau nằm trên' : 'Không'}</dd></div>
-            <div><dt className="text-slate-500 dark:text-slate-400">VCG z (từ ky)</dt><dd className="font-mono">{formatNumber(selectedPos.vcg, 2)} m</dd></div>
-            <div><dt className="text-slate-500 dark:text-slate-400">LCG x (từ AP)</dt><dd className="font-mono">{formatNumber(selectedPos.lcgFromAP, 2)} m</dd></div>
-            <div><dt className="text-slate-500 dark:text-slate-400">TCG y (+ phải)</dt><dd className="font-mono">{formatNumber(selectedPos.tcg, 2)} m</dd></div>
+            <div><dt className="text-slate-500 dark:text-slate-400"><MathText>Khối lượng $w$</MathText></dt><dd className="tabular-nums"><Num value={selected.weight} digits={1} unit="t" /></dd></div>
+            <div><dt className="text-slate-500 dark:text-slate-400"><MathText>VCG $z$ (từ ky)</MathText></dt><dd className="tabular-nums"><Num value={selectedPos.vcg} unit="m" /></dd></div>
+            <div><dt className="text-slate-500 dark:text-slate-400"><MathText>LCG $x$ (từ AP)</MathText></dt><dd className="tabular-nums"><Num value={selectedPos.lcgFromAP} unit="m" /></dd></div>
+            <div><dt className="text-slate-500 dark:text-slate-400"><MathText>TCG $y$ (+ phải)</MathText></dt><dd className="tabular-nums"><Num value={selectedPos.tcg} unit="m" /></dd></div>
           </dl>
           <p className="mt-2 text-[10.5px] text-slate-500 dark:text-slate-400">
-            Mômen của container: w·z = {formatNumber(selected.weight * selectedPos.vcg, 0)} t·m (đứng), w·x ={' '}
-            {formatNumber(selected.weight * selectedPos.lcgFromAP, 0)} t·m (dọc), w·y ={' '}
-            {formatNumber(selected.weight * selectedPos.tcg, 1)} t·m (ngang).
+            Mômen của container: <MathText>{'$w\\,z =$'}</MathText> <Num value={selected.weight * selectedPos.vcg} digits={0} unit="t·m" /> (đứng), <MathText>{'$w\\,x =$'}</MathText>{' '}
+            <Num value={selected.weight * selectedPos.lcgFromAP} digits={0} unit="t·m" /> (dọc), <MathText>{'$w\\,y =$'}</MathText>{' '}
+            <Num value={selected.weight * selectedPos.tcg} digits={1} unit="t·m" /> (ngang).
           </p>
         </section>
       )}
@@ -225,10 +224,6 @@ export function BayPlanWindow() {
             {port.name}
           </span>
         ))}
-        <span className="inline-flex items-center gap-1.5">
-          <svg width="10" height="10" aria-hidden><path d="M3 0h7v7z" fill="#e11d48" /></svg>
-          Bị đè: {overstowIds.size}
-        </span>
         <span className="ml-auto">
           Mã vị trí BBRRTT (ISO 9711): BB bay · RR hàng · TT tầng. Nhìn từ lái về mũi.
         </span>

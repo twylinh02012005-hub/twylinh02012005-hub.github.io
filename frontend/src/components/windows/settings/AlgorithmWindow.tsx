@@ -1,12 +1,15 @@
+import { useCalmDossier } from '../../../hooks/useCalmStowage';
 import { useAppDispatch, useAppSelector } from '../../../app/hooks';
 import { selectSettings, updateSettings } from '../../../features/settings/settingsSlice';
-import { HULL_KG_MAX } from '../../../services/hull';
 import { Slider } from '../../ui';
 import { Katex } from '../../math/Katex';
+import { Num } from '../../math/Num';
+import { MathText } from '../../math/MathText';
 
 export function AlgorithmWindow() {
   const settings = useAppSelector(selectSettings);
   const dispatch = useAppDispatch();
+  const { ops } = useCalmDossier();
 
   return (
     <div className="space-y-4">
@@ -20,16 +23,11 @@ export function AlgorithmWindow() {
         hint="Bảng tiết diện được dựng lại khi đổi giá trị này."
       />
 
-      <Slider
-        label="KG · cao độ trọng tâm"
-        min={0}
-        max={HULL_KG_MAX}
-        step={0.1}
-        value={settings.kg}
-        onChange={(kg) => dispatch(updateSettings({ kg }))}
-        format={(value) => `${value.toFixed(1)} m`}
-        hint="Dùng cho GM = KB + BM − KG."
-      />
+      {ops && (
+        <p className="text-xs text-slate-600 dark:text-slate-300">
+          <MathText>KG hiện tại</MathText> <b><Num value={ops.kg} unit="m" /></b>, tính từ tàu không, két và hàng đang có trên tàu.
+        </p>
+      )}
 
       <div className="space-y-2 rounded-lg border border-slate-200 bg-slate-50/60 p-3 dark:border-white/10 dark:bg-white/[0.03]">
         <p className="text-[11px] font-semibold uppercase tracking-wide text-slate-500 dark:text-slate-400">

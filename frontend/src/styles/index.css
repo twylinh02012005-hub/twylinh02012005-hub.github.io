@@ -49,6 +49,21 @@ body {
   font-size: 1em;
 }
 
+/* Ký hiệu và con số nằm trong câu: độ đậm theo chữ xung quanh, không bị viết hoa hay giãn chữ theo tiêu đề. */
+.math-inline .katex {
+  font-weight: inherit;
+  letter-spacing: normal;
+  line-height: inherit;
+  text-transform: none;
+  white-space: nowrap;
+}
+
 .katex-display {
   margin: 0.25em 0;
+}
+
+/* Khối công thức ngoài vùng nhìn: trình duyệt bỏ qua việc tính kiểu và bố cục cho tới khi cuộn tới. */
+.formula-block {
+  content-visibility: auto;
+  contain-intrinsic-block-size: auto 90px;
 }

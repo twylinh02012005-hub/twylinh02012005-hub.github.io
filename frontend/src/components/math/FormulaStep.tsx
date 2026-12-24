@@ -1,21 +1,7 @@
 import clsx from 'clsx';
 import type { ReactNode } from 'react';
-import { formatNumber } from '../../utils/math';
 import { Katex } from './Katex';
-
-/** Số định dạng tiếng Việt (dấu phẩy thập phân) an toàn trong TeX. */
-export function tn(value: number, digits = 2): string {
-  if (!Number.isFinite(value)) return '\\text{—}';
-  return formatNumber(value, digits).replace(/,/g, '{,}').replace(/\./g, '\\,');
-}
-
-/** Số có dấu (+/−) cho bảng thay đổi. */
-export function signed(value: number, digits = 2): string {
-  if (!Number.isFinite(value)) return '—';
-  const text = formatNumber(Math.abs(value), digits);
-  if (Math.abs(value) < 0.5 * 10 ** -digits) return formatNumber(0, digits);
-  return value > 0 ? `+${text}` : `−${text}`;
-}
+import { MathText } from './MathText';
 
 export interface FormulaStepProps {
   /** Số thứ tự hoặc ký hiệu bước. */
@@ -35,7 +21,7 @@ export function FormulaStep({ index, title, formula, substitution, note, tone = 
   return (
     <div
       className={clsx(
-        'rounded-lg border px-3 py-2',
+        'formula-block rounded-lg border px-3 py-2',
         tone === 'good' && 'border-emerald-500/30 bg-emerald-500/[0.04]',
         tone === 'bad' && 'border-rose-500/40 bg-rose-500/[0.05]',
         tone === 'default' && 'border-slate-200 dark:border-white/10',
@@ -43,17 +29,17 @@ export function FormulaStep({ index, title, formula, substitution, note, tone = 
     >
       <div className="flex items-baseline gap-2 text-[11px] font-semibold text-slate-700 dark:text-slate-200">
         {index !== undefined && (
-          <span className="rounded bg-slate-900/5 px-1.5 py-0.5 font-mono text-[10px] text-slate-500 dark:bg-white/10 dark:text-slate-400">
+          <span className="rounded bg-slate-900/5 px-1.5 py-0.5 tabular-nums text-[10px] text-slate-500 dark:bg-white/10 dark:text-slate-400">
             {index}
           </span>
         )}
-        <span>{title}</span>
+        <span><MathText>{title}</MathText></span>
       </div>
       <Katex tex={formula} block className="text-[13px] text-slate-700 dark:text-slate-200" />
       {subs.map((tex, i) => (
         <Katex key={i} tex={tex} block className="text-[12.5px] text-slate-600 dark:text-slate-300" />
       ))}
-      {note && <p className="mt-0.5 text-[10.5px] leading-relaxed text-slate-500 dark:text-slate-400">{note}</p>}
+      {note && <p className="mt-0.5 text-[10.5px] leading-relaxed text-slate-500 dark:text-slate-400"><MathText>{note}</MathText></p>}
     </div>
   );
 }
@@ -77,7 +63,7 @@ export function PassBadge({ pass, labels = ['Đạt', 'Không đạt'] }: { pass
 export function SectionTitle({ children, aside }: { children: ReactNode; aside?: ReactNode }) {
   return (
     <div className="mb-2 flex items-center justify-between gap-2">
-      <h3 className="whitespace-nowrap text-xs font-semibold uppercase tracking-wide text-slate-600 dark:text-slate-300">{children}</h3>
+      <h3 className="whitespace-nowrap text-xs font-semibold uppercase tracking-wide text-slate-600 dark:text-slate-300"><MathText>{children}</MathText></h3>
       {aside}
     </div>
   );

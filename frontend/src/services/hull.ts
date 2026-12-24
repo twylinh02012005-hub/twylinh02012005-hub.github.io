@@ -1,5 +1,6 @@
 import { BufferAttribute, BufferGeometry, Color } from 'three';
 import type { Bounds3 } from '../types/ship';
+import { HULL_PAINT } from './shipConstants';
 
 /**
  * Dựng vỏ tàu trơn bằng phương pháp lofting: mặt cắt ngang tại nhiều trạm
@@ -30,10 +31,6 @@ export interface SmoothHull {
   openings: Array<{ z0: number; z1: number; halfAt: (z: number) => number }>;
   bounds: Bounds3;
 }
-
-/** Mớn nước tối đa trên thanh trượt (theo boong giữa tàu của SV Feeder 1200). */
-export const HULL_DRAFT_MAX = 13.5;
-export const HULL_KG_MAX = 13.5;
 
 /** Độ phân giải lưới vỏ: trạm dọc thân và số điểm mỗi nửa mặt cắt. */
 export const HULL_STATIONS = 129;
@@ -86,6 +83,17 @@ const HALF_BREADTH_PROFILE: Ctrl = [
   [1, 0.02],
 ];
 
+/** Như trên cho mũi thẳng đứng: phần mũi lượn tròn đều tới sống mũi. */
+const VERTICAL_BOW_BREADTH: Ctrl = [
+  ...HALF_BREADTH_PROFILE.filter(([s]) => s < 0.8),
+  [0.86, 0.9],
+  [0.91, 0.78],
+  [0.95, 0.61],
+  [0.98, 0.39],
+  [0.993, 0.21],
+  [1, 0.03],
+];
+
 /** Hình dạng nửa mặt cắt: v = 0 tại keel, 1 tại boong. */
 const SECTION_PROFILE: Ctrl = [
   [0, 0],
@@ -112,6 +120,10 @@ export function buildSmoothHull(input: {
   keelRiseBow?: number;
   stemRake?: number;
   flareBow?: number;
+  /** Phần chiều cao mặt cắt (0 = ki, 1 = boong) bắt đầu loe mũi. */
+  flareFrom?: number;
+  /** Mũi thẳng đứng: ki phẳng tới sát mũi rồi lượn lên trong đoạn dài `length`, cao `height` (m). Thay cho keelRiseBow. */
+  forefoot?: { length: number; height: number };
   deckOpenings?: Array<{ z0: number; z1: number; halfWidth?: number | 'fit'; insetAt?: (z: number) => number }>;
 }): SmoothHull {
   const sheerStern = input.sheerStern ?? 0.55;
@@ -120,6 +132,9 @@ export function buildSmoothHull(input: {
   const keelRiseBow = input.keelRiseBow ?? 3.1;
   const stemRake = input.stemRake ?? 0;
   const flareBow = input.flareBow ?? 0;
+  const flareFrom = input.flareFrom ?? 0.55;
+  // Mũi thẳng có mép boong tròn đầy hơn, giống tàu container thật khi nhìn từ trên.
+  const halfBreadth = input.forefoot ? VERTICAL_BOW_BREADTH : HALF_BREADTH_PROFILE;
   const deckOpenings = input.deckOpenings ?? [];
   const params: HullParams = {
     loa: Math.max(input.loa, 1),
@@ -139,7 +154,9 @@ export function buildSmoothHull(input: {
     keelY + depthDeck + sheerStern * smoothstep(0.28, 0, s) + sheerBow * smoothstep(0.92, 1, s);
   const keelYAtS = (s: number): number => {
     const sternRise = keelRiseStern * smoothstep(0.083, 0.01, s);
-    const bowRise = keelRiseBow * smoothstep(0.8, 1, s);
+    const foot = input.forefoot;
+    const t = foot ? Math.max(0, 1 - ((1 - s) * loa) / foot.length) : 0;
+    const bowRise = foot ? foot.height * (1 - Math.sqrt(1 - t * t)) : keelRiseBow * smoothstep(0.8, 1, s);
     return keelY + sternRise + bowRise;
   };
   const deckYAt = (z: number): number => deckYAtS((z + loa / 2) / loa);
@@ -159,7 +176,7 @@ export function buildSmoothHull(input: {
     }
     const widthAt = (i: number): number => {
       const s = i / (HULL_STATIONS - 1);
-      return halfBeam * Math.max(catmullRom(HALF_BREADTH_PROFILE, s), 0.015)
+      return halfBeam * Math.max(catmullRom(halfBreadth, s), 0.015)
         * (1 + flareBow * smoothstep(0.82, 1, s));
     };
     const t = (z - deckZ(lo)) / (deckZ(hi) - deckZ(lo));
@@ -170,7 +187,7 @@ export function buildSmoothHull(input: {
   };
   const deckHalfBreadthAt = (z: number): number => deckAt(z).half;
   const openings = deckOpenings.map((opening) => {
-    if (opening.halfWidth !== 'fit') return { ...opening, halfAt: () => Number(opening.halfWidth ?? Infinity) };
+    if (opening.halfWidth !== 'fit') return { ...opening, halfAt: (z: number) => Number(opening.halfWidth ?? Infinity) - (opening.insetAt?.(z) ?? 0) };
     let halfWidth = 11.9;
     for (let z = opening.z0 - 0.25; z <= opening.z1 + 0.25; z += 0.25) {
       halfWidth = Math.min(halfWidth, deckHalfBreadthAt(z) - 0.6);
@@ -234,9 +251,9 @@ export function buildSmoothHull(input: {
   const colors: number[] = [];
   const parts: number[] = [];
 
-  const antifouling = new Color('#a34a30');
-  const boottop = new Color('#11181d');
-  const topside = new Color('#2d4453');
+  const antifouling = new Color(HULL_PAINT.bottom);
+  const boottop = new Color(HULL_PAINT.boottop);
+  const topside = new Color(HULL_PAINT.topside);
   const deckColor = new Color('#54626b');
 
   const sideColor = (y: number): Color => {
@@ -248,7 +265,7 @@ export function buildSmoothHull(input: {
   for (let i = 0; i < STATIONS; i += 1) {
     const s = i / (STATIONS - 1);
     const z = stationZ(s);
-    const half = halfBeam * Math.max(catmullRom(HALF_BREADTH_PROFILE, s), 0.015);
+    const half = halfBeam * Math.max(catmullRom(halfBreadth, s), 0.015);
     const yKeel = keelYAtS(s);
     const yDeck = deckYAtS(s);
     const bowFactor = smoothstep(0.82, 1, s);
@@ -260,7 +277,7 @@ export function buildSmoothHull(input: {
       const vShape = Math.pow(v, 1.35);
       const blend = Math.min(bowFactor * 0.85 + sternFactor * 0.35, 0.9);
       g = g * (1 - blend) + vShape * blend;
-      return g * (1 + flareBow * bowFactor * smoothstep(0.55, 1, v));
+      return g * (1 + flareBow * bowFactor * smoothstep(flareFrom, 1, v));
     };
     const rakeZ = (v: number): number => z + stemRake * bowFactor * Math.pow(v, 1.6);
     // Đáy phẳng rộng ở giữa tàu, lượn dần lên vùng hông; không thêm mesh

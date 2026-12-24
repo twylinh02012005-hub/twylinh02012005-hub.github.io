@@ -1,17 +1,19 @@
 import { detailContainer, labelInstances, labelCargo } from './containerFinish';
 import {
+  Box3,
   BoxGeometry,
+  Camera,
   Color,
   ConeGeometry,
   BufferGeometry,
   Float32BufferAttribute,
   DoubleSide,
   CylinderGeometry,
+  Frustum,
   Group,
   InstancedMesh,
   Matrix4,
   Mesh,
-  MeshBasicMaterial,
   MeshStandardMaterial,
   PlaneGeometry,
   PointLight,
@@ -19,6 +21,14 @@ import {
   Vector3,
 } from 'three';
 import { mulberry32 } from '../utils/math';
+import { markMoving, mergeStatic } from './mergeStatic';
+import { buildLand, DEPOT_X, LAND_ROAD_Z } from './harborLand';
+import { buildGate, buildMedianLamps, GATE_LANES, GATE_MEDIAN, GATE_Z } from './portGate';
+import { buildWaitingShip } from './containerShip';
+import { box, INSTANCED_DEPTH, mat } from './sceneKit';
+import { buildTugboat } from './tugboat';
+import { buildYardStacker, STACKER_BASE_TIERS, STACKER_CYCLE, STACKER_ROW_Z, STACKER_SLOTS } from './yardStacker';
+import { QUAY_BASE_Y, QUAY_EDGE_X, QUAY_TOP_Y, STS_CRANE } from './shipConstants';
 
 /**
  * Cảng mô phỏng bằng hình học thủ tục: mặt nước, cầu tàu (fender, bollard,
@@ -26,11 +36,6 @@ import { mulberry32 } from '../utils/math';
  * giàn STS có xe con di chuyển dọc cần.
  */
 
-export const QUAY_EDGE_X = 14.2;
-export const QUAY_TOP_Y = 6.9;
-export const QUAY_BASE_Y = -3;
-// Đáy phẳng giả định cho bài mô phỏng, chưa có số liệu khảo sát.
-export const BERTH_BED_Y = QUAY_BASE_Y;
 const quayHeight = QUAY_TOP_Y - QUAY_BASE_Y;
 const quayCenterY = (QUAY_TOP_Y + QUAY_BASE_Y) / 2;
 
@@ -44,67 +49,49 @@ export interface CraneRig {
   phase: number;
 }
 
+/** Xe nâng nhỏ chạy tới rồi lùi về trong làn giữa hai khối, không quay đầu. */
 interface ForkliftRig {
   group: Group;
-  laneZ: number;
-  laneX: number;
-  speed: number;
-  offset: number;
-  dir: 1 | -1;
-}
-
-interface YardCraneRig {
-  trolley: Group;
+  from: number;
+  to: number;
+  /** Thời gian một vòng tới và lùi (s). */
+  period: number;
+  /** Lệch nhịp (0–1 vòng) để các xe không chạy đều nhau. */
   phase: number;
 }
 
-interface SmokePuff {
-  mesh: Mesh;
-  material: MeshBasicMaterial;
-  base: Vector3;
-  offset: number;
-}
-
-interface FlareRig {
-  flame: Mesh;
-  light: PointLight;
+interface YardCraneRig {
+  /** Tim khối container so với tim cẩu. */
+  x: number;
+  trolley: Group;
+  phase: number;
 }
 
 interface BuoyRig {
   group: Group;
   phase: number;
+  /** Phương tiện lớn, gần như không lắc theo sóng. */
+  calm?: boolean;
+}
+
+/** Hình thức của container cẩu đang làm: màu, cỡ 20 ft và số để chọn tên hãng. */
+export interface CraneCargo {
+  color: string;
+  short: boolean;
+  id: number;
 }
 
 export interface PortScene {
   advanceTraffic: (seconds: number) => void;
-  drive: (index: number, delta: number, target: Vector3 | null, progress: number, color: string, short: boolean, cargoId?: number, mode?: 'load' | 'discharge') => number;
+  drive: (index: number, delta: number, target: Vector3 | null, progress: number, cargo?: CraneCargo, mode?: 'load' | 'discharge', next?: CraneCargo) => number;
   water: Mesh;
   group: Group;
   update: (time: number, draft: number) => void;
+  /** Dựng thêm một khu cảng nếu camera đang nhìn tới mà chưa có. Trả về true khi vừa dựng. */
+  loadVisible: (camera: Camera) => boolean;
   /** Bật sáng đèn khi trời tối (chủ đề tối). */
   setNight: (night: boolean) => void;
   dispose: () => void;
-}
-
-const mat = (color: string, roughness = 0.85, metalness = 0.08): MeshStandardMaterial =>
-  new MeshStandardMaterial({ color, roughness, metalness });
-
-function box(
-  parent: Group,
-  material: MeshStandardMaterial,
-  w: number,
-  h: number,
-  d: number,
-  x: number,
-  y: number,
-  z: number,
-): Mesh {
-  const mesh = new Mesh(new BoxGeometry(w, h, d), material);
-  mesh.position.set(x, y, z);
-  mesh.castShadow = true;
-  mesh.receiveShadow = true;
-  parent.add(mesh);
-  return mesh;
 }
 
 function beamBetween(
@@ -144,44 +131,63 @@ const YARD_COLORS = [
   '#e88029', '#eab642',
 ];
 
+/** Xe nâng càng nhỏ, càng hướng −z; bề ngang 2,7 m nên chạy được trong làn giữa hai khối. */
 function buildForklift(parent: Group, color: string): Group {
   const forklift = new Group();
-  const bodyMat = mat(color, 0.6, 0.2);
-  const darkMat = mat('#20262c', 0.8, 0.15);
-  box(forklift, bodyMat, 2.4, 1.5, 4.2, 0, 1.25, 0);
-  box(forklift, mat('#e9edf0', 0.4, 0.2), 2.2, 1.6, 1.8, 0, 2.4, 0.8);
-  box(forklift, mat('#16222e', 0.25, 0.45), 2.25, 0.8, 0.12, 0, 2.6, 1.72);
-  for (const dx of [-0.85, 0.85]) {
-    box(forklift, darkMat, 0.22, 3.6, 0.24, dx, 2.5, -2.2);
-    box(forklift, darkMat, 0.18, 0.16, 2.4, dx, 0.75, -3.2);
+  forklift.name = 'forklift';
+  const paint = mat(color, 0.6, 0.2);
+  const dark = mat('#20262c', 0.6, 0.2);
+  box(forklift, paint, 2.4, 1.5, 4.2, 0, 1.25, 0);
+  box(forklift, mat('#e9edf0', 0.6, 0.2), 2.2, 1.6, 1.8, 0, 2.8, 0.8);
+  box(forklift, dark, 2.25, 0.8, 0.12, 0, 3, -0.12);
+  for (const x of [-0.85, 0.85]) {
+    box(forklift, dark, 0.22, 3.6, 0.24, x, 2.5, -2.2);
+    box(forklift, dark, 0.18, 0.16, 2.4, x, 0.75, -3.2);
   }
-  box(forklift, darkMat, 2.2, 0.16, 0.24, 0, 0.75, -4.2);
-  const wheelGeo = new CylinderGeometry(0.52, 0.52, 0.3, 12);
-  for (const [wx, wz] of [[-1.2, 1.2], [1.2, 1.2], [-1.2, -1.2], [1.2, -1.2]] as const) {
-    const wheel = new Mesh(wheelGeo, darkMat);
+  box(forklift, dark, 2, 0.2, 0.24, 0, 4.2, -2.2);
+  const wheelGeometry = new CylinderGeometry(0.52, 0.52, 0.3, 12);
+  for (const x of [-1.2, 1.2]) for (const z of [-1.2, 1.2]) {
+    const wheel = new Mesh(wheelGeometry, dark);
     wheel.rotation.z = Math.PI / 2;
-    wheel.position.set(wx, 0.52, wz);
+    wheel.position.set(x, 0.52, z);
     wheel.castShadow = true;
     forklift.add(wheel);
   }
-  parent.add(forklift);
+  parent.add(markMoving(forklift));
   return forklift;
 }
 
-const yardCenters = [64, 79, 94] as const;
-const forkliftLanes = [71.5, 86.5] as const;
+/** Tim sáu khối container chính, song song cầu tàu; giữa hai khối là làn xe. */
+const YARD_PITCH = 24;
+const yardCenters = [0, 1, 2, 3, 4, 5].map((i) => 69 + i * YARD_PITCH);
+const YARD_ROWS = 6;
+const yardLanes = yardCenters.map((x) => x + YARD_PITCH / 2);
+const YARD_END_X = 212;
+const YARD_HALF_Z = 114;
+const CRANE_BLUE = '#1f6fd6', CRANE_RED = '#e2321f', CRANE_YELLOW = '#f5b800';
+/** Mỗi cẩu bãi ôm vừa một khối, chân đứng sát hai bên khối; đặt thưa và so le hai đầu bãi, làn xe để trống. */
+const YARD_CRANES: Array<[block: number, z: number, color: string]> = [
+  [0, -51.2, CRANE_BLUE], [1, 38.4, CRANE_RED], [2, -38.4, CRANE_YELLOW], [3, 51.2, CRANE_BLUE], [4, -51.2, CRANE_RED],
+];
+/** Nửa khẩu độ cẩu bãi: mép khối container cộng khoảng hở cho chân cẩu (m). */
+const YARD_CRANE_HALF_SPAN = YARD_ROWS * 1.35 + 1.4;
 
 function buildYard(parent: Group): ForkliftRig[] {
-  const geometry = new BoxGeometry(2.44, 2.59, 12.2);
   const material = new MeshStandardMaterial({ roughness: 0.7, metalness: 0.15 });
   detailContainer(material);
-  const placements: Array<{ x: number; y: number; z: number; color: Color }> = [];
+  type Placement = { id: number; x: number; y: number; z: number; color: Color; across?: boolean };
+  // Hai khối cạnh nhau chung một cụm, để cụm nằm ngoài khung nhìn không phải vẽ.
+  const clusters = new Map<string, Placement[]>();
+  let placed = 0;
 
   // Bãi chờ sát cầu tàu và bãi chính dùng chung lối ngang ở giữa.
   const random = mulberry32(42);
-  const paint = mat('#e4b844');
+  const paint = mat('#e4b844', 0.92, 0.02);
   function block(center: number, side: number, heights: number[], rows: number) {
     const slots = heights.length;
+    const clusterKey = `${side}|${center < 60 ? 0 : 1 + Math.floor(yardCenters.indexOf(center) / 2)}`;
+    const cluster = clusters.get(clusterKey) ?? [];
+    clusters.set(clusterKey, cluster);
     const pitch = 12.8;
     const width = rows * 2.7 + 0.3;
     const start = 6.4;
@@ -194,81 +200,99 @@ function buildYard(parent: Group): ForkliftRig[] {
       const z = side * (start + (bay + .5) * pitch);
       for (let row = 0; row < rows; row++) {
         const x = center + (row - (rows-1)/2) * 2.7;
-        const tiers = heights[bay] + (rows === 3 && row === 1 ? 1 : 0);
+        const tiers = heights[bay] + (rows === YARD_ROWS && (row * 5 + bay * 3) % 4 === 1 ? 1 : 0) - (rows === YARD_ROWS && (row + bay) % 5 === 0 ? 1 : 0);
         let previous = -1;
         for (let level = 0; level < tiers; level++) {
           const pick = Math.floor(random() * YARD_COLORS.length);
           const tone = pick === previous ? (pick + 5) % YARD_COLORS.length : pick;
           previous = tone;
           const color = new Color(YARD_COLORS[tone]).multiplyScalar(.89 + .16 * random());
-          placements.push({ x, y: QUAY_TOP_Y + (level + .5) * 2.59, z, color });
+          cluster.push({ id: placed++, x, y: QUAY_TOP_Y + (level + .5) * 2.59, z, color });
         }
       }
     }
   }
   for (const side of [-1, 1]) {
     block(41.5, side, [2, 3, 2], 4);
-    yardCenters.forEach(center => block(center, side, [2, 3, 4, 4, 3, 2], 3));
+    yardCenters.forEach((center, i) => block(center, side, i % 2 ? [3, 4, 4, 3, 4, 3] : [3, 4, 3, 4, 4, 3], YARD_ROWS));
+    // Dãy chồng nằm ngang ở đầu bãi, sát tường rào.
+    const cluster: Placement[] = [];
+    clusters.set(side + '|end', cluster);
+    for (let bay = 0; bay < 10; bay += 1) {
+      for (let row = 0; row < 3; row += 1) {
+        const drawn = 2 + Math.floor(random() * 3);
+        // Ba chồng ngoài cùng do xe nâng container xếp dỡ tầng trên.
+        const tiers = row === 0 && bay < STACKER_SLOTS.length ? STACKER_BASE_TIERS : drawn;
+        for (let level = 0; level < tiers; level += 1) {
+          const color = new Color(YARD_COLORS[Math.floor(random() * YARD_COLORS.length)]).multiplyScalar(.89 + .16 * random());
+          cluster.push({ id: placed++, x: STACKER_SLOTS[0] + bay * 12.8, y: QUAY_TOP_Y + (level + .5) * 2.59, z: side * (STACKER_ROW_Z + row * 2.7), color, across: true });
+        }
+      }
+    }
   }
 
-  labelInstances(geometry, placements.map((_,i) => i));
-  const instanced = new InstancedMesh(geometry, material, placements.length);
   const matrix = new Matrix4();
-  placements.forEach((item, index) => {
-    matrix.setPosition(item.x, item.y, item.z);
-    instanced.setMatrixAt(index, matrix);
-    instanced.setColorAt(index, item.color);
-  });
-  instanced.name = 'yard-containers';
-  instanced.castShadow = true;
-  instanced.receiveShadow = true;
-  parent.add(instanced);
+  for (const cluster of clusters.values()) {
+    const geometry = new BoxGeometry(2.44, 2.59, 12.2);
+    labelInstances(geometry, cluster.map(item => item.id));
+    const instanced = new InstancedMesh(geometry, material, cluster.length);
+    cluster.forEach((item, index) => {
+      if (item.across) matrix.makeRotationY(Math.PI / 2);
+      else matrix.identity();
+      matrix.setPosition(item.x, item.y, item.z);
+      instanced.setMatrixAt(index, matrix);
+      instanced.setColorAt(index, item.color);
+    });
+    instanced.name = 'yard-containers';
+    instanced.customDepthMaterial = INSTANCED_DEPTH;
+    // Vùng đổ bóng của mặt trời chỉ phủ tới khoảng 115 m quanh tàu.
+    instanced.castShadow = cluster.some(({ x }) => x < 125);
+    instanced.receiveShadow = true;
+    parent.add(instanced);
+  }
 
   // Đường di chuyển ngang và dọc trong bãi.
-  const laneMat = mat('#434a50', 0.96, 0.02);
-  const dashMat = mat('#e8e6df', 0.8, 0.05);
-  box(parent, laneMat, 41, 0.08, 9, 80, QUAY_TOP_Y + 0.04, 0);
-  for (let x = 62; x <= 98; x += 6) {
-    box(parent, dashMat, 2.6, 0.1, 0.25, x, QUAY_TOP_Y + 0.11, 0);
+  const laneMat = mat('#434a50', 0.92, 0.02);
+  const dashMat = mat('#e8e6df', 0.92, 0.02);
+  const from = GATE_LANES.in + 3;
+  const across = YARD_END_X - 2 - from;
+  for (const z of [-93, 0, 93]) {
+    box(parent, laneMat, across, 0.08, 9, from + across / 2, QUAY_TOP_Y + 0.04, z);
+    for (let x = from + 3; x <= YARD_END_X - 5; x += 6) box(parent, dashMat, 2.6, 0.1, 0.25, x, QUAY_TOP_Y + 0.11, z);
   }
-  for (const x of forkliftLanes) {
-    for (const sign of [-1,1]) {
-      box(parent, laneMat, 4.2, .08, 85.5, x, QUAY_TOP_Y + .04, sign * 47.25);
-    }
-    for (let z = -86; z <= 86; z += 6) {
-      if (Math.abs(z) < 6) continue;
-      box(parent, dashMat, 0.25, 0.1, 2.6, x, QUAY_TOP_Y + 0.11, z);
+  for (const x of yardLanes) {
+    for (const sign of [-1, 1]) box(parent, laneMat, 4, .08, 84, x, QUAY_TOP_Y + .04, sign * 46.5);
+    for (let z = -84; z <= 84; z += 6) {
+      if (Math.abs(z) > 5) box(parent, dashMat, 0.25, 0.1, 2.6, x, QUAY_TOP_Y + 0.11, z);
     }
   }
 
-  const forklifts: ForkliftRig[] = [
-    { group: buildForklift(parent, '#d9a514'), laneZ: 0, laneX: 60, speed: 5.5, offset: 0, dir: 1 },
-    { group: buildForklift(parent, '#d9a514'), laneZ: 0, laneX: 96, speed: 4.2, offset: 22, dir: -1 },
-    { group: buildForklift(parent, '#d97706'), laneZ: -47, laneX: forkliftLanes[0], speed: 6, offset: 60, dir: 1 },
-    { group: buildForklift(parent, '#d97706'), laneZ: 47, laneX: forkliftLanes[1], speed: 5, offset: 110, dir: -1 },
-  ];
-  for (const rig of forklifts) {
-    if (rig.laneZ === 0) rig.group.rotation.y = rig.dir === 1 ? -Math.PI / 2 : Math.PI / 2;
-    else rig.group.rotation.y = rig.dir === 1 ? Math.PI : 0;
-  }
-  return forklifts;
+  // Xe nâng nhỏ chạy trong làn giữa hai khối, so le hai nửa bãi và không ra tới các lối ngang của xe lớn.
+  return yardLanes.slice(0, 4).map((x, i): ForkliftRig => {
+    const side = i % 2 ? -1 : 1;
+    const group = buildForklift(parent, i % 2 ? '#e2321f' : '#f5b800');
+    group.position.set(x, QUAY_TOP_Y + 0.08, 0);
+    if (side > 0) group.rotation.y = Math.PI;
+    return { group, from: side * 14, to: side * 78, period: 46 + i * 5, phase: i * 0.23 };
+  });
 }
 
 /** Cẩu giàn bãi (RTG) đặt vắt qua khối container, có xe con chạy ngang. */
 function buildYardCrane(parent: Group, x: number, z: number, color: string, phase: number): YardCraneRig {
-  const halfSpan = 5.1;
+  const halfSpan = YARD_CRANE_HALF_SPAN;
   const crane = new Group();
   crane.position.set(x, QUAY_TOP_Y, z);
   parent.add(crane);
-  const steel = mat(color, 0.6, 0.25);
-  const dark = mat('#2e3942', 0.7, 0.3);
+  const steel = mat(color, 0.65, 0.2);
+  const dark = mat('#2e3942', 0.65, 0.2);
 
   for (const side of [-1, 1]) {
     for (const end of [-1, 1]) {
       box(crane, dark, 1.0, 16, 1.0, side * halfSpan, 8, end * 5.6);
       box(crane, dark, 1.4, 0.5, 1.8, side * halfSpan, 0.3, end * 5.6);
-      const wheel = new Mesh(new CylinderGeometry(0.6, 0.6, 0.4, 12), mat('#101216', 0.9, 0));
-      wheel.rotation.x = Math.PI / 2;
+      const wheel = new Mesh(new CylinderGeometry(0.6, 0.6, 0.4, 12), mat('#101216', 0.65, 0.2));
+      // Trục bánh nằm ngang khối: cẩu chạy dọc theo khối.
+      wheel.rotation.z = Math.PI / 2;
       wheel.position.set(side * halfSpan, 0.6, end * 5.6);
       crane.add(wheel);
     }
@@ -278,35 +302,55 @@ function buildYardCrane(parent: Group, x: number, z: number, color: string, phas
     beamBetween(crane, steel, new Vector3(side * halfSpan, 16.4, 5.6),
       new Vector3(0, 19.2, 5.6), 0.22);
   }
-  box(crane, steel, 1.2, 1.2, 12.4, -halfSpan, 18.3, 0);
-  box(crane, steel, 1.2, 1.2, 12.4, halfSpan, 18.3, 0);
+  box(crane, steel, 1.2, 1.2, 12.4, -halfSpan, 17.2, 0);
+  box(crane, steel, 1.2, 1.2, 12.4, halfSpan, 17.2, 0);
 
-  const cab = box(crane, mat('#dfe6ea', 0.4, 0.2), 2.2, 2.0, 2.4, halfSpan, 13.4, 5.3);
+  const cab = box(crane, mat('#dfe6ea', 0.65, 0.2), 2.2, 2.0, 2.4, halfSpan, 13.4, 5.3);
   cab.castShadow = true;
   const trolley = new Group();
   const trolleyHeight = 15.3;
   const cableLength = trolleyHeight - 5 * 2.59 - .25 - .7;
   trolley.position.set(0, trolleyHeight, 0);
-  crane.add(trolley);
+  crane.add(markMoving(trolley));
   box(trolley, steel, 3.2, 1.0, 3.6, 0, 0, 0);
   for (const dx of [-1.1, 1.1]) {
     for (const dz of [-1.2, 1.2]) {
-      const cable = new Mesh(new CylinderGeometry(0.04, 0.04, cableLength, 6), mat('#10151a', 0.5, 0.4));
+      const cable = new Mesh(new CylinderGeometry(0.04, 0.04, cableLength, 6), mat('#10151a', 0.65, 0.2));
       cable.position.set(dx, -cableLength / 2, dz);
       trolley.add(cable);
     }
   }
   box(trolley, dark, 2.6, 0.5, 6.4, 0, -cableLength, 0);
-  return { trolley, phase };
+  return { trolley, phase, x: 0 };
+}
+
+const YARD_LAMPS: Array<[number, number]> = [
+  [48, -56], [48, -36], [48, 0], [48, 36], [48, 56],
+  [93, -5.5], [141, -5.5], [189, -5.5], [93, 5.5], [141, 5.5], [189, 5.5],
+  [69, -87], [117, -87], [69, 87], [117, 87], [165, -87], [165, 87],
+];
+
+/**
+ * Nguồn sáng ban đêm. Tạo sẵn cả lúc cột đèn chưa dựng, vì đổi số đèn đang bật buộc three.js
+ * biên dịch lại mọi shader. Ban ngày đèn ẩn hẳn nên không tốn phép tính chiếu sáng.
+ */
+function buildLampLights(parent: Group): PointLight[] {
+  const lamp = (intensity: number, distance: number, x: number, y: number, z: number) => {
+    const light = new PointLight(0xffe0a0, intensity, distance, 1.6);
+    light.position.set(x, y, z);
+    light.visible = false;
+    parent.add(light);
+    return light;
+  };
+  return [
+    ...YARD_LAMPS.filter((_, index) => index % 4 === 0).map(([x, z]) => lamp(22, 36, x, QUAY_TOP_Y + 13.6, z)),
+    lamp(18, 28, GATE_MEDIAN.x, QUAY_TOP_Y + 9, GATE_Z),
+  ];
 }
 
 /** Cột đèn sân bãi dọc các đường xe và quanh các khối container. */
-function buildYardLights(
-  parent: Group,
-  lampMaterials: MeshStandardMaterial[],
-  lamps: PointLight[],
-): void {
-  const poleMat = mat('#39434d', 0.7, 0.3);
+function buildYardLights(parent: Group, lampMaterials: MeshStandardMaterial[]): void {
+  const poleMat = mat('#39434d', 0.65, 0.2);
   const lampMat = new MeshStandardMaterial({
     color: '#fff3c4',
     emissive: '#ffdf8a',
@@ -314,65 +358,23 @@ function buildYardLights(
     roughness: 0.4,
   });
   lampMaterials.push(lampMat);
-  const specs: Array<[number, number]> = [
-    [48, -56], [48, -36], [48, 0], [48, 36], [48, 56],
-    [69.5, -70], [69.5, -24], [69.5, 28], [69.5, 74],
-    [84.5, -70], [84.5, -24], [84.5, 28], [84.5, 74],
-  ];
-  specs.forEach(([x, z], index) => {
+  YARD_LAMPS.forEach(([x, z]) => {
     const pole = new Mesh(new CylinderGeometry(0.18, 0.26, 14, 8), poleMat);
     pole.position.set(x, QUAY_TOP_Y + 7, z);
     pole.castShadow = true;
     parent.add(pole);
     box(parent, lampMat, 2.6, 0.3, 0.8, x, QUAY_TOP_Y + 14, z);
-    if (index % 4 === 0) {
-      const light = new PointLight(0xffe0a0, 0, 36, 1.6);
-      light.userData.fullIntensity = 22;
-      light.position.set(x, QUAY_TOP_Y + 13.6, z);
-      parent.add(light);
-      lamps.push(light);
-    }
   });
 }
 
 /** Tàu lai dắt nhỏ cặp bên tàu mẹ, sẵn sàng kéo tàu ra khỏi cầu. */
-function buildTugboat(parent: Group): Group {
-  const tug = new Group();
-  tug.position.set(-24, 4.5, 46);
-  parent.add(tug);
-  const hull = mat('#a8342a', 0.7, 0.2);
-  const deck = mat('#d8dde0', 0.7, 0.1);
-  const dark = mat('#1d2932', 0.7, 0.3);
-  box(tug, hull, 7, 3.2, 20, 0, 0.6, 0);
-  const bow = new Mesh(new ConeGeometry(3.5, 7, 4), hull);
-  bow.rotation.x = Math.PI / 2;
-  bow.rotation.y = Math.PI / 4;
-  bow.position.set(0, 0.6, 12.5);
-  bow.castShadow = true;
-  tug.add(bow);
-  box(tug, deck, 6.4, 0.5, 18, 0, 2.4, 0);
-  box(tug, mat('#e9edf0', 0.5, 0.15), 5.4, 3.4, 5.2, 0, 4.3, -3);
-  box(tug, mat('#16222e', 0.25, 0.45), 5.5, 1.2, 0.15, 0, 4.9, -0.35);
-  box(tug, dark, 1.8, 2.8, 2.2, 0, 6.7, -5);
-  box(tug, mat('#d9a514', 0.7, 0.2), 0.5, 2.6, 0.5, 0, 8.5, -5);
-  for (const side of [-1, 1]) {
-    for (const z of [-6, 0, 6]) {
-      const fender = new Mesh(new CylinderGeometry(0.6, 0.6, 1.6, 10), dark);
-      fender.rotation.z = Math.PI / 2;
-      fender.position.set(side * 3.5, 1.2, z);
-      tug.add(fender);
-    }
-  }
-  return tug;
-}
-
 /** Nhân viên giám sát với mũ và áo phản quang trong sân bãi. */
 // Đứng trực tiếp trên nền bãi, ngoài lối xe chạy.
-function buildSupervisor(parent: Group, x: number, z: number, lookX: number, lookZ: number) {
+function buildSupervisor(parent: Group, x: number, z: number, lookX: number, lookZ: number, lift = 0) {
   const person = new Group();
   person.name = 'supervisor';
-  person.position.set(x, QUAY_TOP_Y, z);
-  person.scale.setScalar(.9);
+  person.position.set(x, QUAY_TOP_Y + lift, z);
+  person.scale.setScalar(1.4);
   person.rotation.y = Math.atan2(lookX - x, lookZ - z);
   parent.add(person);
   const vest = mat('#ff740f', 0.8, 0.05);
@@ -398,15 +400,14 @@ function buildSupervisor(parent: Group, x: number, z: number, lookX: number, loo
   box(person, trousers, .33, .095, .055, 0, 2.18, .175);
 }
 
+type TreeSpot = [x: number, z: number, scale: number];
+/** Hàng cây trên dải phân cách của đường dẫn vào cổng và quanh sân cổng. */
+const GATE_TREES: TreeSpot[] = [[49.4, 144, .8], [49.4, 153, .85], [49.4, 158, .8], [36, 150, 1], [36, 160, 1.1], [64, 150, 1.1], [68, 158, 1]];
+
 /** Cây xanh dọc đường và quanh khu nhà máy. */
-function buildTrees(parent: Group): void {
+function buildTrees(parent: Group, spots: TreeSpot[]): void {
   const trunkMat = mat('#6b5237', 0.95, 0.02);
   const leafMats = [mat('#3e7d4f', 1, 0), mat('#4c8a56', 1, 0), mat('#356b45', 1, 0)];
-  const spots: Array<[number, number, number]> = [
-    [104, -88, 1.1], [104, -44, 1.2], [104, 0, 1], [104, 44, 1.2], [104, 88, 1.1],
-    [44, 100, 1], [64, 100, 1.1],
-    [150, -92, 1.3], [158, -48, 1.1], [154, -4, 1.2], [158, 40, 1.1], [150, 84, 1.3],
-  ];
   spots.forEach(([x, z, scale], index) => {
     const tree = new Group();
     tree.position.set(x, QUAY_TOP_Y, z);
@@ -428,58 +429,73 @@ function buildTrees(parent: Group): void {
   });
 }
 
-/** Cổng chính tại đầu đường vào cảng, gồm trụ, cần đẩy và nhà bảo vệ. */
-function buildGate(
-  parent: Group,
-  lampMaterials: MeshStandardMaterial[],
-  lamps: PointLight[],
-): void {
-  const gate = new Group();
-  gate.name = 'terminal-gate';
-  gate.position.set(GATE_X, QUAY_TOP_Y, GATE_Z);
-  parent.add(gate);
-  const pillar = mat('#d8dde0', 0.8, 0.1);
-  const accent = mat('#2f6da3', 0.7, 0.15);
-  for (const side of [-1, 1]) {
-    box(gate, pillar, 1.1, 9.5, 1.1, side * 7, 4.75, 0);
-    box(gate, accent, 1.3, 1.3, 1.3, side * 7, 9.9, 0);
-    box(gate, mat('#1d2329', 0.8, 0.1), 0.45, 1.1, 5.5, side * 7, 1.1, -3);
-  }
-  box(gate, pillar, 15.5, 1.6, 1.2, 0, 10.5, 0);
-  box(gate, accent, 9, 2.2, 0.3, 0, 10.5, 0.75);
-  box(gate, mat('#e8e6df', 0.7, 0.1), 4.4, 3.6, 4.4, -12, 1.8, 0);
-  box(gate, mat('#39434d', 0.8, 0.2), 4.8, 0.4, 4.8, -12, 3.8, 0);
-  const glass = new MeshStandardMaterial({
-    color: '#ffd98a',
-    emissive: '#ffb85c',
-    emissiveIntensity: 0.6,
-    roughness: 0.4,
+/** Tim hai đường ray cẩu bờ: phía nước và phía bãi. */
+const CRANE_RAILS = STS_CRANE.rails;
+/** Vị trí chờ của hai cẩu (z, m): xa nhau, gần hai đầu tàu. Làm hàng xong cẩu tự chạy về đây. */
+export const CRANE_HOME = [-48, 48];
+/** Khoảng cách tối thiểu giữa tâm hai cẩu trên cùng đường ray (m). */
+const CRANE_GAP = 10;
+/** Thời gian đứng yên trước khi về vị trí chờ (s), để cẩu không chạy đi chạy lại giữa hai lượt. */
+const CRANE_IDLE = 1.5;
+/** Phần lượt cẩu đã qua khi khung chụp nhấc container lên khỏi chỗ cũ. */
+export const PICKED = 0.36;
+const NO_CARGO: CraneCargo = { color: '#ffffff', short: false, id: 0 };
+const RAIL_TOP = 0.36;
+
+/** Hai đường ray cẩu bờ chạy dọc cầu tàu: nền, tà vẹt, thanh ray và chốt chặn hai đầu. */
+function buildCraneRails(parent: Group): void {
+  // Đầu bắc ngắn hơn đầu nam để nhường chỗ cho đường xe chuyển sang làn ra cổng.
+  const from = -82, to = 76;
+  const length = to - from;
+  const middle = (from + to) / 2;
+  const bed = mat('#3f464b', 0.95, 0.02);
+  const steel = mat('#c3ccd2', 0.35, 0.75);
+  const stop = mat('#c2412d', 0.7, 0.1);
+  const count = length / 2;
+  const sleepers = new InstancedMesh(new BoxGeometry(1.7, 0.1, 0.5), mat('#8b8478', 0.95, 0.02), count * CRANE_RAILS.length);
+  const matrix = new Matrix4();
+  CRANE_RAILS.forEach((x, side) => {
+    box(parent, bed, 2.1, 0.06, length, x, QUAY_TOP_Y + 0.03, middle);
+    box(parent, steel, 0.5, 0.08, length, x, QUAY_TOP_Y + 0.15, middle);
+    box(parent, steel, 0.24, RAIL_TOP - 0.19, length, x, QUAY_TOP_Y + (RAIL_TOP + 0.19) / 2, middle);
+    for (const end of [-1, 1]) box(parent, stop, 1.1, 1.3, 0.8, x, QUAY_TOP_Y + 0.65, middle + end * (length / 2 - 0.4));
+    for (let i = 0; i < count; i += 1) {
+      matrix.setPosition(x, QUAY_TOP_Y + 0.08, from + 1 + i * 2);
+      sleepers.setMatrixAt(side * count + i, matrix);
+    }
   });
-  box(gate, glass, 0.12, 1.5, 3.2, -9.76, 2.1, 0);
-  lampMaterials.push(glass);
-  const gateLight = new PointLight(0xffe0a0, 0, 28, 1.6);
-  gateLight.userData.fullIntensity = 18;
-  gateLight.position.set(0, 9, 0);
-  gate.add(gateLight);
-  lamps.push(gateLight);
+  sleepers.name = 'crane-sleepers';
+  sleepers.receiveShadow = true;
+  parent.add(sleepers);
 }
 
 function buildSTS(parent: Group, zPos: number, phase: number, hangingColor: string): CraneRig {
-  const steel = mat('#d9a514', 0.55, 0.25);
-  const steelDark = mat('#8a6d1f', 0.65, 0.3);
-  const accent = mat('#d97706', 0.55, 0.2);
+  const steel = mat('#f5b800', 0.55, 0.25);
+  const steelDark = mat('#c48a06', 0.65, 0.3);
+  const accent = mat('#23313d', 0.55, 0.2);
   const cabMat = mat('#e8eef2', 0.4, 0.1);
 
   const crane = new Group();
+  crane.name = 'sts-crane';
   crane.position.set(0, QUAY_TOP_Y, zPos);
-  parent.add(crane);
+  parent.add(markMoving(crane));
 
-  // Chân cẩu: hai đường ray (phía nước x=9.5, phía bờ x=24.5).
-  for (const x of [17.5, 32.5]) {
+  // Chân cẩu đứng trên cụm bánh xe chạy theo hai đường ray.
+  const wheelGeometry = new CylinderGeometry(0.34, 0.34, 0.36, 14);
+  const wheelMat = mat('#20262b', 0.6, 0.4);
+  for (const x of CRANE_RAILS) {
     for (const dz of [-3.2, 3.2]) {
-      box(crane, steel, 1.1, 34, 1.1, x, 17, dz);
+      box(crane, steel, 1.1, 33, 1.1, x, 17.5, dz);
+      box(crane, steelDark, 0.9, 0.5, 2.8, x, 1.02, dz);
+      for (const offset of [-0.95, 0, 0.95]) {
+        const wheel = new Mesh(wheelGeometry, wheelMat);
+        wheel.rotation.z = Math.PI / 2;
+        wheel.position.set(x, RAIL_TOP + 0.34, dz + offset);
+        wheel.castShadow = true;
+        crane.add(wheel);
+      }
     }
-    box(crane, steelDark, 1.4, 1.2, 8.2, x, 1.2, 0);
+    box(crane, steelDark, 1.4, 1.1, 8.2, x, 1.75, 0);
     box(crane, steel, 1.2, 1.4, 7.6, x, 32.8, 0);
   }
   for (const dz of [-3.2, 3.2]) {
@@ -487,12 +503,12 @@ function buildSTS(parent: Group, zPos: number, phase: number, hangingColor: stri
   }
 
   // Cần chính vươn trên tàu và cần sau.
-  box(crane, steel, 58, 1.5, 2.6, 12, 35.2, 0);
+  box(crane, steel, STS_CRANE.boomLength, 1.5, 2.6, STS_CRANE.boomX, STS_CRANE.boomY, 0);
   box(crane, steelDark, 58, 0.5, 3.4, 12, 36.1, 0);
   box(crane, accent, 2.2, 1.8, 3, -16, 35.2, 0);
 
   // Tháp đỉnh hình chữ A và thanh giằng.
-  const apex = new Vector3(27, 44, 0);
+  const apex = new Vector3(STS_CRANE.apexX, STS_CRANE.apexY, 0);
   beamBetween(crane, steel, new Vector3(20, 35.7, -2.4), apex.clone().setZ(-0.8), 0.34);
   beamBetween(crane, steel, new Vector3(20, 35.7, 2.4), apex.clone().setZ(0.8), 0.34);
   beamBetween(crane, steel, new Vector3(34, 35.7, -2.4), apex.clone().setZ(-0.8), 0.34);
@@ -504,7 +520,7 @@ function buildSTS(parent: Group, zPos: number, phase: number, hangingColor: stri
   // Xe con + tời treo container.
   const trolley = new Group();
   trolley.position.set(4, 34.1, 0);
-  crane.add(trolley);
+  crane.add(markMoving(trolley));
   box(trolley, accent, 2.6, 1.1, 3.2, 0, 0.4, 0);
   box(trolley, cabMat, 1.8, 1.6, 1.8, -0.4, -1.2, 0);
 
@@ -518,95 +534,27 @@ function buildSTS(parent: Group, zPos: number, phase: number, hangingColor: stri
       const cable = new Mesh(new CylinderGeometry(0.05, 0.05, cableLength, 6), cableMat);
       cable.position.set(dx, -cableLength / 2, dz);
       cables.push(cable);
-      hoist.add(cable);
+      hoist.add(markMoving(cable));
     }
   }
-  const spreader = box(hoist, steelDark, 2.2, 0.5, 5.4, 0, -cableLength, 0);
-  const hanging = box(hoist, detailContainer(mat(hangingColor, 0.55, 0.25)), 2.44, 2.59, 12.2, 0, -cableLength - 1.55, 0);
+  const spreader = markMoving(box(hoist, steelDark, 2.2, 0.5, 5.4, 0, -cableLength, 0));
+  const hanging = markMoving(box(hoist, detailContainer(mat(hangingColor, 0.55, 0.25)), 2.44, 2.59, 12.2, 0, -cableLength - 1.55, 0));
   hanging.name = 'hanging-container';
 
   return { crane, hanging, spreader, cables, trolley, hoist, phase };
 }
 
-function buildSmoke(parent: Group, top: Vector3): SmokePuff[] {
-  const puffs: SmokePuff[] = [];
-  const geometry = new SphereGeometry(1, 10, 8);
-  for (let i = 0; i < 6; i += 1) {
-    const material = new MeshBasicMaterial({
-      color: '#d3d9de',
-      transparent: true,
-      opacity: 0,
-      depthWrite: false,
-    });
-    const mesh = new Mesh(geometry, material);
-    mesh.position.copy(top);
-    parent.add(mesh);
-    puffs.push({ mesh, material, base: top.clone(), offset: i / 6 });
-  }
-  return puffs;
-}
-
-function buildChimney(
-  parent: Group,
-  x: number,
-  z: number,
-  height: number,
-  smokes: SmokePuff[],
-): void {
-  const red = mat('#b0452f', 0.7, 0.1);
-  const white = mat('#e8e6df', 0.7, 0.05);
-  const bands = 5;
-  const segH = height / bands;
-  for (let i = 0; i < bands; i += 1) {
-    const rBottom = 1.9 - i * 0.16;
-    const rTop = 1.9 - (i + 1) * 0.16;
-    const segment = new Mesh(
-      new CylinderGeometry(rTop, rBottom, segH, 14),
-      i % 2 === 0 ? red : white,
-    );
-    segment.position.set(x, QUAY_TOP_Y + segH * (i + 0.5), z);
-    segment.castShadow = true;
-    segment.receiveShadow = true;
-    parent.add(segment);
-  }
-  smokes.push(...buildSmoke(parent, new Vector3(x, QUAY_TOP_Y + height + 0.6, z)));
-}
-
-function buildFactory(
-  parent: Group,
-  x: number,
-  z: number,
-  w: number,
-  d: number,
-  h: number,
-  color: string,
-): void {
-  const wallMat = mat(color, 0.85, 0.08);
-  const roofMat = mat('#4c5a66', 0.8, 0.15);
-  const glassMat = mat('#1d2a36', 0.25, 0.45);
-  box(parent, wallMat, w, h, d, x, QUAY_TOP_Y + h / 2, z);
-  box(parent, glassMat, 0.18, 1.5, d * 0.82, x - w / 2 - 0.1, QUAY_TOP_Y + h * 0.62, z);
-  box(parent, glassMat, 0.18, 1.2, d * 0.6, x - w / 2 - 0.1, QUAY_TOP_Y + h * 0.3, z);
-  for (const side of [-1, 1]) {
-    const slab = box(parent, roofMat, w * 0.62, 0.25, d + 0.7, x + side * w * 0.24, QUAY_TOP_Y + h + 1.05, z);
-    slab.rotation.z = side * -0.42;
-  }
-  box(parent, roofMat, 1.4, 0.5, d + 0.4, x, QUAY_TOP_Y + h + 2.05, z);
-  for (let i = -1; i <= 1; i += 1) {
-    box(parent, mat('#39434d', 0.7, 0.2), 0.3, 3.2, 3.4, x - w / 2 - 0.15, QUAY_TOP_Y + 1.6, z + i * d * 0.28);
-  }
-}
-
 function buildTruck(parent: Group, containerColor: string): Group {
   const truck = new Group();
-  const cabMat = mat('#dfe5ea', 0.45, 0.2);
-  const glassMat = mat('#16222e', 0.2, 0.5);
+  // Cùng độ nhám và độ kim loại để thân xe gộp thành một lưới.
+  const cabMat = mat('#dfe5ea', 0.6, 0.2);
+  const glassMat = mat('#16222e', 0.6, 0.2);
   const container = box(truck, detailContainer(mat(containerColor, 0.55, 0.25)), 2.44, 2.59, 12.2, 0, 2.295, -1.2);
   container.name = 'truck-container';
-  box(truck, mat('#23272c', 0.7, 0.2), 2.3, 0.5, 15.5, 0, 0.75, 0);
+  box(truck, mat('#23272c', 0.6, 0.2), 2.3, 0.5, 15.5, 0, 0.75, 0);
   box(truck, cabMat, 2.3, 2.2, 2.2, 0, 1.75, 6.4);
   box(truck, glassMat, 2.0, 0.9, 0.15, 0, 2.2, 7.55);
-  const wheelMat = mat('#101216', 0.9, 0);
+  const wheelMat = mat('#101216', 0.6, 0.2);
   const wheelGeo = new CylinderGeometry(0.52, 0.52, 0.35, 12);
   for (const [wx, wz] of [
     [-1.15, 6.2],
@@ -619,79 +567,15 @@ function buildTruck(parent: Group, containerColor: string): Group {
     const wheel = new Mesh(wheelGeo, wheelMat);
     wheel.rotation.z = Math.PI / 2;
     wheel.position.set(wx, 0.52, wz);
+    wheel.receiveShadow = true;
     wheel.castShadow = true;
     truck.add(wheel);
   }
-  parent.add(truck);
+  parent.add(markMoving(truck));
   return truck;
 }
 
 function buildBackdrop(parent: Group): BuoyRig[] {
-  const rockMat = mat('#394048', 0.95, 0.02);
-  const shoreMat = mat('#4c5c4e', 1, 0);
-
-  // Bờ đối diện của vịnh và dãy đồi xa.
-  box(parent, shoreMat, 30, 6, 440, -152, 2.4, 0);
-  const hillColors = ['#3d5a46', '#46543f', '#37503f'];
-  const hills: Array<[number, number, number, number]> = [
-    [-188, -125, 58, 27],
-    [-208, -42, 74, 35],
-    [-192, 48, 62, 30],
-    [-218, 132, 84, 39],
-    [-178, 178, 52, 23],
-    [-232, -195, 88, 41],
-  ];
-  hills.forEach(([x, z, r, h], index) => {
-    const hill = new Mesh(
-      new ConeGeometry(r, h, 7),
-      new MeshStandardMaterial({
-        color: hillColors[index % hillColors.length],
-        roughness: 1,
-        flatShading: true,
-      }),
-    );
-    hill.position.set(x, h / 2 - 2, z);
-    hill.rotation.y = index * 0.7;
-    parent.add(hill);
-  });
-
-  // Đê chắn sóng với luồng tàu ở giữa, hải đăng ở đầu đê.
-  box(parent, rockMat, 4.5, 3.6, 96, -96, 3.4, -62);
-  box(parent, rockMat, 4.5, 3.6, 96, -96, 3.4, 62);
-  const lighthouse = new Group();
-  lighthouse.position.set(-96, 5.2, 15);
-  parent.add(lighthouse);
-  const whiteMat = mat('#ece7dc', 0.6, 0.05);
-  const redMat = mat('#b03a2a', 0.6, 0.1);
-  const tower = new Mesh(new CylinderGeometry(1.0, 1.45, 7.5, 14), whiteMat);
-  tower.position.y = 3.75;
-  tower.castShadow = true;
-  lighthouse.add(tower);
-  const band = new Mesh(new CylinderGeometry(1.18, 1.3, 1.8, 14), redMat);
-  band.position.y = 4.6;
-  lighthouse.add(band);
-  const lamp = new Mesh(
-    new SphereGeometry(0.85, 12, 10),
-    new MeshBasicMaterial({ color: '#ffe9a8' }),
-  );
-  lamp.position.y = 8.3;
-  lighthouse.add(lamp);
-  const cap = new Mesh(new ConeGeometry(1.35, 1.5, 14), mat('#232a31', 0.7, 0.2));
-  cap.position.y = 9.5;
-  lighthouse.add(cap);
-
-  // Tàu neo đậu xa trong vịnh.
-  const anchored = new Group();
-  anchored.position.set(-122, 4.4, -58);
-  anchored.rotation.y = 0.35;
-  parent.add(anchored);
-  const shipMat = mat('#2a3641', 0.8, 0.15);
-  box(anchored, shipMat, 7, 3.4, 44, 0, 1.2, 0);
-  box(anchored, mat('#5d6d77', 0.8, 0.1), 6.4, 0.7, 38, 0, 3.2, 1);
-  box(anchored, mat('#9aa4ab', 0.7, 0.1), 5.5, 5, 6, 0, 5.4, -17);
-  box(anchored, detailContainer(mat('#b55242', 0.7, 0.1), 10, 2), 4.5, 2.4, 10, 0, 4.2, 6);
-  box(anchored, detailContainer(mat('#2f6da3', 0.7, 0.1), 10, 3), 4.5, 2.4, 10, 0, 4.2, -6);
-
   // Phao luồng tàu.
   const buoys: BuoyRig[] = [];
   const buoySpecs: Array<[number, number, string]> = [
@@ -702,7 +586,7 @@ function buildBackdrop(parent: Group): BuoyRig[] {
   buoySpecs.forEach(([x, z, color], index) => {
     const buoy = new Group();
     buoy.position.set(x, 4.4, z);
-    parent.add(buoy);
+    parent.add(markMoving(buoy));
     const base = new Mesh(new CylinderGeometry(0.9, 1.15, 1.1, 10), mat(color, 0.7, 0.1));
     base.position.y = 0.3;
     buoy.add(base);
@@ -712,126 +596,136 @@ function buildBackdrop(parent: Group): BuoyRig[] {
     buoys.push({ group: buoy, phase: index * 1.7 });
   });
 
+
+  // Sà lan neo ven bờ đối diện và chạy dọc sông.
+  const barges: Array<[x: number, z: number, turn: number, loaded: boolean]> = [
+    [-165, 78, 0.05, true], [-172, 150, -0.1, false], [-178, -190, 0.12, true], [-120, 215, 0.4, false],
+  ];
+  barges.forEach(([x, z, turn, loaded], index) => {
+    const barge = new Group();
+    barge.position.set(x, 4.4, z);
+    barge.rotation.order = 'YXZ';
+    barge.rotation.y = turn;
+    parent.add(markMoving(barge));
+    const hull = mat('#6e3f33', 0.65, 0.1);
+    box(barge, hull, 9.5, 2.6, 44, 0, 0.2, 0);
+    box(barge, hull, 7, 1.8, 4, 0, 0.7, 23.6);
+    box(barge, mat('#3d464c', 0.65, 0.1), 8.6, 0.3, 42, 0, 1.6, 0);
+    box(barge, mat('#e8ecee', 0.65, 0.1), 6.4, 2.6, 5, 0, 2.9, -18.5);
+    box(barge, mat('#2c6b8f', 0.65, 0.1), 7, 0.3, 5.6, 0, 4.3, -18.5);
+    if (loaded) {
+      const geometry = new BoxGeometry(2.44, 2.59, 12.2);
+      labelInstances(geometry, [0, 1, 2, 3, 4, 5].map((i) => i * 3 + index));
+      const cargo = new InstancedMesh(geometry, detailContainer(mat('#ffffff', 0.7, 0.1)), 6);
+      for (let i = 0; i < 6; i += 1) {
+        cargo.setMatrixAt(i, new Matrix4().setPosition((i % 3 - 1) * 2.6, 3.05, i < 3 ? -7 : 6.5));
+        cargo.setColorAt(i, new Color(YARD_COLORS[(i * 5 + index) % YARD_COLORS.length]));
+      }
+      barge.add(cargo);
+    } else box(barge, mat('#b59b67', 0.65, 0.1), 6.6, 1.4, 30, 0, 2.2, 1.5);
+    buoys.push({ group: barge, phase: index * 1.3, calm: true });
+  });
+
   return buoys;
 }
 
-function buildIndustry(parent: Group): {
-  smokes: SmokePuff[];
-  flare: FlareRig | null;
-} {
-  const groundMat = mat('#5d6266', 0.98, 0.02);
-  box(parent, groundMat, 120, quayHeight, 214, 110, quayCenterY, 0);
+type Spot = [x: number, z: number];
 
-  // Khu nhà máy lùi ra phía sau, nhường chỗ cho bãi container xếp chồng.
-  buildFactory(parent, 122, -40, 26, 30, 9, '#8b94a0');
-  buildFactory(parent, 127, -4, 30, 38, 11, '#7e8b96');
-  buildFactory(parent, 121, 36, 24, 28, 8, '#97a091');
-  buildFactory(parent, 136, 14, 34, 44, 13, '#8494a2');
-
-  const smokes: SmokePuff[] = [];
-  buildChimney(parent, 143, 0, 30, smokes);
-  buildChimney(parent, 143, 24, 26, smokes);
-  buildChimney(parent, 132, -44, 22, smokes);
-
-  const office = new Group();
-  office.position.set(114, QUAY_TOP_Y, 56);
-  parent.add(office);
-  box(office, mat('#a7b0b8', 0.8, 0.1), 16, 10, 12, 0, 5, 0);
-  box(office, mat('#39434d', 0.8, 0.2), 17, 0.5, 13, 0, 10.2, 0);
-  const litMat = new MeshStandardMaterial({
-    color: '#ffd98a',
-    emissive: '#ffb85c',
-    emissiveIntensity: 0.7,
-    roughness: 0.4,
-  });
-  for (let r = 0; r < 3; r += 1) {
-    for (let c = 0; c < 5; c += 1) {
-      if ((r * 5 + c) % 4 === 3) continue;
-      box(office, litMat, 0.15, 1.1, 1.6, -8.08, 2.4 + r * 3, -4.4 + c * 2.2);
+/** Đường gấp khúc trên mặt bằng, mỗi góc vuông bo thành cung tròn. */
+function roundCorners(corners: Spot[], radius: number): Spot[] {
+  const points: Spot[] = [corners[0]];
+  for (let i = 1; i + 1 < corners.length; i += 1) {
+    const [x, z] = corners[i];
+    const toward = ([tx, tz]: Spot): Spot => {
+      const size = Math.hypot(tx - x, tz - z);
+      return [(tx - x) / size, (tz - z) / size];
+    };
+    const [ax, az] = toward(corners[i - 1]);
+    const [bx, bz] = toward(corners[i + 1]);
+    // Các góc đều vuông: tâm cung cách mỗi cạnh đúng bằng bán kính.
+    for (let k = 0; k <= 12; k += 1) {
+      const angle = (k / 12) * Math.PI / 2;
+      const a = radius * (1 - Math.sin(angle));
+      const b = radius * (1 - Math.cos(angle));
+      points.push([x + ax * a + bx * b, z + az * a + bz * b]);
     }
   }
-
-  const tankMat = mat('#d8dde0', 0.55, 0.25);
-  for (const [x, z] of [
-    [112, -66],
-    [120, -66],
-    [128, -66],
-    [112, -56],
-    [120, -56],
-    [128, -56],
-  ] as const) {
-    const tank = new Mesh(new CylinderGeometry(3.4, 3.4, 7, 18), tankMat);
-    tank.position.set(x, QUAY_TOP_Y + 3.5, z);
-    tank.castShadow = true;
-    tank.receiveShadow = true;
-    parent.add(tank);
-    const rim = new Mesh(new CylinderGeometry(3.55, 3.55, 0.35, 18), mat('#9fb0ba', 0.6, 0.3));
-    rim.position.set(x, QUAY_TOP_Y + 7.1, z);
-    parent.add(rim);
-  }
-  for (const [x, z] of [
-    [109, -48],
-    [125, -48],
-  ] as const) {
-    const sphere = new Mesh(new SphereGeometry(3.2, 18, 14), tankMat);
-    sphere.position.set(x, QUAY_TOP_Y + 4.8, z);
-    sphere.castShadow = true;
-    parent.add(sphere);
-    for (const [dx, dz] of [
-      [-1.8, -1.8],
-      [1.8, -1.8],
-      [-1.8, 1.8],
-      [1.8, 1.8],
-    ] as const) {
-      const leg = new Mesh(new CylinderGeometry(0.2, 0.2, 3.4, 8), mat('#5d6d7e', 0.6, 0.3));
-      leg.position.set(x + dx, QUAY_TOP_Y + 1.7, z + dz);
-      parent.add(leg);
-    }
-  }
-
-  for (let i = 0; i < 4; i += 1) {
-    const silo = new Mesh(new CylinderGeometry(2.3, 2.3, 12, 16), mat('#bfc5c9', 0.8, 0.1));
-    silo.position.set(114, QUAY_TOP_Y + 6, 44 + i * 5.4);
-    silo.castShadow = true;
-    silo.receiveShadow = true;
-    parent.add(silo);
-    const cone = new Mesh(new ConeGeometry(2.35, 1.7, 16), mat('#7c8894', 0.7, 0.2));
-    cone.position.set(114, QUAY_TOP_Y + 12.8, 44 + i * 5.4);
-    parent.add(cone);
-  }
-
-  // Tháp đuốc khí với lửa chập chờn.
-  const flarePole = new Mesh(
-    new CylinderGeometry(0.3, 0.65, 19, 10),
-    mat('#3a3f45', 0.7, 0.3),
-  );
-  flarePole.position.set(140, QUAY_TOP_Y + 9.5, -58);
-  flarePole.castShadow = true;
-  parent.add(flarePole);
-  const flame = new Mesh(
-    new ConeGeometry(0.95, 3.4, 10),
-    new MeshBasicMaterial({ color: '#ff9a3c' }),
-  );
-  flame.position.set(140, QUAY_TOP_Y + 20.4, -58);
-  parent.add(flame);
-  const flareLight = new PointLight(0xff8c3a, 60, 80, 1.4);
-  flareLight.position.set(140, QUAY_TOP_Y + 20.5, -58);
-  parent.add(flareLight);
-
-  return { smokes, flare: { flame, light: flareLight } };
+  points.push(corners[corners.length - 1]);
+  return points;
 }
 
-const GATE_X = 53.5;
-const GATE_Z = 103;
+/**
+ * Chuyển từ làn này sang làn kia, cả hai chạy dọc theo z. Độ cong tăng từ 0 rồi giảm về 0
+ * nên xe đánh lái từ từ, không bị gãy hướng ở chỗ nối với đoạn thẳng.
+ */
+function shiftLane([x0, z0]: Spot, [x1, z1]: Spot): Spot[] {
+  const steps = Math.ceil(Math.abs(z1 - z0));
+  return Array.from({ length: steps + 1 }, (_, i): Spot => {
+    const t = i / steps;
+    return [x0 + (x1 - x0) * t ** 3 * (10 - 15 * t + 6 * t * t), z0 + (z1 - z0) * t];
+  });
+}
+
+/** Tra vị trí trên tuyến theo quãng đường đã đi (m). */
+function buildRoute(points: Spot[]) {
+  const sums = [0];
+  for (let i = 1; i < points.length; i += 1) {
+    sums.push(sums[i - 1] + Math.hypot(points[i][0] - points[i - 1][0], points[i][1] - points[i - 1][1]));
+  }
+  const at = (s: number): Spot => {
+    let i = 1;
+    while (i < sums.length - 1 && sums[i] < s) i += 1;
+    const t = (s - sums[i - 1]) / (sums[i] - sums[i - 1]);
+    const [x0, z0] = points[i - 1];
+    const [x1, z1] = points[i];
+    return [x0 + (x1 - x0) * t, z0 + (z1 - z0) * t];
+  };
+  /** Quãng đường tới điểm nằm trên một đoạn thẳng dọc theo z. */
+  const distanceAt = (x: number, z: number): number => {
+    const i = points.findIndex(([px, pz], k) => k > 0 && Math.abs(px - x) < 1e-6 && Math.abs(points[k-1][0] - x) < 1e-6
+      && (pz - z) * (points[k-1][1] - z) <= 0);
+    return sums[i - 1] + Math.abs(z - points[i - 1][1]);
+  };
+  return { points, length: sums[sums.length - 1], at, distanceAt };
+}
 
 function buildQuayTraffic(group: Group) {
-  const outboundX = 22.5;
-  const startZ = -90;
-  const endZ = 90;
-  const length = endZ - startZ;
+  // Tim đường xe nằm giữa hai chân cẩu.
+  const outboundX = (CRANE_RAILS[0] + CRANE_RAILS[1]) / 2;
+  /** Đường nối ngang ở đầu nam cầu tàu. */
+  const southZ = -90;
+  /** Đoạn chuyển sang làn ra: từ sau chỗ xe dừng xa nhất dưới cẩu tới trước vạch dừng của cổng. */
+  const shiftFrom = 64;
+  const shiftTo = 114;
+  const radius = 8;
+  const laneX = 2.25;
+  const inX = GATE_LANES.in;
+  const outX = GATE_LANES.out;
+  const farX = DEPOT_X + 12;
+  // Một chiều, không cắt nhau: từ kho ngoài cổng vào làn vào, dọc đường sau cầu tàu, vòng xuống dưới cẩu,
+  // rồi chuyển dần sang làn ra của cổng.
+  const shift = shiftLane([outboundX, shiftFrom], [outX, shiftTo]);
+  const route = buildRoute([
+    ...roundCorners([
+      [farX, LAND_ROAD_Z - laneX],
+      [inX, LAND_ROAD_Z - laneX],
+      [inX, southZ],
+      [outboundX, southZ],
+      shift[0],
+    ], radius),
+    ...shift.slice(1, -1),
+    ...roundCorners([
+      shift[shift.length - 1],
+      [outX, LAND_ROAD_Z + laneX],
+      [farX, LAND_ROAD_Z + laneX],
+    ], radius),
+  ]);
+  const length = route.length;
+  /** Vị trí trên tuyến ứng với z = 0 dưới chân cẩu. */
+  const laneZero = route.distanceAt(outboundX, 0);
   const apron = mat('#676e70');
-  box(group, apron, 12, quayHeight, 9, 44, quayCenterY, 102.5);
-  box(group, apron, 18, quayHeight, 13, GATE_X, quayCenterY, 113.5);
+  // Sân cổng nối cầu tàu với đường bộ, thấp hơn 4 cm vì chồng lên nền cầu tàu và nền bãi.
+  box(group, apron, 34, quayHeight, 48, 49.7, quayCenterY - .04, 119);
   const asphalt = mat('#30373d', .96, .02);
   const white = mat('#fffdf2', .86, 0);
   const yellow = mat('#ffc331', .86, 0);
@@ -846,32 +740,69 @@ function buildQuayTraffic(group: Group) {
       right,y,from, left,y,to, right,y,to,
     );
   }
-  function arrow(x: number, z: number) {
+  /** Mũi tên chỉ chiều chạy: `way` = 1 theo +z, -1 theo -z. */
+  function arrow(x: number, z: number, way = 1) {
     const y = QUAY_TOP_Y + .115;
-    band(white,x,.46,z-3,z+.45);
-    surfaces.get(white)!.push(x-1.15,y,z+.45, x,y,z+3, x+1.15,y,z+.45);
+    band(white,x,.46,Math.min(z-3*way,z+.45*way),Math.max(z-3*way,z+.45*way));
+    surfaces.get(white)!.push(x-1.15*way,y,z+.45*way, x,y,z+3*way, x+1.15*way,y,z+.45*way);
   }
 
-  // Đường xe giao hàng chạy thẳng đến mép cầu tàu, không rẽ vào đường sau bãi.
-  const first = startZ - 8;
-  const last = endZ + 8;
-  band(asphalt,outboundX,6,first,last);
-  for (const side of [-1,1]) {
-    band(yellow,outboundX+side*2.76,.22,first,last);
-    for (let z=first+1; z<last-4; z+=7) band(white,outboundX+side*1.98,.17,z,z+3.5);
-  }
-  for (let z=-80; z<=80; z+=32) arrow(outboundX,z);
+  /** Đường song song, cách chuỗi điểm `offset` mét sang bên. */
+  const beside = (points: Spot[], offset: number) => points.map(([x, z], i): Spot => {
+    const [ax, az] = points[Math.max(0, i - 1)];
+    const [bx, bz] = points[Math.min(points.length - 1, i + 1)];
+    const size = Math.hypot(bx - ax, bz - az);
+    return [x + (bz - az) / size * offset, z - (bx - ax) / size * offset];
+  });
 
-  // Đường qua cổng chỉ có vạch kẻ chia hai làn, không tạo xe.
-  const gateEnd = GATE_Z + 16;
-  band(asphalt,GATE_X,9,first,gateEnd);
-  for (const side of [-1,1]) {
-    band(yellow,GATE_X+side*4.27,.22,first,gateEnd);
-    const laneX = GATE_X + side*2.25;
-    for (const d of [12,10,8]) band(yellow,laneX,3.5,GATE_Z-d,GATE_Z-d+.32);
-    band(white,laneX,3.9,GATE_Z-4,GATE_Z-3.55);
+  /** Dải mặt đường chạy theo một chuỗi điểm. */
+  function ribbon(material: MeshStandardMaterial, points: Spot[], width: number) {
+    const y = QUAY_TOP_Y + (material === asphalt ? .08 : .115);
+    const left = beside(points, -width / 2), right = beside(points, width / 2);
+    for (let i = 0; i + 1 < points.length; i += 1) {
+      const [ax, az] = left[i], [bx, bz] = right[i];
+      const [cx, cz] = left[i + 1], [dx, dz] = right[i + 1];
+      surfaces.get(material)!.push(ax,y,az, cx,y,cz, bx,y,bz, bx,y,bz, cx,y,cz, dx,y,dz);
+    }
   }
-  for (let z=first+1; z<gateEnd-4; z+=7) band(white,GATE_X,.26,z,z+3.8);
+
+  // Mặt đường phủ hết tuyến xe chạy, kể cả các khúc cua.
+  ribbon(asphalt, route.points, 6);
+  const south = southZ + radius;
+  for (const side of [-1,1]) {
+    band(yellow,outboundX+side*2.76,.22,south,shiftFrom);
+    for (let z=south+1; z<shiftFrom-3; z+=7) band(white,outboundX+side*1.98,.17,z,z+3.5);
+    // Vạch kẻ chạy liền qua đoạn chuyển làn.
+    ribbon(yellow,beside(shift,side*2.76),.22);
+    const dashes = beside(shift,side*1.98);
+    for (let i=2; i+3<dashes.length; i+=7) ribbon(white,dashes.slice(i,i+4),.17);
+    // Đường nối ngang ở đầu nam.
+    ribbon(yellow,[[outboundX+radius,southZ+side*2.76],[inX-radius,southZ+side*2.76]],.22);
+  }
+  for (let z=-64; z<=64; z+=32) arrow(outboundX,z);
+
+  // Đường vào và đường ra: mỗi chiều một làn cùng khổ, chạy suốt từ cầu tàu qua cổng ra đường bộ.
+  const lane = (x: number, from: number, to: number) => {
+    for (const side of [-1,1]) {
+      band(yellow,x+side*2.76,.22,from,to);
+      for (let z=from+1; z<to-3; z+=7) if (Math.abs(z+1.75-GATE_Z)>12) band(white,x+side*1.98,.17,z,z+3.5);
+    }
+  };
+  lane(inX,south,LAND_ROAD_Z-9);
+  lane(outX,shiftTo,LAND_ROAD_Z-9);
+  for (let z=-60; z<=96; z+=39) arrow(inX,z,-1);
+  // Vạch dừng trước cổng.
+  band(white,inX,5.2,GATE_Z+9.4,GATE_Z+9.9);
+  band(white,outX,5.2,GATE_Z-9.9,GATE_Z-9.4);
+  for (const z of [GATE_Z+15,GATE_Z-14]) arrow(inX,z,-1);
+  for (const z of [GATE_Z-15,GATE_Z+14]) arrow(outX,z);
+  box(group, mat('#6f9160', 1, 0), GATE_MEDIAN.width-.6, .3, 22, GATE_MEDIAN.x, QUAY_TOP_Y+.1, 151);
+
+  // Đường bộ hai chiều ra kho hàng ngoài cổng.
+  ribbon(asphalt,[[inX-1,LAND_ROAD_Z],[DEPOT_X+1,LAND_ROAD_Z]],10);
+  ribbon(yellow,[[outX+radius,LAND_ROAD_Z+4.7],[DEPOT_X,LAND_ROAD_Z+4.7]],.22);
+  ribbon(yellow,[[inX+radius,LAND_ROAD_Z-4.7],[DEPOT_X,LAND_ROAD_Z-4.7]],.22);
+  for (let x=inX+radius; x<DEPOT_X-4; x+=7) ribbon(white,[[x,LAND_ROAD_Z],[x+3.8,LAND_ROAD_Z]],.22);
   for (const [material, vertices] of surfaces) {
     const geometry = new BufferGeometry();
     geometry.setAttribute('position',new Float32BufferAttribute(vertices,3));
@@ -882,16 +813,36 @@ function buildQuayTraffic(group: Group) {
     group.add(mesh);
   }
 
-  const count = 6;
+  const count = 22;
+  /** Xe đã qua điểm này thì sắp vào dưới cẩu, không đổi có hàng hay trống nữa. */
+  const nearCranes = laneZero - 70;
+  /** Xe từ kho ra có chở sẵn container (lúc xếp hàng) hay chạy trống (lúc dỡ hàng). */
+  let arriveLoaded = true;
+  /** Màu hàng đang xếp: xe từ kho ra sơn sẵn màu này để không đổi màu khi tới gần cẩu. */
+  let arriveColor: string | null = null;
+  const pose = (truck: Group, s: number) => {
+    // Đầu kéo và rơ moóc bám hai điểm trên tuyến nên xe tự quay theo khúc cua.
+    const [ax, az] = route.at(s - 5);
+    const [bx, bz] = route.at(s + 5);
+    truck.position.set((ax + bx) / 2, QUAY_TOP_Y + .08, (az + bz) / 2);
+    truck.rotation.y = Math.atan2(bx - ax, bz - az);
+  };
   const fleet = Array.from({length: count}, (_, i) => {
-    const truck = buildTruck(group, YARD_COLORS[(3*i) % YARD_COLORS.length]);
+    const paint = YARD_COLORS[(3*i) % YARD_COLORS.length];
+    const truck = buildTruck(group, paint);
     truck.name = 'quay-truck';
     const cargo = truck.getObjectByName('truck-container') as Mesh;
     labelCargo(cargo.material, i);
     const s = i * length / count;
-    truck.position.set(outboundX, QUAY_TOP_Y + .08, startZ + s);
-    return {truck, cargo, s, speed: 5, stop: null as number | null};
+    pose(truck, s);
+    return {truck, cargo, paint, s, speed: 5, stop: null as number | null};
   });
+
+  const dress = (v: typeof fleet[number]) => {
+    v.cargo.visible = arriveLoaded;
+    v.cargo.scale.z = 1;
+    (v.cargo.material as MeshStandardMaterial).color.set(arriveColor ?? v.paint);
+  };
 
   function advance(seconds: number) {
     while (seconds > 0) {
@@ -909,26 +860,50 @@ function buildQuayTraffic(group: Group) {
         v.s += Math.min(room, toStop, v.speed * dt);
         if (v.s >= length) {
           v.s -= length;
-          v.cargo.visible = true;
+          dress(v);
         }
-        v.truck.position.z = startZ + v.s;
+        pose(v.truck, v.s);
       });
     }
   }
 
-  function reserve(z: number) {
-    const stop = z - startZ + 1.2;
+  /** Bắt đầu xếp hoặc dỡ: xe còn ở xa đổi ngay cho đúng việc, để cẩu không phải chờ hết một vòng xe. */
+  function prepare(loaded: boolean, color: string) {
+    const changed = arriveLoaded !== loaded || (loaded && arriveColor === null);
+    arriveLoaded = loaded;
+    arriveColor = loaded ? color : null;
+    if (changed) for (const v of fleet) if (v.stop === null && v.s < nearCranes) dress(v);
+  }
+  /** Hết việc: xe mới lại chở hàng ra vào như thường, xe đang trên đường giữ nguyên. */
+  const resume = () => { arriveLoaded = true; arriveColor = null; };
+
+  /** Gọi xe tới dừng dưới cẩu: xe có hàng để cẩu lấy đi, hoặc xe trống để cẩu đặt lên. */
+  const stopAt = (z: number) => laneZero + z + 1.2;
+  /** Đổi chỗ dừng của xe đã gọi. Trả về false khi xe không còn kịp dừng, hoặc không đúng loại có hàng hay trống. */
+  function redirect(v: typeof fleet[number], z: number, loaded: boolean) {
+    const stop = stopAt(z);
+    if (v.cargo.visible !== loaded || (Math.abs(stop - v.s) > .01 && stop - v.s < v.speed ** 2 / 8)) return false;
+    v.stop = stop;
+    return true;
+  }
+  function reserve(z: number, loaded = true) {
+    const stop = stopAt(z);
     let candidate: typeof fleet[number] | undefined;
     for (const v of fleet) {
-      if (v.stop !== null || !v.cargo.visible) continue;
+      if (v.stop !== null || v.cargo.visible !== loaded) continue;
       if (stop - v.s < v.speed ** 2 / 8) continue;
       if (!candidate || v.s > candidate.s) candidate = v;
     }
     if (candidate) candidate.stop = stop;
     return candidate;
   }
-  return {advance, reserve, outboundX};
+  return {advance, reserve, redirect, prepare, resume, outboundX};
 }
+
+/** Cạnh ô khi gộp nền tĩnh (m): đủ lớn để ít lệnh vẽ, đủ nhỏ để bỏ được phần ngoài khung nhìn. */
+const CELL = 80;
+/** Khu ở sát ngoài khung nhìn vẫn có thể đổ bóng vào trong (m). */
+const SHADOW_REACH = 15;
 
 export function buildPortScene(): PortScene {
   const group = new Group();
@@ -940,7 +915,7 @@ export function buildPortScene(): PortScene {
 
   // Mặt nước.
   const water = new Mesh(
-    new PlaneGeometry(600, 600),
+    new PlaneGeometry(1280, 1280),
     new MeshStandardMaterial({
       color: '#14707f',
       roughness: 0.85,
@@ -949,6 +924,7 @@ export function buildPortScene(): PortScene {
       opacity: 0.74,
       side: DoubleSide,
       depthWrite: false,
+      forceSinglePass: true,
     }),
   );
   water.rotation.x = -Math.PI / 2;
@@ -973,8 +949,18 @@ export function buildPortScene(): PortScene {
       }`);
   };
 
+  // Nền bãi container và tường rào quanh bãi.
+  box(group, mat('#767b7e', 0.98, 0.02), YARD_END_X - 50, quayHeight, 2 * YARD_HALF_Z, (50 + YARD_END_X) / 2, quayCenterY, 0);
+  const fence = mat('#c9ced1', 0.9, 0.02);
+  for (const side of [-1, 1]) {
+    const west = side > 0 ? 66 : 50.4;
+    box(group, fence, YARD_END_X - west, 1.9, 0.3, (west + YARD_END_X) / 2, QUAY_TOP_Y + 0.95, side * (YARD_HALF_Z - 0.4));
+  }
+  box(group, fence, 0.3, 1.9, 2 * YARD_HALF_Z - 0.8, YARD_END_X - 0.4, QUAY_TOP_Y + 0.95, 0);
+
   // Cầu tàu.
-  box(group, concrete, 44, quayHeight, 196, QUAY_EDGE_X + 22, quayCenterY, 0);
+  // Dừng đúng mép nền bãi (x = 50): hai mặt nền trùng cao độ mà chồng lên nhau sẽ nhấp nháy.
+  box(group, concrete, 50 - QUAY_EDGE_X, quayHeight, 196, (50 + QUAY_EDGE_X) / 2, quayCenterY, 0);
   box(group, concreteDark, 1.2, quayHeight, 196, QUAY_EDGE_X + 0.2, quayCenterY, 0);
   box(group, yellow, 0.55, 0.08, 196, QUAY_EDGE_X + 0.9, QUAY_TOP_Y + 0.04, 0);
 
@@ -1002,26 +988,24 @@ export function buildPortScene(): PortScene {
   mooringLine(group, rope, new Vector3(11.2, 14.6, -60), new Vector3(bollardX, bollardY, -72));
   mooringLine(group, rope, new Vector3(12.0, 14.1, -50), new Vector3(bollardX, bollardY, -60));
 
-  const forklifts = buildYard(group);
-  const yardCranes: YardCraneRig[] = [
-    buildYardCrane(group, yardCenters[0], -56, '#2f6da3', 0),
-    buildYardCrane(group, yardCenters[1], 44, '#b03a2a', 1.8),
-    buildYardCrane(group, yardCenters[2], -28, '#2f6da3', 3.4),
-  ];
   const lampMaterials: MeshStandardMaterial[] = [];
-  const lamps: PointLight[] = [];
-  buildYardLights(group, lampMaterials, lamps);
+  const lamps = buildLampLights(group);
   for (const side of [-1, 1]) {
+    // Cạnh tàu: giữa ray phía nước và mép đường xe, nhìn về phía tàu.
+    buildSupervisor(group, 20, 34 * side, 8, 26 * side);
     buildSupervisor(group, 36, 48 * side, 25, 36 * side);
-    buildSupervisor(group, 100, 7.5 * side, 86.5, 3 * side);
+    buildSupervisor(group, 78.2, 5.7 * side, 70, 1 * side);
   }
-  buildTrees(group);
+  // Chờ chếch phía sau đuôi, không che thân tàu ở góc nhìn mặc định và khi nhìn từ mạn trái.
   const tug = buildTugboat(group);
-  buildGate(group, lampMaterials, lamps);
+  tug.position.set(-45, 4.5, -105);
+  tug.rotation.order = 'YXZ';
+  tug.rotation.y = -0.5;
 
+  buildCraneRails(group);
   const cranes: CraneRig[] = [
-    buildSTS(group, -24, 0, '#2f6da3'),
-    buildSTS(group, 16, 2.4, '#c2512f'),
+    buildSTS(group, CRANE_HOME[0], 0, '#2f6da3'),
+    buildSTS(group, CRANE_HOME[1], 2.4, '#c2512f'),
   ];
 
   const traffic = buildQuayTraffic(group);
@@ -1031,61 +1015,141 @@ export function buildPortScene(): PortScene {
       start: new Vector3(),
       pickupZ: 0,
       active: false,
+      /** Đang chạy dọc ray tới bay ở xa trước khi bắt đầu lượt cẩu. */
+      travelling: false,
+      idle: 0,
+      speed: 0,
       vehicle: undefined as ReturnType<typeof traffic.reserve>,
+      /** Xe gọi trước cho lượt sau, vào chờ ngay khi xe trước rời đi. */
+      waiting: undefined as ReturnType<typeof traffic.reserve>,
     };
   });
 
-  const buoys = buildBackdrop(group);
-  const industry = buildIndustry(group);
+  mergeStatic(group, CELL);
+
+  let forklifts: ForkliftRig[] = [];
+  let stackers: Array<(time: number) => void> = [];
+  let yardCranes: YardCraneRig[] = [];
+  let buoys: BuoyRig[] = [];
+  let waitingShip: ReturnType<typeof buildWaitingShip> | null = null;
+
+  // Các khu ngoài cầu tàu chỉ được dựng khi camera nhìn tới. `bounds` là vùng khu đó chiếm chỗ (m).
+  const area = (x0: number, x1: number, y1: number, z0: number, z1: number) =>
+    new Box3(new Vector3(x0, QUAY_BASE_Y, z0), new Vector3(x1, y1, z1)).expandByScalar(SHADOW_REACH);
+  const waiting: Array<{ bounds: Box3; cell: number; build: (sector: Group) => void }> = [
+    {
+      bounds: area(34, YARD_END_X, 28, -YARD_HALF_Z, YARD_HALF_Z),
+      cell: 2 * CELL,
+      build: (sector) => {
+        forklifts = buildYard(sector);
+        stackers = [
+          buildYardStacker(sector, 1, ['#2274b2', '#e88029']),
+          buildYardStacker(sector, -1, ['#25844e', '#e4e3d9']),
+        ];
+        const rigs = YARD_CRANES.map(([block, z, color], i) =>
+          buildYardCrane(sector, yardCenters[block], z, color, i * 1.7));
+        // Hai cẩu gần cầu tàu chạy xe con; các cẩu còn lại đứng yên và gộp vào nền.
+        yardCranes = rigs.slice(0, 2);
+        for (const [i, rig] of rigs.slice(2).entries()) {
+          rig.trolley.position.x = rig.x + 5 * Math.sin(i * 2.1);
+          rig.trolley.userData.moving = false;
+        }
+        buildYardLights(sector, lampMaterials);
+        // Hai người theo dõi hai cẩu bãi gần tàu, đứng sát khối container và ngoài làn xe.
+        for (const [block, z] of YARD_CRANES.slice(0, 2)) {
+          buildSupervisor(sector, yardCenters[block] - YARD_CRANE_HALF_SPAN + 0.3, z + 9, yardCenters[block], z);
+        }
+      },
+    },
+    {
+      bounds: area(32, 70, 21, 95, 170),
+      cell: CELL,
+      build: (sector) => {
+        buildGate(sector, lampMaterials);
+        // Người kiểm xe đứng trên đảo cạnh ca bin làn vào, nhìn ra xe đang tới.
+        buildSupervisor(sector, GATE_LANES.in + 3.8, GATE_Z + 3, GATE_LANES.in, GATE_Z + 8, 0.33);
+        buildMedianLamps(sector, lampMaterials);
+        buildTrees(sector, GATE_TREES);
+      },
+    },
+    {
+      bounds: area(-190, -40, 14, -220, 245),
+      cell: 2 * CELL,
+      build: (sector) => { buoys = buildBackdrop(sector); },
+    },
+    {
+      bounds: area(-640, 640, 90, -640, 640),
+      cell: Infinity,
+      build: buildLand,
+    },
+    {
+      // Tàu khác neo chờ cầu ở khúc sông rộng, cách bến hơn 200 m.
+      bounds: area(-115, 75, 50, -340, -240),
+      cell: Infinity,
+      build: (sector) => {
+        waitingShip = buildWaitingShip();
+        waitingShip.group.position.set(-20, 0, -290);
+        waitingShip.group.rotation.y = 1.3;
+        sector.add(markMoving(waitingShip.group));
+      },
+    },
+  ];
+  const frustum = new Frustum();
+  const viewMatrix = new Matrix4();
+  let clock = { time: 0, draft: water.position.y };
+  let night = false;
+
+  const loadVisible = (camera: Camera): boolean => {
+    if (!waiting.length || !group.visible) return false;
+    camera.updateMatrixWorld();
+    frustum.setFromProjectionMatrix(viewMatrix.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse));
+    // Mỗi lần gọi chỉ dựng một khu để không khựng hình.
+    const index = waiting.findIndex((item) => frustum.intersectsBox(item.bounds));
+    if (index < 0) return false;
+    const [{ build, cell }] = waiting.splice(index, 1);
+    const sector = new Group();
+    build(sector);
+    mergeStatic(sector, cell);
+    group.add(sector);
+    update(clock.time, clock.draft);
+    applyNight();
+    return true;
+  };
 
   const update = (time: number, draft: number): void => {
+    clock = { time, draft };
     waveTime.value = time;
     water.position.y = draft + Math.sin(time * 0.55) * 0.04;
     for (const crane of yardCranes) {
-      crane.trolley.position.x = 2.7 * Math.sin(time * 0.28 + crane.phase);
+      crane.trolley.position.x = crane.x + 6.5 * Math.sin(time * 0.28 + crane.phase);
     }
+    // Hai xe nâng container làm lệch nhịp nhau.
+    stackers.forEach((move, i) => move(time + (i * STACKER_CYCLE) / 2.6));
+    if (waitingShip) waitingShip.group.position.y = draft - waitingShip.draft + 0.05 * Math.sin(time * 0.4);
     tug.position.y = draft + 0.12 * Math.sin(time * 0.9);
     tug.rotation.z = 0.02 * Math.sin(time * 0.7);
     for (const buoy of buoys) {
+      if (buoy.calm) {
+        buoy.group.position.y = draft + Math.sin(time * 0.5 + buoy.phase) * 0.06;
+        continue;
+      }
       buoy.group.position.y = draft + Math.sin(time * 0.9 + buoy.phase) * 0.18;
       buoy.group.rotation.z = 0.08 * Math.sin(time * 0.7 + buoy.phase);
       buoy.group.rotation.x = 0.06 * Math.cos(time * 0.55 + buoy.phase);
     }
-    for (const rig of forklifts) {
-      const span = rig.laneZ === 0 ? 32 : 72;
-      const travelled = (((time * rig.speed + rig.offset) % span) + span) % span;
-      if (rig.laneZ === 0) {
-        rig.group.position.set(rig.dir === 1 ? 63 + travelled : 95 - travelled, QUAY_TOP_Y + .08, 2 * rig.dir);
-      } else {
-        rig.group.position.set(rig.laneX, QUAY_TOP_Y + .08,
-          rig.laneZ + rig.dir * (travelled - span / 2));
-      }
-    }
-    for (const puff of industry.smokes) {
-      const cycle = (time * 0.07 + puff.offset) % 1;
-      puff.mesh.position.set(
-        puff.base.x + cycle * 11,
-        puff.base.y + cycle * 15,
-        puff.base.z + cycle * 3.5,
-      );
-      const scale = 0.9 + cycle * 3.4;
-      puff.mesh.scale.set(scale, scale * 0.78, scale);
-      puff.material.opacity = cycle < 0.12 ? cycle * 4 * 0.5 : 0.5 * (1 - cycle);
-    }
-    if (industry.flare) {
-      const flicker = Math.sin(time * 12.3) * 0.5 + Math.sin(time * 27.1) * 0.5;
-      industry.flare.flame.scale.set(1 + flicker * 0.12, 1 + flicker * 0.22, 1 + flicker * 0.12);
-      industry.flare.light.intensity = 58 + flicker * 16;
+    for (const { group: vehicle, from, to, period, phase } of forklifts) {
+      vehicle.position.z = from + (to - from) * (0.5 - 0.5 * Math.cos((time / period + phase) * 2 * Math.PI));
     }
   };
 
-  const setNight = (night: boolean): void => {
-    for (const material of lampMaterials) {
-      material.emissiveIntensity = night ? 1.3 : 0.05;
-    }
-    for (const light of lamps) {
-      light.intensity = night ? (light.userData.fullIntensity as number) : 0;
-    }
+  function applyNight(): void {
+    for (const material of lampMaterials) material.emissiveIntensity = night ? 1.3 : 0.05;
+    for (const light of lamps) light.visible = night;
+  }
+  const setNight = (next: boolean): void => {
+    if (next === night) return;
+    night = next;
+    applyNight();
   };
 
   const dispose = (): void => {
@@ -1102,12 +1166,33 @@ export function buildPortScene(): PortScene {
     materials.forEach((material) => material.dispose());
   };
 
-  function drive(index: number, delta: number, target: Vector3 | null, p: number, color: string, short: boolean, cargoId = 0, mode: 'load' | 'discharge' = 'load') {
+  function drive(index: number, delta: number, target: Vector3 | null, p: number, cargo: CraneCargo = NO_CARGO, mode: 'load' | 'discharge' = 'load', next?: CraneCargo) {
     const {crane, hanging, cables, trolley, spreader} = cranes[index];
     const job = jobs[index];
     const release = () => {
       if (job.vehicle) job.vehicle.stop = null;
       job.vehicle = undefined;
+    };
+    const dismiss = () => {
+      if (job.waiting) job.waiting.stop = null;
+      job.waiting = undefined;
+    };
+    /**
+     * Làn xe chỉ có một chiều và cẩu 0 đứng trước. Xe đang chờ sẵn ở cẩu 0 mà chưa tới lượt thì nhường cho cẩu 1,
+     * nếu không nó sẽ chắn mọi xe phía sau; cẩu 0 gọi xe kế tiếp.
+     */
+    const call = (loaded: boolean) => {
+      const spare = jobs[0].waiting;
+      if (index === 1 && spare && traffic.redirect(spare, job.pickupZ, loaded)) {
+        jobs[0].waiting = undefined;
+        return spare;
+      }
+      return traffic.reserve(job.pickupZ, loaded);
+    };
+    const load = (vehicle: NonNullable<typeof job.vehicle>, item: CraneCargo) => {
+      labelCargo(vehicle.cargo.material, item.id);
+      vehicle.cargo.scale.z = item.short ? .5 : 1;
+      (vehicle.cargo.material as MeshStandardMaterial).color.set(item.color);
     };
     const mix = (a:number,b:number,t:number) => a + (b-a)*t;
     const ramp = (a:number,b:number) => {
@@ -1117,49 +1202,108 @@ export function buildPortScene(): PortScene {
     const high = 6;
     let length = high;
     hanging.visible = false;
+    /** Chạy dọc ray tới `z`: tăng tốc đều, chậm dần khi gần tới. Trả về quãng còn lại. */
+    const travel = (z: number) => {
+      const rest = z - crane.position.z;
+      job.speed = Math.min(job.speed + 16 * delta, 22, .6 + 1.6*Math.abs(rest));
+      crane.position.z += Math.sign(rest) * Math.min(Math.abs(rest), job.speed * delta);
+      return Math.abs(z - crane.position.z);
+    };
+    const raise = () => Math.max(high, -spreader.position.y - delta * 24);
+    let moving = false;
+    const unloading = mode === 'discharge';
     if (!target) {
       release();
       job.active = false;
-      length = Math.max(high, -spreader.position.y - delta * 24);
-      if (length <= high) trolley.position.x = mix(trolley.position.x, traffic.outboundX, 1-Math.exp(-delta*2));
+      job.travelling = false;
+      job.idle += delta;
+      if (job.idle > CRANE_IDLE) dismiss();
+      if (jobs.every((item) => item.idle > CRANE_IDLE)) traffic.resume();
+      length = raise();
+      moving = -spreader.position.y > high;
+      if (length <= high) {
+        const x = mix(trolley.position.x, traffic.outboundX, 1-Math.exp(-delta*2));
+        moving ||= Math.abs(x - trolley.position.x) > 1e-4;
+        trolley.position.x = x;
+        if (job.idle > CRANE_IDLE) {
+          // Cẩu kia đang chắn đường thì chờ ở khoảng cách an toàn.
+          const other = cranes[1-index].crane.position.z;
+          const home = index === 0 ? Math.min(CRANE_HOME[0], other - CRANE_GAP) : Math.max(CRANE_HOME[1], other + CRANE_GAP);
+          if (Math.abs(home - crane.position.z) > 1e-3) {
+            travel(home);
+            moving = true;
+          } else job.speed = 0;
+        }
+      }
     } else {
+      job.idle = 0;
+      traffic.prepare(!unloading, cargo.color);
       if (!job.active) {
         job.active = true;
+        job.speed = 0;
+        job.travelling = Math.abs((unloading ? target.z : target.z - (index === 0 ? 10.5 : 1.5)) - crane.position.z) > 18;
         job.start.set(trolley.position.x, -spreader.position.y, crane.position.z);
         // Two adjacent bays need room for both tractor-trailers on one lane.
         job.pickupZ = target.z - (index === 0 ? 10.5 : 1.5);
+        // Xe đã gọi trước chạy tiếp tới đúng chỗ của lượt này; không kịp dừng hoặc sai loại thì cho đi.
+        if (job.waiting && traffic.redirect(job.waiting, job.pickupZ, !unloading)) {
+          job.vehicle = job.waiting;
+          job.waiting = undefined;
+        } else dismiss();
       }
-      if (p < .43 || job.vehicle) {
-        job.vehicle ??= traffic.reserve(job.pickupZ);
+      const pickZ = unloading ? target.z : job.pickupZ;
+      if (job.travelling) {
+        // Kéo khung chụp lên hết rồi mới chạy, để không quệt vào hàng trên boong.
+        length = raise();
+        if (length <= high && travel(pickZ) < 6) job.travelling = false;
+        job.start.set(trolley.position.x, length, crane.position.z);
+        p = 0;
+      }
+      if (unloading) {
+        // Gọi xe trống ngay từ đầu lượt; container chỉ hạ khi xe đã dừng hẳn, và xe chỉ chạy khi hàng đã nằm trên rơ moóc.
+        job.vehicle ??= call(false);
+        const vehicle = job.vehicle;
+        const ready = !!vehicle && vehicle.stop !== null && vehicle.stop - vehicle.s <= .001;
+        if (!ready) p = Math.min(p, .78);
+        if (vehicle && p >= 1) {
+          load(vehicle, cargo);
+          vehicle.cargo.visible = true;
+          release();
+          if (next) job.waiting = call(false);
+        }
+      } else if (p < .43 || job.vehicle) {
+        // Gọi xe từ lúc cẩu còn chạy dọc ray, để khi cẩu tới nơi thì xe cũng vừa tới.
+        job.vehicle ??= call(true);
         const vehicle = job.vehicle;
         if (!vehicle || vehicle.stop === null || vehicle.stop - vehicle.s > .001) p = Math.min(p, .24);
         if (vehicle) {
-          labelCargo(vehicle.cargo.material, cargoId);
-          vehicle.cargo.visible = mode === 'discharge' ? p >= .78 : p < .36;
-          vehicle.cargo.scale.z = short ? .5 : 1;
-          (vehicle.cargo.material as MeshStandardMaterial).color.set(color);
+          load(vehicle, cargo);
+          vehicle.cargo.visible = p < PICKED;
           if (p >= .43) release();
         }
+      } else if (next) {
+        job.waiting ??= call(true);
+        if (job.waiting) load(job.waiting, next);
       }
-      const pickup = trolley.position.y - (.08 + 2.295) - 1.545;
-      const drop = QUAY_TOP_Y + trolley.position.y - target.y - 1.545;
-      const pickZ = mode === 'discharge' ? target.z : job.pickupZ;
-      const dropZ = mode === 'discharge' ? job.pickupZ : target.z;
+      const onTruck = trolley.position.y - (.08 + 2.295) - 1.545;
+      const aboard = QUAY_TOP_Y + trolley.position.y - target.y - 1.545;
+      const [pickup, drop] = unloading ? [aboard, onTruck] : [onTruck, aboard];
+      const dropZ = unloading ? job.pickupZ : target.z;
       crane.position.z = mix(job.start.z, pickZ, ramp(.10,.24))
         + (dropZ-pickZ)*ramp(.55,.78);
       // Move a parked neighbour out of the working bay on the same rails.
       const neighbour = cranes[1-index].crane;
-      if (index === 0) neighbour.position.z = Math.max(neighbour.position.z, crane.position.z + 10);
-      else neighbour.position.z = Math.min(neighbour.position.z, crane.position.z - 10);
-      const pickX = mode === 'discharge' ? target.x : traffic.outboundX;
-      const dropX = mode === 'discharge' ? traffic.outboundX : target.x;
+      if (index === 0) neighbour.position.z = Math.max(neighbour.position.z, crane.position.z + CRANE_GAP);
+      else neighbour.position.z = Math.min(neighbour.position.z, crane.position.z - CRANE_GAP);
+      const pickX = unloading ? target.x : traffic.outboundX;
+      const dropX = unloading ? traffic.outboundX : target.x;
       trolley.position.x = mix(job.start.x, pickX, ramp(0.10,0.24)) + (dropX-pickX)*ramp(0.55,0.78);
       length = mix(job.start.y,high,ramp(0,0.10)) + (pickup-high)*(ramp(0.24,0.36)-ramp(0.36,0.55))
         + (drop-high)*ramp(0.78,1);
-      labelCargo(hanging.material, cargoId);
-      hanging.visible = p >= .36 && p < 1;
-      hanging.scale.z = short ? .5 : 1;
-      (hanging.material as MeshStandardMaterial).color.set(color);
+      labelCargo(hanging.material, cargo.id);
+      hanging.visible = p >= PICKED && p < 1;
+      hanging.scale.z = cargo.short ? .5 : 1;
+      (hanging.material as MeshStandardMaterial).color.set(cargo.color);
       if (p >= 1) job.active = false;
     }
     for (const cable of cables) {
@@ -1168,7 +1312,8 @@ export function buildPortScene(): PortScene {
     }
     spreader.position.y = -length;
     hanging.position.y = -length-1.545;
-    return p;
+    // Cẩu không có hàng: trả về 1 khi còn đang chuyển động để khung hình được vẽ lại.
+    return target ? p : Number(moving);
   }
-  return { group, water, update, setNight, dispose, drive, advanceTraffic: traffic.advance };
+  return { group, water, update, loadVisible, setNight, dispose, drive, advanceTraffic: traffic.advance };
 }

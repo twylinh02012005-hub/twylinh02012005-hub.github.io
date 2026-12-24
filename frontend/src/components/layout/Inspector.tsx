@@ -5,6 +5,7 @@ import { useStability, type StabilityStatus } from '../../hooks/useStability';
 import { formatNumber } from '../../utils/math';
 import { FormulaCard, type FormulaTone } from '../math/FormulaCard';
 import { Katex } from '../math/Katex';
+import { MathText } from '../math/MathText';
 
 const statusMeta: Record<StabilityStatus, { label: string; className: string; tone: FormulaTone }> = {
   unknown: {
@@ -46,7 +47,7 @@ export function Inspector() {
           </p>
         </div>
         <span className={`rounded-full px-2 py-1 text-[10px] font-semibold ${meta.className}`}>
-          {meta.label}
+          <MathText>{meta.label}</MathText>
         </span>
       </div>
 

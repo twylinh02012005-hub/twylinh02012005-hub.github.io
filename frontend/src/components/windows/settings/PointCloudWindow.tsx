@@ -37,18 +37,18 @@ export function PointCloudWindow() {
         value={settings.pointCount}
         onChange={(pointCount) => update({ pointCount })}
         format={formatCompact}
-        hint="Lấy đều theo diện tích trên vỏ trơn; giá trị được defer để thanh trượt không giật."
+        hint="Lấy đều theo diện tích trên vỏ trơn. Khi kéo nhanh, hình cập nhật chậm hơn thanh trượt một chút."
       />
 
       <Slider
-        label="Seed lấy mẫu"
+        label="Bộ điểm số"
         min={1}
         max={50}
         step={1}
         value={settings.samplingSeed}
         onChange={(samplingSeed) => update({ samplingSeed })}
         format={(value) => `#${value}`}
-        hint="Cùng seed cho ra cùng đám mây điểm, tiện so sánh."
+        hint="Mỗi số cho ra một cách rải điểm; cùng số thì ra cùng đám mây điểm."
       />
 
       <ToggleRow
@@ -60,14 +60,14 @@ export function PointCloudWindow() {
 
       <ToggleRow
         title="Hiện cảng"
-        hint="Cầu tàu, bãi container, nhà kho và cẩu STS."
+        hint="Cầu tàu, bãi container, nhà kho và cẩu bờ."
         checked={settings.showPort}
         onChange={(showPort) => update({ showPort })}
       />
 
       <ToggleRow
         title="Chuyển động cảng"
-        hint="Xe con cẩu STS chạy dọc cần cùng container treo."
+        hint="Xe con của cẩu bờ chạy dọc cần cùng container treo."
         checked={settings.portAnimation}
         onChange={(portAnimation) => update({ portAnimation })}
       />

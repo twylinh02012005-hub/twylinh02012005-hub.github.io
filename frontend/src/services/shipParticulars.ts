@@ -1,98 +1,64 @@
-/**
- * Thông số chi tiết tàu từ file "BẢNG THUỶ TĨNH.xlsx" — sheet "Hồ sơ tàu".
- * Tàu: Honshu Silvia — Woodchips Carrier, năm xưởng 1989, nhà xưởng Imabari Shipbuilding Co., Ltd.
- */
+import { bayPlanCapacityTeu } from './autoStow';
+import { LIGHTSHIP } from './loadingStability';
+import {
+  FEEDER_BEAM, FEEDER_DEPTH, FEEDER_DESIGN_DRAFT, FEEDER_LOA, FEEDER_LPP,
+} from './shipConstants';
+import { BAY_CENTERS, BAY_TIER_CAPS, displayBayNumber, MAX_HOLD_TIERS, rowsForBay, STACK_LIMITS } from './stowage';
+import { totalCapacity } from './tanks';
+import type { HydrostaticRow } from '../types/ship';
+import { interpolateHydrostatic } from './hydrostaticTable';
 
 export interface ShipParticularItem {
   label: string;
-  value: string | number;
+  value: number | string;
   unit?: string;
-  note?: string;
-  formula?: string;
+  digits?: number;
+}
+export interface ShipParticularGroup {
+  title: string;
+  items: ShipParticularItem[];
 }
 
-export const SHIP_PARTICULARS: ShipParticularItem[] = [
-  { label: 'Tên tàu', value: 'Honshu Silvia' },
-  { label: 'Chủ sở hữu tàu', value: 'Honshu Martima S.A' },
-  { label: 'Cảng đăng ký', value: 'Panama' },
-  { label: 'Nhà xưởng', value: 'Imabari Shipbuilding Co., Ltd' },
-  { label: 'Năm xưởng', value: 1989, unit: 'năm' },
-  { label: 'Loại tàu', value: 'Woodchips Carrier' },
-  { label: 'Khối lượng nhẹ', value: 7657, unit: 'T' },
-  { label: 'Tổng tông số', value: 28514, unit: 'T' },
-  { label: 'Tông số thuần', value: 19568, unit: 'T' },
-  { label: 'Tải trọngordo', value: 35166, unit: 'T' },
-  { label: 'Độ dài ngoài (LOA)', value: 179.83, unit: 'm' },
-  { label: 'Dài giữa lành (LBP)', value: 170, unit: 'm' },
-  { label: 'Fd (độ вышел mũi)', value: 1.45, unit: 'm' },
-  { label: 'Ad (độ вышел lái)', value: 6.3, unit: 'm' },
-  { label: 'Md', value: 0, unit: 'm' },
-  { label: 'Chiều cao (mái boong)', value: 20.5, unit: 'm' },
-  { label: 'Rộng mạn (B)', value: 30, unit: 'm' },
-  { label: 'Constant', value: 131, unit: 'T' },
-  {
-    label: 'LBM (dài giữa lành hiệu quả)',
-    value: 162.25,
-    unit: 'm',
-    formula: 'LBM = LBP – (Fd + Ad) = 170.00 – (1.45 + 6.30) = 162.25 m',
-  },
-  {
-    label: 'Ghi chú',
-    value: 'Hầm hàng số 4 dùng bằng két nước dằn khi tàu chạy trống.',
-    note: 'No. 4 cargo hold ballast as ballast tanks when running empty.',
-  },
-  { label: 'Cảng đặt', value: 'NHA TRANG' },
-  { label: 'Ngày đến', value: '…/02/2023' },
-];
+const SEA_WATER = 1.025;
+const widestRows = (zone: 'deck' | 'hold') => Math.max(...BAY_CENTERS.map((_, bay) => {
+  const [first, last] = rowsForBay(bay, zone);
+  return last - first + 1;
+}));
 
-export interface ShipParticulars {
-  name: string;
-  owner: string;
-  registeredPort: string;
-  builder: string;
-  year: number;
-  vesselType: string;
-  lightShip: number;
-  grossTonnage: number;
-  netTonnage: number;
-  deadWeight: number;
-  loa: number;
-  lbp: number;
-  fd: number;
-  ad: number;
-  md: number;
-  height: number;
-  breadth: number;
-  constant: number;
-  lbm: number;
-  lbmFormula: string;
-  ballastNote: string;
-  portOf: string;
-  arrival: string;
+/** Thông số của tàu đang mô phỏng, lấy từ chính các hằng số và bảng thủy tĩnh dùng để tính. */
+export function shipParticulars(rows: HydrostaticRow[]): ShipParticularGroup[] {
+  const summer = interpolateHydrostatic(rows, FEEDER_DESIGN_DRAFT);
+  // Bảng thủy tĩnh theo tỷ trọng tại cảng; lượng chiếm nước thiết kế luôn tính ở nước biển.
+  const displacement = summer ? Math.round((summer.volume * SEA_WATER) / 10) * 10 : null;
+  const bays = BAY_CENTERS.map((_, bay) => String(displayBayNumber(bay)).padStart(2, '0')).reverse();
+  return [
+    { title: 'Kích thước', items: [
+      { label: 'Chiều dài toàn bộ LOA', value: FEEDER_LOA, unit: 'm' },
+      { label: 'Chiều dài giữa hai đường vuông góc Lpp', value: FEEDER_LPP, unit: 'm' },
+      { label: 'Chiều rộng B', value: FEEDER_BEAM, unit: 'm' },
+      { label: 'Chiều cao mạn D', value: FEEDER_DEPTH, unit: 'm' },
+      { label: 'Mớn nước thiết kế (mùa hè)', value: FEEDER_DESIGN_DRAFT, unit: 'm', digits: 2 },
+    ] },
+    { title: 'Trọng lượng', items: [
+      { label: 'Tàu không', value: LIGHTSHIP.weight, unit: 't' },
+      { label: 'Trọng tâm tàu không: KG', value: LIGHTSHIP.kg, unit: 'm', digits: 2 },
+      { label: 'Trọng tâm tàu không: LCG từ AP', value: LIGHTSHIP.lcgFromAP, unit: 'm', digits: 2 },
+      { label: 'Lượng chiếm nước ở mớn thiết kế, nước biển', value: displacement ?? '—', unit: 't' },
+      { label: 'Trọng tải ở mớn thiết kế', value: displacement ? displacement - LIGHTSHIP.weight : '—', unit: 't' },
+      { label: 'Hệ số béo Cb ở mớn thiết kế', value: summer?.cb ?? '—', digits: 3 },
+    ] },
+    { title: 'Sức chở container', items: [
+      { label: 'Số vị trí theo sơ đồ bay', value: bayPlanCapacityTeu(), unit: 'TEU' },
+      { label: `Bay 40 ft (${bays[0]} ở mũi đến ${bays[bays.length - 1]} ở lái)`, value: BAY_CENTERS.length, unit: 'bay' },
+      { label: 'Số hàng ngang nhiều nhất: boong / hầm', value: `${widestRows('deck')} / ${widestRows('hold')}`, unit: 'hàng' },
+      { label: 'Số tầng nhiều nhất: boong / hầm', value: `${Math.max(...BAY_TIER_CAPS)} / ${MAX_HOLD_TIERS}`, unit: 'tầng' },
+      { label: 'Tải tối đa một chồng: boong / hầm', value: `${STACK_LIMITS.deck} / ${STACK_LIMITS.hold}`, unit: 't' },
+    ] },
+    { title: 'Dung tích két', items: [
+      { label: 'Nước dằn', value: totalCapacity('Nước dằn'), unit: 'm³' },
+      { label: 'Nhiên liệu', value: totalCapacity('Nhiên liệu'), unit: 'm³' },
+      { label: 'Nước ngọt', value: totalCapacity('Nước ngọt'), unit: 'm³' },
+      { label: 'Két khác', value: totalCapacity('Khác'), unit: 'm³' },
+    ] },
+  ];
 }
-
-export const SHIP_PARTICULARS_DATA: ShipParticulars = {
-  name: 'Honshu Silvia',
-  owner: 'Honshu Martima S.A',
-  registeredPort: 'Panama',
-  builder: 'Imabari Shipbuilding Co., Ltd',
-  year: 1989,
-  vesselType: 'Woodchips Carrier',
-  lightShip: 7657,
-  grossTonnage: 28514,
-  netTonnage: 19568,
-  deadWeight: 35166,
-  loa: 179.83,
-  lbp: 170,
-  fd: 1.45,
-  ad: 6.3,
-  md: 0,
-  height: 20.5,
-  breadth: 30,
-  constant: 131,
-  lbm: 162.25,
-  lbmFormula: 'LBM = LBP – (Fd + Ad) = 170.00 – (1.45 + 6.30) = 162.25 m',
-  ballastNote: 'No. 4 cargo hold ballast as ballast tanks when running empty.',
-  portOf: 'NHA TRANG',
-  arrival: '…/02/2023',
-};

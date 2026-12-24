@@ -82,7 +82,7 @@ export function Card({
         </header>
       )}
       {showBody && (
-        <div id={bodyId} className={clsx(compact ? 'px-3 py-2' : 'p-3.5', bodyClassName)}>
+        <div id={bodyId} className={clsx(compact ? 'px-3 py-2' : 'p-3', bodyClassName)}>
           {children}
         </div>
       )}

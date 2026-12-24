@@ -1,17 +1,15 @@
 import { useEffect, useMemo, useRef } from 'react';
 import { Box3, type BufferGeometry, type Group, type Material, type Mesh, type Texture } from 'three';
+import { store } from '../app/store';
+import { hatchClosed, type StowageState } from '../features/stowage/stowageSlice';
 import { buildContainerShip, type ContainerShipAssets } from '../services/containerShip';
 import { buildPointCloud, sampleSurfacePoints } from '../services/pointCloud';
-import type { CargoContainer } from '../services/stowage';
+import { BAY_CENTERS } from '../services/stowage';
 import type { PointCloudData, ShipModelMeta } from '../types/ship';
 
 export interface ShipPointCloudParams {
-  url: string;
   pointCount: number;
   seed: number;
-  containers: CargoContainer[];
-  hatchOpen: boolean;
-  colorBy?: 'port' | 'weight';
 }
 
 export interface ShipSceneState {
@@ -25,6 +23,7 @@ export interface ShipSceneState {
   sampleMs: number;
   hullGeometry: BufferGeometry;
   deckYAt: (z: number) => number;
+  setLifted: ContainerShipAssets['setLifted'];
 }
 
 export const SAMPLE_SHIP_URL = 'https://lasanmarine.com/cong-cu/mo-phong-xep-do-tau-container/';
@@ -63,17 +62,30 @@ function buildMeta(assets: ContainerShipAssets): ShipModelMeta {
  * Dựng tàu mẫu SV Feeder 1200 một lần, lấy mẫu đám mây điểm đều trên vỏ trơn
  * mỗi khi mật độ/seed thay đổi (cho phân tích thuỷ tĩnh và lớp phủ điểm).
  */
-export function useShipPointCloud({ pointCount, seed, containers, hatchOpen, colorBy = 'port' }: ShipPointCloudParams): ShipSceneState {
+export function useShipPointCloud({ pointCount, seed }: ShipPointCloudParams): ShipSceneState {
   const assetsRef = useRef<ContainerShipAssets | null>(null);
   if (!assetsRef.current) {
     assetsRef.current = buildContainerShip();
   }
   const assets = assetsRef.current;
 
+  // Hàng và nắp hầm đi thẳng từ store vào cảnh 3D: cẩu hạ một container không phải vẽ lại trang.
   useEffect(() => {
-    assets.setContainers(containers, hatchOpen, colorBy);
-    assets.setHatchOpen(hatchOpen);
-  }, [assets, containers, hatchOpen, colorBy]);
+    let shown: StowageState | null = null;
+    const sync = () => {
+      const next = store.getState().stowage;
+      const previous = shown;
+      if (next === previous) return;
+      shown = next;
+      const cargoChanged = next.containers !== previous?.containers;
+      if (cargoChanged || next.colorBy !== previous?.colorBy) assets.setContainers(next.containers, next.colorBy);
+      if (cargoChanged || next.lift !== previous?.lift || next.hatchOpen !== previous?.hatchOpen) {
+        assets.setHatches(BAY_CENTERS.map((_, bay) => hatchClosed(next, bay)));
+      }
+    };
+    sync();
+    return store.subscribe(sync);
+  }, [assets]);
 
   useEffect(() => {
     const current = assets;
@@ -101,5 +113,6 @@ export function useShipPointCloud({ pointCount, seed, containers, hatchOpen, col
     sampleMs: sampled.sampleMs,
     hullGeometry: assets.hullGeometry,
     deckYAt: assets.deckYAt,
+    setLifted: assets.setLifted,
   };
 }

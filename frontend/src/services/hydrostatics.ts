@@ -17,7 +17,6 @@ export interface SectionTable {
   keel: number;
   deck: number;
   lengthAxis: 'x' | 'z';
-  centerU: number;
   centerV: number;
 }
 
@@ -146,13 +145,11 @@ export function buildSectionTable(positions: Float32Array, options: TableOptions
       keel: 0,
       deck: 0,
       lengthAxis: 'x',
-      centerU: 0,
       centerV: 0,
     };
   }
 
   const lengthAxis: 'x' | 'z' = maxX - minX >= maxZ - minZ ? 'x' : 'z';
-  const centerU = lengthAxis === 'x' ? (minX + maxX) / 2 : (minZ + maxZ) / 2;
   const centerV = lengthAxis === 'x' ? (minZ + maxZ) / 2 : (minX + maxX) / 2;
   const band = (maxY - minY) / slices;
 
@@ -181,7 +178,6 @@ export function buildSectionTable(positions: Float32Array, options: TableOptions
     keel: minY,
     deck: maxY,
     lengthAxis,
-    centerU,
     centerV,
   };
 }
@@ -194,7 +190,7 @@ export function evaluateHydrostatics(
   kg: number,
   density = waterDensity,
 ): HydrostaticsResult | null {
-  const { sections, band, keel, centerU } = table;
+  const { sections, band, keel } = table;
   if (sections.length === 0 || draft <= keel || band <= 0) return null;
 
   let volume = 0;
@@ -215,7 +211,8 @@ export function evaluateHydrostatics(
   if (volume <= 1e-6) return null;
 
   const kb = momentY / volume;
-  const lcb = momentU / volume - centerU;
+  // Gốc dọc là giữa Lpp (z = 0), không phải giữa bao hình vỏ: mũi nhô thêm 3,4 m nên hai điểm này lệch nhau 1,7 m.
+  const lcb = momentU / volume;
 
   // Nội suy mặt đường nước tại đúng mớn nước.
   let lower = sections[0];

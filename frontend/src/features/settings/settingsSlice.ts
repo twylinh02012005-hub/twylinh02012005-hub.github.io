@@ -1,5 +1,6 @@
 import { createSlice, type PayloadAction } from '@reduxjs/toolkit';
 import type { RootState } from '../../app/store';
+import { WATER_LEVEL_Y } from '../../services/shipConstants';
 
 export type Theme = 'dark' | 'light';
 export type ColorMode = 'height' | 'uniform';
@@ -14,6 +15,7 @@ export interface SettingsState {
   showPort: boolean;
   portAnimation: boolean;
   slices: number;
+  /** Mực nước trong cảnh 3D (m), không phải mớn của tàu. */
   draft: number;
   kg: number;
   showWaterline: boolean;
@@ -21,7 +23,7 @@ export interface SettingsState {
 }
 
 const initialState: SettingsState = {
-  theme: 'dark',
+  theme: 'light',
   pointCount: 90_000,
   pointSize: 0.3,
   colorMode: 'height',
@@ -30,7 +32,7 @@ const initialState: SettingsState = {
   showPort: true,
   portAnimation: true,
   slices: 64,
-  draft: 6.8,
+  draft: WATER_LEVEL_Y,
   kg: 7.2,
   showWaterline: false,
   autoRotate: false,

@@ -18,9 +18,16 @@ export function validateBayPlan(containers: CargoContainer[]): BayPlanIssue[] {
       issues.push({code, message, ids});
     }
   };
-  const at = (c: CargoContainer, tier: number) => containers.filter(x =>
-    x.bay === c.bay && x.row === c.row && x.zone === c.zone && x.tier === tier,
-  );
+  // Gom sẵn theo ô: dò cả danh sách cho từng container mất hơn nửa giây khi tàu đầy.
+  const slots = new Map<string, CargoContainer[]>();
+  const slotKey = (c: CargoContainer, tier: number) => `${c.zone}:${c.bay}:${c.row}:${tier}`;
+  for (const c of containers) {
+    const key = slotKey(c, c.tier);
+    const items = slots.get(key);
+    if (items) items.push(c);
+    else slots.set(key, [c]);
+  }
+  const at = (c: CargoContainer, tier: number) => slots.get(slotKey(c, tier)) ?? [];
 
   for (const c of containers) {
     const code = positionCode(c);

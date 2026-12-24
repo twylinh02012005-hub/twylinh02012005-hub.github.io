@@ -1,7 +1,10 @@
 import { useAppSelector } from '../../../app/hooks';
 import { selectShip } from '../../../features/ship/shipSlice';
-import { formatCompact, formatNumber } from '../../../utils/math';
+import { formatCompact } from '../../../utils/math';
+import { FEEDER_BEAM, FEEDER_DEPTH, FEEDER_LOA } from '../../../services/shipConstants';
 import { Katex } from '../../math/Katex';
+import { Num } from '../../math/Num';
+import { MathText } from '../../math/MathText';
 
 export function ModelWindow() {
   const ship = useAppSelector(selectShip);
@@ -18,23 +21,22 @@ export function ModelWindow() {
             <dd className="font-medium text-slate-800 dark:text-slate-100">{meta.name}</dd>
 
             <dt className="text-slate-500 dark:text-slate-400">Đa giác</dt>
-            <dd className="font-mono">{formatCompact(meta.triangles)} tam giác</dd>
+            <dd className="tabular-nums">{formatCompact(meta.triangles)} tam giác</dd>
 
             <dt className="text-slate-500 dark:text-slate-400">Đỉnh</dt>
-            <dd className="font-mono">{formatCompact(meta.vertices)}</dd>
+            <dd className="tabular-nums">{formatCompact(meta.vertices)}</dd>
 
-            <dt className="text-slate-500 dark:text-slate-400">Dài × rộng × cao</dt>
-            <dd className="font-mono">
-              {formatNumber(meta.bounds.max.x - meta.bounds.min.x, 1)} ×{' '}
-              {formatNumber(meta.bounds.max.z - meta.bounds.min.z, 1)} ×{' '}
-              {formatNumber(meta.bounds.max.y - meta.bounds.min.y, 1)} m
-            </dd>
+            <dt className="text-slate-500 dark:text-slate-400"><MathText>LOA × B × D</MathText></dt>
+            <dd className="tabular-nums">{FEEDER_LOA} × {FEEDER_BEAM} × {FEEDER_DEPTH} m</dd>
+
+            <dt className="text-slate-500 dark:text-slate-400">Chiều cao từ ki tới đỉnh cột</dt>
+            <dd className="tabular-nums"><Num value={meta.bounds.max.y} digits={1} unit="m" /></dd>
 
             <dt className="text-slate-500 dark:text-slate-400">Nguồn mẫu</dt>
             <dd>
               <a
                 className="text-cyan-600 underline-offset-2 hover:underline dark:text-cyan-400"
-                href="https://lasanmarine.com/cong-cu/mo-phong-xep-do-tau-container/"
+                href={meta.url}
                 target="_blank"
                 rel="noreferrer"
               >
@@ -58,7 +60,7 @@ export function ModelWindow() {
             </p>
             <p className="text-[11px] leading-relaxed">
               Tàu container SV Feeder 1200 dựng bằng thủ tục: vỏ trơn lofting (mặt cắt ngang nội
-              suy mượt theo từng trạm), hầm hàng có nắp, container 40 ft xếp 8 bay × 10 hàng ×
+              suy mượt theo từng trạm), hầm hàng có nắp, container 40 ft xếp 8 bay × 10 hàng (trong hầm 8 hàng) ×
               nhiều tầng với màu theo cảng dỡ. Đám mây điểm phân tích được lấy đều trên vỏ mới.
             </p>
           </div>

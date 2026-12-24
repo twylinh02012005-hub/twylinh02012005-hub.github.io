@@ -6,7 +6,7 @@ export function AboutWindow() {
       <p>
         <strong className="text-slate-800 dark:text-slate-100">Tính ổn định</strong> là bàn làm việc
         đám mây điểm cho phân tích thuỷ tĩnh tàu thuỷ. Toàn bộ tính toán chạy trong trình duyệt,
-        không cần backend.
+        không cần máy chủ.
       </p>
 
       <ul className="space-y-1.5">
@@ -19,12 +19,12 @@ export function AboutWindow() {
           trạng thái cài đặt, mô hình, kết quả, cửa sổ
         </li>
         <li>
-          <span className="font-medium text-slate-800 dark:text-slate-100">Three.js</span> · một
-          canvas, render theo nhu cầu, dọn tài nguyên GPU
+          <span className="font-medium text-slate-800 dark:text-slate-100">Three.js</span> · dựng
+          cảnh 3D, chỉ vẽ lại khi có thay đổi
         </li>
         <li>
           <span className="font-medium text-slate-800 dark:text-slate-100">Tailwind CSS</span> ·
-          token giao diện dùng chung
+          màu sắc và bố cục dùng chung
         </li>
         <li>
           <span className="font-medium text-slate-800 dark:text-slate-100">KaTeX</span> · công thức
@@ -42,9 +42,9 @@ export function AboutWindow() {
       </div>
 
       <p className="text-[11px] text-slate-500 dark:text-slate-400">
-        Tàu mẫu SV Feeder 1200 (theo Lasan Marine): vỏ trơn dựng bằng lofting trong Three.js,
-        container xếp theo bay/hàng/tầng, màu theo cảng dỡ, tàu neo dọc cầu cảng với cẩu giàn
-        STS vàng xếp dỡ container.
+        Tàu mẫu SV Feeder 1200 (theo Lasan Marine): vỏ trơn dựng qua các mặt cắt ngang,
+        container xếp theo bay/hàng/tầng, màu theo cảng dỡ, tàu neo dọc cầu cảng với cẩu bờ
+        màu vàng xếp dỡ container.
       </p>
     </div>
   );

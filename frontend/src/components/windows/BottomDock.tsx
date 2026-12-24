@@ -1,15 +1,23 @@
-import { useEffect, useRef, useState, type PointerEvent as ReactPointerEvent, type ReactNode } from 'react';
-import { useAppDispatch, useAppSelector } from '../../app/hooks';
-import { selectStowage, setCargoOptions, setFocusedBay, setPlanMode } from '../../features/stowage/stowageSlice';
+import { lazy, memo, useEffect, useRef, type PointerEvent as ReactPointerEvent, type ReactNode } from 'react';
+import { Maximize2, Minimize2 } from 'lucide-react';
+import { useAppDispatch } from '../../app/hooks';
+import { useCalmStowage } from '../../hooks/useCalmStowage';
+import { setCargoOptions, setFocusedBay, setPlanMode } from '../../features/stowage/stowageSlice';
+import { useUi, type DockTab } from '../../features/ui/uiSlice';
 import { BAY_CENTERS } from '../../services/stowage';
 import { bayCode } from '../../services/autoStow';
 import { BayDiagram } from './BayDiagram';
-import { LongitudinalStrengthWindow } from './settings/LongitudinalStrengthWindow';
-import { OperationLogWindow } from './settings/OperationLogWindow';
-import { StabilityCalcWindow } from './settings/StabilityCalcWindow';
-import { TankTableWindow } from './settings/TankTableWindow';
+import { WorkPlanTable } from './WorkPlanTable';
+import { LazyBoundary } from '../ui/LazyBoundary';
 
-const TABS = [
+// Mỗi tab chỉ tải mã khi được mở.
+const CalcStepsWindow = lazy(() => import('./settings/CalcStepsWindow').then((m) => ({ default: m.CalcStepsWindow })));
+const LongitudinalStrengthWindow = lazy(() => import('./settings/LongitudinalStrengthWindow').then((m) => ({ default: m.LongitudinalStrengthWindow })));
+const OperationLogWindow = lazy(() => import('./settings/OperationLogWindow').then((m) => ({ default: m.OperationLogWindow })));
+const StabilityCalcWindow = lazy(() => import('./settings/StabilityCalcWindow').then((m) => ({ default: m.StabilityCalcWindow })));
+const TankTableWindow = lazy(() => import('./settings/TankTableWindow').then((m) => ({ default: m.TankTableWindow })));
+
+const TABS: readonly { id: DockTab; label: string }[] = [
   { id: 'bay', label: 'Sơ đồ bay' },
   { id: 'gz', label: 'Đường cong GZ' },
   { id: 'weather', label: 'Tiêu chuẩn thời tiết' },
@@ -18,28 +26,37 @@ const TABS = [
   { id: 'calc', label: 'Cách tính' },
   { id: 'log', label: 'Nhật ký' },
   { id: 'lesson', label: 'Dữ liệu' },
-] as const;
+];
 
-type TabId = (typeof TABS)[number]['id'];
-
-/** `floating`: hiển thị trong khung nổi (cao theo khung chứa). `leading`: phần tử đặt đầu thanh tab, vd. nút đóng. */
-export function BottomDock({ floating = false, leading }: { floating?: boolean; leading?: ReactNode } = {}) {
+/** `floating`: hiển thị trong khung nổi (cao theo nội dung, không vượt khung chứa). `leading`: phần tử đặt đầu thanh tab, vd. nút đóng. */
+export const BottomDock = memo(function BottomDock({ floating = false, leading }: { floating?: boolean; leading?: ReactNode } = {}) {
   const dispatch = useAppDispatch();
-  const [tab, setTab] = useState<TabId>('bay');
-  const [selectedBay, setSelectedBay] = useState(BAY_CENTERS.length - 1);
-  const stowage = useAppSelector(selectStowage);
+  const [tab, setTab] = useUi('dockTab');
+  const [selectedBay, setSelectedBay] = useUi('dockBay');
+  const [bayView, setBayView] = useUi('bayView');
+  const showBay = (bay: number) => { setSelectedBay(bay); setBayView('diagram'); dispatch(setFocusedBay(bay)); };
+  const stowage = useCalmStowage();
   const bowToStern = BAY_CENTERS.map((_, bay) => bay).reverse();
-  const [expanded,setExpanded] = useState(false);
+  const [expanded, setExpanded] = useUi('dockExpanded');
   const focused = stowage.containers.find(c => c.id === stowage.selectedId)
     ?? stowage.lift?.queue.find(c => c.id === stowage.selectedId);
   const focusBay = focused?.bay;
   useEffect(() => {
     if (focusBay !== undefined) setSelectedBay(focusBay);
-  }, [stowage.selectedId, focusBay]);
+  }, [stowage.selectedId, focusBay, setSelectedBay]);
+
+  // Phóng to phủ cả cửa sổ; Esc để trở lại.
+  const [full, setFull] = useUi('dockFull');
+  useEffect(() => {
+    if (!full) return;
+    const onKey = (event: KeyboardEvent) => { if (event.key === 'Escape') setFull(false); };
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, [full, setFull]);
 
   // Kéo mép trên để đổi chiều cao khung (null = chiều cao mặc định theo tab).
   const sectionRef = useRef<HTMLElement>(null);
-  const [customHeight, setCustomHeight] = useState<number | null>(null);
+  const [customHeight, setCustomHeight] = useUi('dockHeight');
   const drag = useRef<{ startY: number; startHeight: number } | null>(null);
   const onResizeStart = (event: ReactPointerEvent<HTMLDivElement>) => {
     if (!sectionRef.current) return;
@@ -55,11 +72,11 @@ export function BottomDock({ floating = false, leading }: { floating?: boolean; 
   };
   const onResizeEnd = () => { drag.current = null; };
 
-  const defaultHeight = tab === "bay" ? (expanded ? "min(64vh, 510px)" : "clamp(215px, 39vh, 425px)") : (tab === 'gz' || tab === 'weather' ? "clamp(240px,32vh,360px)" : "clamp(180px,34vh,380px)");
+  const defaultHeight = tab === "tank" ? "min(62vh, 520px)" : tab === "bay" ? (expanded ? "min(62vh, 455px)" : "clamp(215px, 39vh, 425px)") : (tab === 'strength' ? "min(62vh, 465px)" : tab === 'gz' || tab === 'weather' ? "min(62vh, 420px)" : "clamp(180px,34vh,380px)");
 
   return (
-    <section ref={sectionRef} style={floating ? {height: '100%'} : {height: customHeight ?? defaultHeight}} className={floating ? 'flex min-h-0 flex-row' : 'relative flex shrink-0 flex-col border-t border-slate-200 bg-white/95 dark:border-white/10 dark:bg-slate-950/95'}>
-      {!floating && (
+    <section ref={sectionRef} style={floating || full ? undefined : {height: customHeight ?? defaultHeight}} className={floating ? 'flex min-h-0 flex-row [--dock-pad:24px]' : full ? 'fixed inset-0 z-50 flex flex-col bg-white dark:bg-slate-950' : 'relative flex shrink-0 flex-col border-t border-slate-200 bg-white/95 dark:border-white/10 dark:bg-slate-950/95'}>
+      {!floating && !full && (
         <div
           role="separator"
           aria-orientation="horizontal"
@@ -96,7 +113,8 @@ export function BottomDock({ floating = false, leading }: { floating?: boolean; 
           ))}
         </nav>
       ) : (
-      <div className="flex shrink-0 items-center gap-1 overflow-x-auto border-b border-slate-200 px-3 dark:border-white/10">
+      <div className="flex shrink-0 items-center border-b border-slate-200 px-3 dark:border-white/10">
+        <div className="flex min-w-0 flex-1 gap-1 overflow-x-auto [scrollbar-width:thin]">
         {TABS.map((item) => (
           <button
             key={item.id}
@@ -111,9 +129,20 @@ export function BottomDock({ floating = false, leading }: { floating?: boolean; 
             {item.label}
           </button>
         ))}
+        </div>
+        <button
+          type="button"
+          onClick={() => setFull(!full)}
+          aria-label={full ? 'Thu nhỏ bảng' : 'Phóng to bảng toàn màn hình'}
+          title={full ? 'Thu nhỏ bảng (Esc)' : 'Phóng to bảng toàn màn hình'}
+          className="shrink-0 rounded-md p-2 text-slate-500 hover:bg-slate-100 hover:text-slate-800 dark:text-slate-400 dark:hover:bg-slate-800 dark:hover:text-slate-100"
+        >
+          {full ? <Minimize2 className="size-4" /> : <Maximize2 className="size-4" />}
+        </button>
       </div>
       )}
-      <div className="min-h-0 flex-1 overflow-auto p-3">
+      <div className="min-h-0 flex-1 overflow-auto p-3" style={tab === 'bay' && !floating ? {containerType: 'size'} : undefined}>
+        <LazyBoundary>
         {tab === 'bay' ? (
           <div className="space-y-2">
             <div className="flex flex-wrap items-center gap-1.5">
@@ -134,16 +163,16 @@ export function BottomDock({ floating = false, leading }: { floating?: boolean; 
               {([20,40] as const).map(feet=><button key={feet} type="button" aria-pressed={stowage.feet===feet}
                 className="rounded border border-slate-500/30 px-2 py-1 text-xs aria-pressed:bg-cyan-600 aria-pressed:text-white"
                 onClick={()=>dispatch(setCargoOptions({feet}))}>{feet} ft</button>)}
-              <span className="ml-2 border-l border-slate-500/30 pl-3 text-xs text-slate-500 dark:text-slate-300">Bay 40 feet (mũi → lái)</span>
+              <span className="ml-2 border-l border-slate-500/30 pl-3 text-xs text-slate-500 dark:text-slate-300">Bay (mũi → lái)</span>
               {bowToStern.map((bay) => (
                 <button
                   key={bay}
                   type="button"
                   title={`Bay ${bayCode(bay)} (40 ft)`}
-                  aria-pressed={selectedBay===bay}
-                  onClick={() => { setSelectedBay(bay); dispatch(setFocusedBay(bay)); }}
-                  className={`rounded-md border px-2.5 py-1 font-mono text-[11px] ${
-                    bay === selectedBay
+                  aria-pressed={bayView === 'diagram' && selectedBay === bay}
+                  onClick={() => showBay(bay)}
+                  className={`rounded-md border px-2.5 py-1 tabular-nums text-[11px] ${
+                    bayView === 'diagram' && bay === selectedBay
                       ? 'border-amber-500 bg-amber-400 font-semibold text-slate-900'
                       : 'border-slate-300 bg-slate-100 text-slate-600 dark:border-white/10 dark:bg-slate-800 dark:text-slate-300'
                   }`}
@@ -151,26 +180,29 @@ export function BottomDock({ floating = false, leading }: { floating?: boolean; 
                   {bayCode(bay)}
                 </button>
               ))}
-              <button className="ml-auto text-xs text-cyan-600 dark:text-cyan-300" onClick={()=>{ setExpanded(!expanded); setCustomHeight(null); }}>{expanded?'Thu gọn':'Mở rộng'}</button>
+              <button type="button" aria-pressed={bayView === 'work'} onClick={() => setBayView(bayView === 'work' ? 'diagram' : 'work')}
+                className="ml-2 rounded-md border border-slate-300 px-2.5 py-1 text-[11px] text-slate-600 aria-pressed:border-sky-500 aria-pressed:bg-sky-500/10 aria-pressed:text-sky-700 dark:border-white/10 dark:text-slate-300 dark:aria-pressed:text-sky-300" title="Trình tự xếp dỡ theo từng bay">Trình tự</button>
+              {!full && !floating && <button className="ml-auto text-xs text-cyan-600 dark:text-cyan-300" onClick={()=>{ setExpanded(!expanded); setCustomHeight(null); }}>{expanded?'Thu gọn':'Mở rộng'}</button>}
             </div>
-            <BayDiagram bay={selectedBay} />
+            {bayView === 'work' ? <WorkPlanTable onPickBay={showBay} /> : <BayDiagram bay={selectedBay} large={full} />}
           </div>
         ) : tab === 'gz' ? (
-          <StabilityCalcWindow key="gz-view" initialTab="gz" />
+          <StabilityCalcWindow key="gz-view" initialTab="gz" stacked={floating} />
         ) : tab === 'weather' ? (
-          <StabilityCalcWindow key="weather-view" initialTab="weather" />
+          <StabilityCalcWindow key="weather-view" initialTab="weather" stacked={floating} />
         ) : tab === 'strength' ? (
-          <LongitudinalStrengthWindow />
+          <LongitudinalStrengthWindow stacked={floating} />
         ) : tab === 'tank' ? (
           <TankTableWindow />
         ) : tab === 'calc' ? (
-          <div aria-label="Cách tính trống" className="min-h-full" />
+          <CalcStepsWindow />
         ) : tab === 'log' ? (
           <OperationLogWindow />
         ) : (
           <StabilityCalcWindow key="data-view" initialTab="weights" />
         )}
+        </LazyBoundary>
       </div>
     </section>
   );
-}
+});

@@ -225,10 +225,16 @@ export function ballastFills(fraction: number): Record<string, number> {
   return fills;
 }
 
+/** Tỷ lệ nước dằn trên tổng dung tích ứng với mức đầy từng két. */
+export function ballastFraction(fills: Record<string, number>): number {
+  return TANKS.filter((t) => t.group === 'Nước dằn')
+    .reduce((sum, t) => sum + t.capacity * (fills[t.id] ?? 0), 0) / totalCapacity('Nước dằn');
+}
+
 /** Khi kéo thanh tổng dằn, chia lượng thay đổi theo thể tích còn trống hoặc đang có. */
 export function adjustBallast(fills: Record<string, number>, target: number) {
   const tanks = TANKS.filter(t => t.group === 'Nước dằn');
-  const current = tanks.reduce((sum,t)=>sum + t.capacity*fills[t.id],0) / totalCapacity('Nước dằn');
+  const current = ballastFraction(fills);
   const next = {...fills};
   if (Math.abs(target-current) < 1e-9) return next;
   for (const {id} of tanks) {

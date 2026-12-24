@@ -1,48 +1,29 @@
-import type { ComponentType } from 'react';
+import { lazy, type ComponentType } from 'react';
 import type { WindowId } from '../../features/windows/windowCatalog';
-import { AboutWindow } from './settings/AboutWindow';
-import { AlgorithmWindow } from './settings/AlgorithmWindow';
-import { AppearanceWindow } from './settings/AppearanceWindow';
-import { GeneralArrangementWindow } from './settings/GeneralArrangementWindow';
-import { HydroTableInterpWindow } from './settings/HydroTableInterpWindow';
-import { HydroTableWindow } from './settings/HydroTableWindow';
-import { KnCurveWindow } from './settings/KnCurveWindow';
-import { KnTableWindow } from './settings/KnTableWindow';
-import { LoadingStabilityWindow } from './settings/LoadingStabilityWindow';
-import { ModelWindow } from './settings/ModelWindow';
-import { ParametersWindow } from './settings/ParametersWindow';
-import { PointCloudWindow } from './settings/PointCloudWindow';
-import { ShipParticularsWindow } from './settings/ShipParticularsWindow';
-import { StowagePlanWindow } from './settings/StowagePlanWindow';
-import { TankTableWindow } from './settings/TankTableWindow';
-import { ContainerYardWindow } from './settings/ContainerYardWindow';
-import { DossierHubWindow, SettingsHubWindow } from './settings/SettingsHubWindow';
-import { AutoStowWindow } from './settings/AutoStowWindow';
-import { BayPlanWindow } from './settings/BayPlanWindow';
-import { OperationImpactWindow } from './settings/OperationImpactWindow';
-import { StabilityCalcWindow } from './settings/StabilityCalcWindow';
 
+/** Mã của mỗi cửa sổ chỉ được tải khi cửa sổ đó mở lần đầu. */
 export const windowRegistry: Record<WindowId, ComponentType> = {
-  appearance: AppearanceWindow,
-  pointCloud: PointCloudWindow,
-  algorithm: AlgorithmWindow,
-  model: ModelWindow,
-  parameters: ParametersWindow,
-  about: AboutWindow,
-  hydroTable: HydroTableWindow,
-  knCurve: KnCurveWindow,
-  generalArrangement: GeneralArrangementWindow,
-  tankTable: TankTableWindow,
-  stowagePlan: StowagePlanWindow,
-  loadingStability: LoadingStabilityWindow,
-  shipParticulars: ShipParticularsWindow,
-  hydroInterp: HydroTableInterpWindow,
-  knTable: KnTableWindow,
-  containerYard: ContainerYardWindow,
-  bayPlan: BayPlanWindow,
-  autoStow: AutoStowWindow,
-  stabilityCalc: StabilityCalcWindow,
-  operationImpact: OperationImpactWindow,
-  settingsHub: SettingsHubWindow,
-  dossierHub: DossierHubWindow,
+  appearance: lazy(() => import('./settings/AppearanceWindow').then((m) => ({ default: m.AppearanceWindow }))),
+  pointCloud: lazy(() => import('./settings/PointCloudWindow').then((m) => ({ default: m.PointCloudWindow }))),
+  algorithm: lazy(() => import('./settings/AlgorithmWindow').then((m) => ({ default: m.AlgorithmWindow }))),
+  model: lazy(() => import('./settings/ModelWindow').then((m) => ({ default: m.ModelWindow }))),
+  parameters: lazy(() => import('./settings/ParametersWindow').then((m) => ({ default: m.ParametersWindow }))),
+  about: lazy(() => import('./settings/AboutWindow').then((m) => ({ default: m.AboutWindow }))),
+  hydroTable: lazy(() => import('./settings/HydroTableWindow').then((m) => ({ default: m.HydroTableWindow }))),
+  knCurve: lazy(() => import('./settings/KnCurveWindow').then((m) => ({ default: m.KnCurveWindow }))),
+  generalArrangement: lazy(() => import('./settings/GeneralArrangementWindow').then((m) => ({ default: m.GeneralArrangementWindow }))),
+  tankTable: lazy(() => import('./settings/TankTableWindow').then((m) => ({ default: m.TankTableWindow }))),
+  stowagePlan: lazy(() => import('./settings/StowagePlanWindow').then((m) => ({ default: m.StowagePlanWindow }))),
+  loadingStability: lazy(() => import('./settings/LoadingStabilityWindow').then((m) => ({ default: m.LoadingStabilityWindow }))),
+  shipParticulars: lazy(() => import('./settings/ShipParticularsWindow').then((m) => ({ default: m.ShipParticularsWindow }))),
+  hydroInterp: lazy(() => import('./settings/HydroTableInterpWindow').then((m) => ({ default: m.HydroTableInterpWindow }))),
+  knTable: lazy(() => import('./settings/KnTableWindow').then((m) => ({ default: m.KnTableWindow }))),
+  containerYard: lazy(() => import('./settings/ContainerYardWindow').then((m) => ({ default: m.ContainerYardWindow }))),
+  bayPlan: lazy(() => import('./settings/BayPlanWindow').then((m) => ({ default: m.BayPlanWindow }))),
+  autoStow: lazy(() => import('./settings/AutoStowWindow').then((m) => ({ default: m.AutoStowWindow }))),
+  stabilityCalc: lazy(() => import('./settings/StabilityCalcWindow').then((m) => ({ default: m.StabilityCalcWindow }))),
+  operationImpact: lazy(() => import('./settings/OperationImpactWindow').then((m) => ({ default: m.OperationImpactWindow }))),
+  settingsHub: lazy(() => import('./settings/SettingsHubWindow').then((m) => ({ default: m.SettingsHubWindow }))),
+  dossierHub: lazy(() => import('./settings/SettingsHubWindow').then((m) => ({ default: m.DossierHubWindow }))),
+  report: lazy(() => import('./settings/ReportWindow').then((m) => ({ default: m.ReportWindow }))),
 };

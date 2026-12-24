@@ -1,5 +1,8 @@
 import { useMemo, useRef, useState } from 'react';
-import { formatNumber } from '../../utils/math';
+import { formatFixed, niceStep } from '../../utils/math';
+import { Num } from '../math/Num';
+import { MathText } from '../math/MathText';
+import { SvgMath } from '../math/SvgMath';
 
 export interface ChartLine {
   label: string;
@@ -39,14 +42,7 @@ export interface GzChartProps {
 }
 
 const W = 560;
-const PAD = { left: 44, right: 14, top: 14, bottom: 28 };
-
-function niceStep(span: number): number {
-  const raw = span / 5;
-  const mag = 10 ** Math.floor(Math.log10(raw));
-  const n = raw / mag;
-  return (n < 1.5 ? 1 : n < 3 ? 2 : n < 7 ? 5 : 10) * mag;
-}
+const PAD = { left: 44, right: 14, top: 14, bottom: 33 };
 
 /** Đồ thị đường cong ổn định GZ(φ) với vùng diện tích, đường dóng và chú giải. */
 export function GzChart({
@@ -145,9 +141,9 @@ export function GzChart({
               strokeWidth={Math.abs(v) < 1e-9 ? 1.2 : 0.5}
               className={Math.abs(v) < 1e-9 ? 'text-slate-400 dark:text-slate-500' : 'text-slate-200 dark:text-slate-800'}
             />
-            <text x={PAD.left - 6} y={scale.y(v) + 3} textAnchor="end" fontSize="10" fill="currentColor" className="text-slate-500 dark:text-slate-400">
-              {formatNumber(v, scale.step < 0.1 ? 2 : 1)}
-            </text>
+            <SvgMath x={PAD.left - 6} y={scale.y(v) + 3} anchor="end" className="text-slate-500 dark:text-slate-400">
+              {formatFixed(v, scale.step < 0.1 ? 2 : 1)}
+            </SvgMath>
           </g>
         ))}
         {scale.xTicks.map((a) => (
@@ -161,17 +157,13 @@ export function GzChart({
               strokeWidth="0.5"
               className="text-slate-200 dark:text-slate-800"
             />
-            <text x={scale.x(a)} y={H - 10} textAnchor="middle" fontSize="10" fill="currentColor" className="text-slate-500 dark:text-slate-400">
-              {a}°
-            </text>
+            <SvgMath x={scale.x(a)} y={H - 19} anchor="middle" className="text-slate-500 dark:text-slate-400">
+              {`${formatFixed(a, 0)}°`}
+            </SvgMath>
           </g>
         ))}
-        <text x={W - PAD.right} y={H - 0} textAnchor="end" fontSize="9" fill="currentColor" className="text-slate-400">
-          góc nghiêng φ
-        </text>
-        <text x={4} y={PAD.top - 2} fontSize="9" fill="currentColor" className="text-slate-400">
-          m
-        </text>
+        <SvgMath x={W - PAD.right} y={H - 5} anchor="end" fontSize={9} className="text-slate-400">góc nghiêng φ</SvgMath>
+        <SvgMath x={4} y={PAD.top - 2} fontSize={9} className="text-slate-400">m</SvgMath>
 
         {areas.map((area) => (
           <path key={area.label} d={areaPath(area)} fill={area.color} fillOpacity={0.22} stroke="none" />
@@ -188,9 +180,9 @@ export function GzChart({
               strokeWidth="0.8"
               className="text-slate-400 dark:text-slate-500"
             />
-            <text x={scale.x(v.angle) + 3} y={PAD.top + 9} fontSize="9" fill="currentColor" className="text-slate-500 dark:text-slate-400">
+            <SvgMath x={scale.x(v.angle) + 3} y={PAD.top + 9} fontSize={9} className="text-slate-500 dark:text-slate-400">
               {v.label}
-            </text>
+            </SvgMath>
           </g>
         ))}
         {lines.map((line) => (
@@ -207,9 +199,9 @@ export function GzChart({
         {markers.map((m) => (
           <g key={m.label}>
             <circle cx={scale.x(m.angle)} cy={scale.y(m.value)} r="4" fill="currentColor" stroke="white" strokeWidth="2" className="text-slate-700 dark:text-slate-200" />
-            <text x={scale.x(m.angle) + 6} y={scale.y(m.value) - 6} fontSize="10" fill="currentColor" className="text-slate-600 dark:text-slate-300">
+            <SvgMath x={scale.x(m.angle) + 6} y={scale.y(m.value) - 6} className="text-slate-600 dark:text-slate-300">
               {m.label}
-            </text>
+            </SvgMath>
           </g>
         ))}
         {hover !== null && (
@@ -225,25 +217,25 @@ export function GzChart({
         )}
       </svg>
 
-      <div className="flex min-h-[20px] flex-wrap items-center gap-x-3 gap-y-1 text-[11px] text-slate-600 dark:text-slate-300">
+      <div className="flex min-h-[20px] flex-wrap items-center gap-x-3 gap-y-1 text-[13.2px] text-slate-600 dark:text-slate-300">
         {lines.map((line) => (
           <span key={line.label} className="inline-flex items-center gap-1.5">
             <svg width="18" height="6" aria-hidden>
               <line x1="0" x2="18" y1="3" y2="3" stroke={line.color} strokeWidth="2" strokeDasharray={line.dashed ? '5 3' : undefined} />
             </svg>
-            {line.label}
+            <MathText>{line.label}</MathText>
             {hover !== null && hover >= (line.from ?? xMin) && hover <= (line.to ?? xMax) && (
-              <b className="font-mono tabular-nums">= {formatNumber(line.fn(hover), 3)}</b>
+              <b className="tabular-nums">= <Num value={line.fn(hover)} digits={3} /></b>
             )}
           </span>
         ))}
         {areas.map((area) => (
           <span key={area.label} className="inline-flex items-center gap-1.5">
             <span className="h-2.5 w-3.5 rounded-sm" style={{ backgroundColor: area.color, opacity: 0.45 }} />
-            {area.label}
+            <MathText>{area.label}</MathText>
           </span>
         ))}
-        {hover !== null && <span className="ml-auto font-mono tabular-nums">φ = {formatNumber(hover, 1)}°</span>}
+        {hover !== null && <span className="ml-auto tabular-nums"><MathText>φ =</MathText> <Num value={hover} digits={1} unit="°" /></span>}
       </div>
     </div>
   );

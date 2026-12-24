@@ -10,12 +10,14 @@ import type { HydrostaticRow, KnPoint } from '../types/ship';
 /**
  * Tính đường cong KN bằng cách quay các mặt cắt ngang của thân tàu
  * quanh trục dọc và tìm mặt nước sao cho thể tích ngập bằng thể tích
- * mục tiêu (bisection), rồi suy ra toạ độ tâm nổi → KN.
+ * mục tiêu (dây cung Illinois), rồi suy ra toạ độ tâm nổi → KN.
  */
 
 export interface StationPolygons {
   polygons: Point2[][];
   du: number;
+  /** Toạ độ z của mép lái mặt cắt đầu tiên. */
+  start: number;
 }
 
 export const KN_ANGLES = Array.from({ length: 17 }, (_, i) => i * 5);
@@ -45,10 +47,10 @@ export function buildStationPolygons(
     if (points.length < 3) return [] as Point2[];
     return convexHull(points);
   });
-  return { polygons, du };
+  return { polygons, du, start: minZ };
 }
 
-function clipBelow(polygon: Point2[], h: number): Point2[] {
+export function clipBelow(polygon: Point2[], h: number): Point2[] {
   if (polygon.length === 0) return [];
   const out: Point2[] = [];
   const n = polygon.length;
@@ -71,14 +73,75 @@ function clipBelow(polygon: Point2[], h: number): Point2[] {
   return out;
 }
 
+/** Diện tích phần đa giác nằm dưới cao độ h, bằng polygonProperties(clipBelow(...)).area nhưng không tạo mảng tạm. */
+export function areaBelow(polygon: Point2[], h: number): number {
+  const n = polygon.length;
+  if (n < 3) return 0;
+  let sum = 0;
+  let count = 0;
+  let x0 = 0, y0 = 0, px = 0, py = 0;
+  const add = (x: number, y: number) => {
+    if (count === 0) { x0 = x; y0 = y; } else sum += px * y - x * py;
+    px = x; py = y; count += 1;
+  };
+  let [ax, ay] = polygon[n - 1];
+  for (let i = 0; i < n; i += 1) {
+    const bx = polygon[i][0];
+    const by = polygon[i][1];
+    if ((by <= h) !== (ay <= h)) add(ax + ((h - ay) / (by - ay)) * (bx - ax), h);
+    if (by <= h) add(bx, by);
+    ax = bx; ay = by;
+  }
+  return count < 3 ? 0 : Math.abs(sum + px * y0 - x0 * py) / 2;
+}
+
 function submergedVolume(polygons: Point2[][], du: number, h: number): number {
   let volume = 0;
   for (const polygon of polygons) {
     if (polygon.length < 3) continue;
-    volume += polygonProperties(clipBelow(polygon, h)).area * du;
+    volume += areaBelow(polygon, h) * du;
   }
   return volume;
 }
+
+/**
+ * Cao độ mặt nước để thể tích ngập bằng `target`. Thể tích tăng đều theo cao độ nên dây cung Illinois
+ * hội tụ sau khoảng 6 lần tính; không hội tụ thì chia đôi trên khoảng còn lại.
+ */
+export function waterlineHeight(polygons: Point2[][], du: number, target: number, lo: number, hi: number): number {
+  let fLo = submergedVolume(polygons, du, lo) - target;
+  let fHi = submergedVolume(polygons, du, hi) - target;
+  if (fLo >= 0) return lo;
+  if (fHi <= 0) return hi;
+  let previous = Infinity;
+  let side = 0;
+  for (let i = 0; i < 30; i += 1) {
+    const h = (lo * fHi - hi * fLo) / (fHi - fLo);
+    const f = submergedVolume(polygons, du, h) - target;
+    if (Math.abs(f) < 1e-6 || Math.abs(h - previous) < 1e-9) return h;
+    previous = h;
+    if (f < 0) {
+      lo = h;
+      fLo = f;
+      if (side < 0) fHi /= 2;
+      side = -1;
+    } else {
+      hi = h;
+      fHi = f;
+      if (side > 0) fLo /= 2;
+      side = 1;
+    }
+  }
+  while (hi - lo > 1e-7) {
+    const mid = (lo + hi) / 2;
+    if (submergedVolume(polygons, du, mid) < target) lo = mid;
+    else hi = mid;
+  }
+  return (lo + hi) / 2;
+}
+
+// Vài kết quả gần nhất: khi cẩu đặt hàng liên tục, React bỏ dở lượt vẽ rồi gọi lại với cùng đầu vào.
+const recent: { stations: StationPolygons; volume: number; kg: number; angles: number[]; points: KnPoint[] }[] = [];
 
 export function computeKnCurve(
   stations: StationPolygons,
@@ -86,6 +149,15 @@ export function computeKnCurve(
   kg: number,
   angles: number[] = KN_ANGLES,
 ): KnPoint[] {
+  const hit = recent.find((e) => e.stations === stations && e.volume === targetVolume && e.kg === kg && e.angles === angles);
+  if (hit) return hit.points;
+  const points = knCurve(stations, targetVolume, kg, angles);
+  recent.unshift({ stations, volume: targetVolume, kg, angles, points });
+  recent.length = Math.min(recent.length, 6);
+  return points;
+}
+
+function knCurve(stations: StationPolygons, targetVolume: number, kg: number, angles: number[]): KnPoint[] {
   const { polygons, du } = stations;
   const results: KnPoint[] = [];
 
@@ -115,12 +187,7 @@ export function computeKnCurve(
       continue;
     }
 
-    for (let iter = 0; iter < 42; iter += 1) {
-      const mid = (lo + hi) / 2;
-      if (submergedVolume(rotated, du, mid) < targetVolume) lo = mid;
-      else hi = mid;
-    }
-    const h = (lo + hi) / 2;
+    const h = waterlineHeight(rotated, du, targetVolume, lo, hi);
 
     let volume = 0;
     let momentV = 0;
@@ -151,8 +218,9 @@ export function computeKnCurve(
   return results;
 }
 
+/** Tâm mặt đường nước, tính từ giữa Lpp (dương về mũi). */
 export function lcfAt(table: SectionTable, draft: number): number {
-  const { sections, centerU } = table;
+  const { sections } = table;
   let lower = sections[0];
   let upper = sections[sections.length - 1];
   for (let i = 0; i < sections.length - 1; i += 1) {
@@ -164,7 +232,7 @@ export function lcfAt(table: SectionTable, draft: number): number {
   }
   const span = upper.y - lower.y;
   const t = span > 1e-9 ? Math.min(Math.max((draft - lower.y) / span, 0), 1) : 0;
-  return lower.cu + (upper.cu - lower.cu) * t - centerU;
+  return lower.cu + (upper.cu - lower.cu) * t;
 }
 
 export function hydrostaticRows(

@@ -1,5 +1,3 @@
-import { mulberry32 } from '../utils/math';
-
 /**
  * Kế hoạch xếp hàng (stowage) của tàu mẫu: lưới bay × hàng × tầng trên boong
  * và trong hầm, màu theo cảng dỡ. Hai hầm giữa để mở nắp (nhìn thấy hàng
@@ -22,21 +20,21 @@ export const PORTS: PortInfo[] = [
   {
     id: 'danang',
     name: 'Đà Nẵng',
-    color: '#2f6da3',
+    color: '#3e8ed0',
     dischargeOrder: 1,
     palette: ['#2f6da3', '#35618e', '#4a7fb0', '#2b5f8f'],
   },
   {
     id: 'haiphong',
     name: 'Hải Phòng',
-    color: '#c97e2c',
+    color: '#e2a33b',
     dischargeOrder: 2,
     palette: ['#c97e2c', '#d18a3a', '#b56a24', '#cd8534'],
   },
   {
     id: 'hongkong',
     name: 'Hồng Kông',
-    color: '#3e7d4f',
+    color: '#5baa7c',
     dischargeOrder: 3,
     palette: ['#3e7d4f', '#4a8a5c', '#35704a', '#437f52'],
   },
@@ -49,6 +47,13 @@ export const PORTS: PortInfo[] = [
   },
 ];
 
+/** Màu container trên hình vẽ phẳng: mỗi cảng một màu đều để thấy rõ từng lớp hàng. Mô hình 3D đổi sắc nhẹ giữa các container. */
+export const planColor = (container: Pick<CargoContainer, 'port' | 'shade' | 'weight'>, mode: 'port' | 'weight' = 'port'): string =>
+  mode === 'port' ? (PORTS.find((p) => p.id === container.port) ?? PORTS[3]).color : containerColor(container, mode);
+
+/** Thứ tự dỡ theo tuyến: cảng ghé trước xếp ở trên, cảng ghé sau xếp ở dưới. */
+export const ROUTE = PORTS.filter((p) => p.id !== 'other').sort((a, b) => a.dischargeOrder - b.dischargeOrder).map((p) => p.name).join(' → ');
+
 /** Màu container theo cảng dỡ hoặc theo khối lượng (xanh nhạt → đỏ đậm). */
 export function containerColor(
   container: Pick<CargoContainer, 'port' | 'shade' | 'weight'>,
@@ -59,7 +64,8 @@ export function containerColor(
     return info.palette[container.shade % info.palette.length];
   }
   const t = Math.max(0, Math.min(1, (container.weight - 4) / 26));
-  return `hsl(${Math.round(200 - 200 * t)} 62% ${Math.round(66 - 20 * t)}%)`;
+  // Three.js chỉ đọc được dạng có dấu phẩy.
+  return `hsl(${Math.round(200 - 200 * t)}, 62%, ${Math.round(66 - 20 * t)}%)`;
 }
 
 export type BayHalf = 'bow' | 'stern';
@@ -90,6 +96,8 @@ export const MAX_DECK_TIERS = 5;
 // Năm tầng hầm theo Bay Plan tham chiếu: 02, 04, 06, 08, 10 (tầng 10 nằm trong thành miệng hầm).
 export const MAX_HOLD_TIERS = 5;
 export const CONT_40 = { w: 2.44, h: 2.59, l: 12.2 };
+/** Tải tối đa của một chồng trên mỗi nửa bay (t). Ngưỡng minh họa theo mô phỏng Lasan. */
+export const STACK_LIMITS = { deck: 80, hold: 120 };
 export const LPP = 140;
 export const HOLD_TANK_TOP_Y = 2.3;
 
@@ -107,33 +115,28 @@ export function displayBayNumber(bay: number): number {
   return (BAY_CENTERS.length - 1 - bay) * 4 + 2;
 }
 
-export function portForBay(bay: number): PortId {
-  if (bay <= 2) return 'danang';
-  if (bay <= 5) return 'haiphong';
-  return 'hongkong';
-}
-
 /**
  * Ô hầm lọt vỏ tàu, lấy từ mô hình 3D (buildFeederHull): một ô hợp lệ khi bốn góc
- * container (đáy và đỉnh, ba điểm dọc nửa bay) đều nằm trong mặt cắt vỏ.
+ * container (đáy và đỉnh, ba điểm dọc nửa bay) đều nằm trong mặt cắt vỏ và lọt qua miệng hầm.
+ * Miệng hầm rộng khoảng 23,4 m nên hầm chỉ có 8 hàng (01–08); chỗ hàng 09/10 là két mạn.
  * Mỗi nửa bay là 5 dòng từ tầng 10 (trên) xuống tầng 02 (dưới); ký tự thứ i là Row
  * nội bộ i (0 = mạn trái ngoài cùng), '#' = lọt vỏ. Ở hai đầu tàu đáy vỏ thu hẹp nên
  * chồng hàng bắt đầu cao hơn và tầng dưới hẹp hơn tầng trên, giống Bay Plan tham chiếu.
  * Tạo lại bảng này nếu đổi vỏ tàu hoặc kích thước container.
  */
 const HOLD_GRID: Record<BayHalf, string[]>[] = [
-  { bow: ['..........', '##########', '##########', '.########.', '.########.'],
-    stern: ['..........', '##########', '##########', '.########.', '.########.'] }, // bay 0 · Bay 30
-  { bow: ['##########', '##########', '##########', '.########.', '.########.'],
-    stern: ['##########', '##########', '##########', '.########.', '.########.'] }, // bay 1 · Bay 26
-  { bow: ['##########', '##########', '##########', '.########.', '.########.'],
-    stern: ['##########', '##########', '##########', '.########.', '.########.'] }, // bay 2 · Bay 22
-  { bow: ['##########', '##########', '##########', '.########.', '.########.'],
-    stern: ['##########', '##########', '##########', '.########.', '.########.'] }, // bay 3 · Bay 18
-  { bow: ['##########', '##########', '##########', '.########.', '.########.'],
-    stern: ['##########', '##########', '##########', '.########.', '.########.'] }, // bay 4 · Bay 14
   { bow: ['.########.', '.########.', '.########.', '.########.', '.########.'],
-    stern: ['.########.', '##########', '.########.', '.########.', '.########.'] }, // bay 5 · Bay 10
+    stern: ['.########.', '.########.', '.########.', '.########.', '.########.'] }, // bay 0 · Bay 30
+  { bow: ['.########.', '.########.', '.########.', '.########.', '.########.'],
+    stern: ['.########.', '.########.', '.########.', '.########.', '.########.'] }, // bay 1 · Bay 26
+  { bow: ['.########.', '.########.', '.########.', '.########.', '.########.'],
+    stern: ['.########.', '.########.', '.########.', '.########.', '.########.'] }, // bay 2 · Bay 22
+  { bow: ['.########.', '.########.', '.########.', '.########.', '.########.'],
+    stern: ['.########.', '.########.', '.########.', '.########.', '.########.'] }, // bay 3 · Bay 18
+  { bow: ['.########.', '.########.', '.########.', '.########.', '.########.'],
+    stern: ['.########.', '.########.', '.########.', '.########.', '.########.'] }, // bay 4 · Bay 14
+  { bow: ['.########.', '.########.', '.########.', '.########.', '.########.'],
+    stern: ['.########.', '.########.', '.########.', '.########.', '.########.'] }, // bay 5 · Bay 10
   { bow: ['.########.', '.########.', '.########.', '.########.', '.########.'],
     stern: ['.########.', '.########.', '.########.', '.########.', '.########.'] }, // bay 6 · Bay 6
   { bow: ['..######..', '..######..', '...####...', '...####...', '..........'],
@@ -180,8 +183,8 @@ export function holdBaseTier(bay: number, row: number, half?: BayHalf): number {
 /** Hàng ngang trong được phép theo bay/vùng: hẹp dần ở hai đầu tàu cho khớp thân. */
 export function rowsForBay(bay: number, zone: CargoZone): [number, number] {
   if (zone === 'deck') {
-    if (bay === 6) return [1, 8];
-    if (bay === 7) return [2, 7];
+    // Boong hẹp dần về mũi: Bay 06 và Bay 02 đủ chỗ cho 8 hàng.
+    if (bay >= 6) return [1, 8];
     return [0, 9];
   }
   // Hầm: mọi hàng có ít nhất một ô lọt vỏ.
@@ -209,100 +212,6 @@ export function tierLabel(zone: CargoZone, tier: number): string {
   return String(value).padStart(2, '0');
 }
 
-function makeContainer(
-  random: () => number,
-  id: number,
-  bay: number,
-  row: number,
-  tier: number,
-  zone: CargoZone,
-): CargoContainer {
-  const port: PortId = random() < 0.1 ? 'other' : portForBay(bay);
-  const base = zone === 'hold' ? 16 + random() * 12 : 11 + random() * 15;
-  const decay = zone === 'hold' ? 1 - tier * 0.1 : 1 - tier * 0.06;
-  return {
-    id,
-    bay,
-    row,
-    tier,
-    zone,
-    port,
-    weight: Math.round(Math.min(Math.max(base * decay, 4), 28) * 10) / 10,
-    shade: Math.floor(random() * 4),
-  };
-}
-
-export function initialStow(seed = 11): CargoContainer[] {
-  const random = mulberry32(seed);
-  const containers: CargoContainer[] = [];
-  let nextId = 1;
-
-  // Hàng trong hầm (mọi bay), tối đa 4 tầng mỗi chồng, chỉ ở các ô lọt vỏ tàu.
-  BAY_CENTERS.forEach((_, bay) => {
-    for (let tier = 0; tier < 4; tier += 1) {
-      for (let row = 0; row < ROWS; row += 1) {
-        if (!holdSlotFits(bay, row, tier)) continue;
-        containers.push(makeContainer(random, nextId, bay, row, tier, 'hold'));
-        nextId += 1;
-      }
-    }
-  });
-
-  // Một vài container 20 ft mẫu để Bay Plan thể hiện được hai nửa bay.
-  for (const [bay, row, half] of [[7, 4, 'bow'], [6, 5, 'stern'], [1, 6, 'bow']] as const) {
-    // Không đặt 20 ft lên trên 40 ft: chỉ thêm khi chồng còn trống.
-    if (stackHeight(containers, bay, row, 'hold', half)) continue;
-    const tier = holdBaseTier(bay, row, half);
-    if (!holdSlotFits(bay, row, tier, half)) continue;
-    containers.push({
-      ...makeContainer(random, nextId, bay, row, tier, 'hold'),
-      feet: 20,
-      half,
-    });
-    nextId += 1;
-  }
-
-  // Hàng trên boong: chỉ trên các hầm đóng nắp, bay sát lầu cầu để trống.
-  BAY_CENTERS.forEach((_, bay) => {
-    const cap = BAY_TIER_CAPS[bay];
-    if (cap <= 0 || !COVERED_BAYS.includes(bay)) return;
-    const [rowStart, rowEnd] = rowsForBay(bay, 'deck');
-    for (let row = rowStart; row <= rowEnd; row += 1) {
-      const tiers = cap;
-      for (let tier = 0; tier < tiers; tier += 1) {
-        containers.push(makeContainer(random, nextId, bay, row, tier, 'deck'));
-        nextId += 1;
-      }
-    }
-  });
-
-  // Trạng thái ban đầu phải cho thấy cả hai kích thước trên tàu. Việc đổi
-  // một ô 40 ft thành 20 ft là an toàn vì mỗi ô chỉ có một container.
-  const stackSizes = new Map<string, { feet: 20 | 40 }>();
-  const mixed: CargoContainer[] = [];
-  containers.forEach((container) => {
-    // Container mẫu 20 ft đã chọn sẵn nửa bay (vd. hầm sát mũi chỉ lọt 20 ft): giữ nguyên.
-    if (container.feet === 20 && container.half) {
-      mixed.push({ ...container, id: mixed.length + 1 });
-      return;
-    }
-    const key = `${container.bay}:${container.row}:${container.zone}`;
-    let size = stackSizes.get(key);
-    if (!size) {
-      const stackParity = container.bay + container.row + (container.zone === 'deck' ? 1 : 0);
-      size = stackParity % 2 === 0 ? { feet: 20 } : { feet: 40 };
-      stackSizes.set(key, size);
-    }
-    if (size.feet === 20) {
-      mixed.push({ ...container, id: mixed.length + 1, feet: 20, half: 'bow' });
-      mixed.push({ ...container, id: mixed.length + 1, feet: 20, half: 'stern' });
-    } else {
-      mixed.push({ ...container, id: mixed.length + 1, feet: 40, half: undefined });
-    }
-  });
-  return mixed;
-}
-
 type Footprint = Pick<CargoContainer, 'feet' | 'half'>;
 
 export function occupies(c: Footprint, half: BayHalf): boolean {
@@ -311,6 +220,31 @@ export function occupies(c: Footprint, half: BayHalf): boolean {
 
 export function overlaps(a: Footprint, b: Footprint): boolean {
   return a.feet !== 20 || occupies(b, a.half ?? 'bow');
+}
+
+export interface OverloadedStack {
+  bay: number;
+  row: number;
+  zone: CargoZone;
+  /** Khối lượng cả chồng trên nửa bay nặng hơn (t). */
+  load: number;
+}
+
+/** Các chồng nặng hơn sức chịu của mặt boong hoặc đáy hầm, nặng nhất so với giới hạn đứng đầu. */
+export function overloadedStacks(containers: CargoContainer[]): OverloadedStack[] {
+  const loads = new Map<string, Record<BayHalf, number> & Omit<OverloadedStack, 'load'>>();
+  for (const c of containers) {
+    const key = `${c.zone}:${c.bay}:${c.row}`;
+    const stack = loads.get(key) ?? { bay: c.bay, row: c.row, zone: c.zone, bow: 0, stern: 0 };
+    loads.set(key, stack);
+    // Container 40 ft tựa lên cả hai nửa bay, mỗi nửa chịu một nửa khối lượng.
+    const share = c.feet === 20 ? c.weight : c.weight / 2;
+    for (const half of ['bow', 'stern'] as const) if (occupies(c, half)) stack[half] += share;
+  }
+  return [...loads.values()]
+    .map(({ bow, stern, ...stack }) => ({ ...stack, load: Math.max(bow, stern) }))
+    .filter(({ load, zone }) => load > STACK_LIMITS[zone] + 1e-6)
+    .sort((a, b) => b.load / STACK_LIMITS[b.zone] - a.load / STACK_LIMITS[a.zone]);
 }
 
 export function cargoZ(c: Footprint & {bay: number}): number {

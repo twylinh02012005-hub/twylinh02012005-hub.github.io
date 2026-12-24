@@ -2,24 +2,23 @@ import { Info, Moon, RotateCw, Settings2, Ship, Sigma, SlidersHorizontal, Sun } 
 import { useAppDispatch, useAppSelector } from '../../app/hooks';
 import { selectSettings, updateSettings } from '../../features/settings/settingsSlice';
 import { selectShip } from '../../features/ship/shipSlice';
-import { FEEDER_BEAM, FEEDER_DEPTH, FEEDER_DESIGN_DRAFT, FEEDER_LPP } from '../../services/containerShip';
+import { FEEDER_BEAM, FEEDER_DEPTH, FEEDER_LPP } from '../../services/shipConstants';
+import { bayPlanCapacityTeu } from '../../services/autoStow';
 import { toggleWindow } from '../../features/windows/windowsSlice';
-import { formatNumber } from '../../utils/math';
-import { Katex } from '../math/Katex';
 import { Button } from '../ui';
+import { Katex } from '../math/Katex';
+import { Num } from '../math/Num';
 
 export function Toolbar() {
   const dispatch = useAppDispatch();
   const settings = useAppSelector(selectSettings);
   const ship = useAppSelector(selectShip);
   const shipName = (ship.meta?.name ?? 'SV Feeder 1200').replace(/[\\{}$&#^_~]/g, ' ').trim();
-  const draftMax = formatNumber(FEEDER_DESIGN_DRAFT, 1).replace(',', '{,}');
   const shipCells = [
-    `\\text{${shipName}}`,
-    `L_{pp}=${FEEDER_LPP}\\,\\mathrm{m}`,
-    `B=${FEEDER_BEAM}\\,\\mathrm{m}`,
-    `D=${FEEDER_DEPTH}\\,\\mathrm{m}`,
-    `T_{\\max}=${draftMax}\\,\\mathrm{m}`,
+    shipName,
+    <><Katex tex="L_{pp}" label="Lpp" /> = {FEEDER_LPP} m</>,
+    <><Katex tex="B" label="B" /> = {FEEDER_BEAM} m</>,
+    <><Katex tex="D" label="D" /> = {FEEDER_DEPTH} m</>,
   ];
   const openModel = () => dispatch(toggleWindow('model'));
 
@@ -30,8 +29,7 @@ export function Toolbar() {
           <Ship className="size-4" />
         </span>
         <div className="leading-tight">
-          <p className="text-sm font-semibold text-slate-900 dark:text-white">Mô phỏng xếp dỡ và ổn định</p>
-          <p className="text-[10px] text-slate-500 dark:text-slate-400">TÀU CONTAINER</p>
+          <p className="text-sm font-semibold text-slate-900 dark:text-white">MÔ PHỎNG XẾP DỠ VÀ ỔN ĐỊNH TÀU CONTAINER</p>
         </div>
       </div>
 
@@ -48,18 +46,21 @@ export function Toolbar() {
             openModel();
           }
         }}
-        className="hidden cursor-pointer border-collapse overflow-hidden rounded-md text-[13px] text-slate-600 outline-none ring-1 ring-slate-200 transition-colors hover:bg-slate-900/[0.03] focus-visible:ring-2 focus-visible:ring-cyan-500 lg:table dark:text-slate-300 dark:ring-white/10 dark:hover:bg-white/5"
+        className="hidden cursor-pointer border-collapse overflow-hidden rounded-md font-sans text-[13px] font-medium lining-nums tabular-nums text-slate-600 outline-none ring-1 ring-slate-200 transition-colors hover:bg-slate-900/[0.03] focus-visible:ring-2 focus-visible:ring-cyan-500 lg:table dark:text-slate-300 dark:ring-white/10 dark:hover:bg-white/5"
       >
         <tbody>
           <tr>
-            {shipCells.map((tex, index) => (
+            {shipCells.map((content, index) => (
               <td
                 key={index}
                 className="whitespace-nowrap border-l border-slate-200 px-2.5 py-1 first:border-l-0 dark:border-white/10"
               >
-                <Katex tex={tex} />
+                {content}
               </td>
             ))}
+            <td className="whitespace-nowrap border-l border-slate-200 px-2.5 py-1 dark:border-white/10" title="Số ô 20 feet hợp lệ theo sơ đồ Bay, chưa xét giới hạn trọng lượng">
+              Sức chở: <Num value={bayPlanCapacityTeu()} digits={0} /> TEU
+            </td>
           </tr>
         </tbody>
       </table>

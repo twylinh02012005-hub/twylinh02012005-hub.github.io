@@ -1,0 +1,62 @@
+import { useMemo } from 'react';
+import { useCalmStowage } from '../../hooks/useCalmStowage';
+import { cargoAfterLoading } from '../../features/stowage/stowageSlice';
+import { bayCode } from '../../services/autoStow';
+import { HOME_PORT } from '../../services/scenarios';
+import { BAY_CENTERS } from '../../services/stowage';
+import { workPlan } from '../../services/workPlan';
+import { formatNumber } from '../../utils/math';
+
+const BOW_TO_STERN = BAY_CENTERS.map((_, bay) => bay).reverse();
+
+/** Trình tự xếp và dỡ của sơ đồ bay hiện tại. Bấm một ô để xem sơ đồ của bay đó. */
+export function WorkPlanTable({ onPickBay }: { onPickBay: (bay: number) => void }) {
+  const stowage = useCalmStowage();
+  const cargo = cargoAfterLoading(stowage);
+  const rows = useMemo(() => workPlan(cargo, HOME_PORT), [stowage.containers, stowage.lift]);
+  const transit = cargo.filter((c) => c.origin && c.origin !== HOME_PORT).length;
+  if (!rows.length) return <p className="text-xs text-slate-500 dark:text-slate-400">Tàu chưa có hàng. Nạp một kịch bản hoặc xếp hàng tự động để xem trình tự.</p>;
+  return (
+    <div className="max-w-4xl space-y-2 overflow-x-auto">
+      <table className="w-full min-w-[640px] border-collapse text-[12px] tabular-nums text-slate-700 dark:text-slate-200">
+        <thead>
+          <tr className="text-slate-500 dark:text-slate-400">
+            <th className="py-1 pr-2 text-left font-medium">Công việc</th>
+            {BOW_TO_STERN.map((bay) => <th key={bay} className="px-1 py-1 text-center font-medium">Bay {bayCode(bay)}</th>)}
+            <th className="py-1 pl-2 text-right font-medium">Tổng</th>
+          </tr>
+        </thead>
+        <tbody>
+          {rows.map((row) => (
+            <tr key={row.id} className="border-t border-slate-200 dark:border-white/10">
+              <th scope="row" className="whitespace-nowrap py-1 pr-2 text-left font-medium">{row.label}</th>
+              {BOW_TO_STERN.map((bay) => {
+                const cell = row.cells[bay];
+                return (
+                  <td key={bay} className="px-0.5 py-0.5 text-center">
+                    {cell ? (
+                      <button
+                        type="button"
+                        onClick={() => onPickBay(bay)}
+                        title={`${row.label}, Bay ${bayCode(bay)}: lượt ${cell.turn}, ${cell.count} container, ${formatNumber(cell.tonnes, 0)} t`}
+                        className="inline-flex w-full items-center justify-center gap-1.5 rounded px-1 py-1 hover:bg-cyan-500/10"
+                      >
+                        <span className="grid size-[18px] place-items-center rounded-full bg-cyan-700 text-[10.5px] font-semibold text-white">{cell.turn}</span>
+                        {cell.count}
+                      </button>
+                    ) : <span className="text-slate-400">–</span>}
+                  </td>
+                );
+              })}
+              <td className="py-1 pl-2 text-right font-semibold">{row.count}</td>
+            </tr>
+          ))}
+        </tbody>
+      </table>
+      <p className="text-[11.5px] text-slate-500 dark:text-slate-400">
+        Số trong vòng tròn là lượt làm hàng, số bên cạnh là số container. Hai bay cùng lượt do hai cẩu làm song song, từ giữa tàu ra hai đầu.
+        {transit > 0 && ` Có ${transit} container quá cảnh đã ở trên tàu, không phải xếp.`}
+      </p>
+    </div>
+  );
+}

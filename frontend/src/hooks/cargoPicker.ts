@@ -1,7 +1,7 @@
 import { detailContainer, labelCargo, carrierName } from '../services/containerFinish';
 import * as THREE from 'three';
 import { store } from '../app/store';
-import { canStack, dischargeContainer, loadAt, setHatchOpen, setNewWeight, type StowageState } from '../features/stowage/stowageSlice';
+import { canStack, cargoAfterLoading, dischargeContainer, loadAt, setNewWeight, type StowageState } from '../features/stowage/stowageSlice';
 import { BAY_CENTERS, nextContainerId, cargoZ, CONT_40, PORTS, ROWS, ROW_PITCH, containerCenterHeight, rowCenterX, topContainer, type CargoContainer } from '../services/stowage';
 import { positionCode, positionCodeSpaced } from '../services/autoStow';
 import type { ViewerOptions } from './useShipViewer';
@@ -9,7 +9,7 @@ import type { ViewerOptions } from './useShipViewer';
 // Intersect the tops of the stacks in ship coordinates, including trim and heel.
 export function pickStack(ray: THREE.Ray, state: StowageState, deckYAt: ViewerOptions['deckYAt']) {
   if (ray.direction.y >= -0.0001 || (state.lift && state.mode !== "add") || state.observing || state.mode === 'move') return null;
-  if (state.lift) state = {...state, containers: [...state.containers, ...state.lift.queue]};
+  if (state.lift) state = {...state, containers: cargoAfterLoading(state)};
   const adding = state.mode === 'add';
   let result: {cargo: CargoContainer; blocked: boolean} | null = null;
   let nearest = Infinity;
@@ -96,7 +96,7 @@ export function attachCargoPicker(canvas:HTMLCanvasElement, camera:THREE.Camera,
     if(ghost.parent!==ship) ship.add(ghost);
     ghost.position.set(rowCenterX(c.row),containerCenterHeight(c,deckYAt),cargoZ(c));
     ghost.scale.z=c.feet===20 ? 0.5 : 1;
-    const cargoId = adding ? nextContainerId(state.containers.concat(state.lift?.queue ?? [])) : c.id;
+    const cargoId = adding ? nextContainerId(cargoAfterLoading(state)) : c.id;
     labelCargo(ghost.material, cargoId);
     ghost.material.color.set(blocked?'#ef4444':adding?'#16e6ad':'#ffad33');
     const [bay,row,tier]=positionCodeSpaced(c).split(' ');
@@ -127,7 +127,6 @@ export function attachCargoPicker(canvas:HTMLCanvasElement, camera:THREE.Camera,
     const state=store.getState().stowage;
     if(state.mode==='add'){
       if(state.randomWeight) store.dispatch(setNewWeight(weight));
-      store.dispatch(setHatchOpen(c.zone==='hold'));
       store.dispatch(loadAt({bay:c.bay,row:c.row,zone:c.zone,tier:c.tier,half:c.half}));
       weight=0;
     } else store.dispatch(dischargeContainer(c.id));

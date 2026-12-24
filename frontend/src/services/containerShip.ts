@@ -17,9 +17,13 @@ import {
   Mesh,
   MeshBasicMaterial,
   MeshStandardMaterial,
+  Quaternion,
+  TorusGeometry,
   Vector3,
 } from 'three';
 import { buildSmoothHull, type SmoothHull } from './hull';
+import { markMoving, mergeStatic } from './mergeStatic';
+import { INSTANCED_DEPTH, strip as buildStrip, type Point } from './sceneKit';
 import {
   cargoZ,
   CONT_40,
@@ -29,16 +33,21 @@ import {
   containerCenterHeight,
   containerColor,
   rowCenterX,
+  rowsForBay,
+  BAY_TIER_CAPS,
   type CargoContainer,
 } from './stowage';
 
+import { BRIDGE, FEEDER_BEAM, FEEDER_DEPTH, FEEDER_DESIGN_DRAFT, FEEDER_LOA, FORECASTLE, HULL_PAINT, PROPELLER_AXIS } from './shipConstants';
+
 export { BAY_CENTERS, BAY_TIER_CAPS } from './stowage';
+export * from './shipConstants';
 
 /**
  * Tàu container mẫu SV Feeder 1200 dựng bằng thủ tục theo thông số công bố:
  * Lpp 140 m (LOA 150 m), B 25 m, chiều sâu 14 m, mớn nước mùa hè 8,60 m,
- * sức chở 1188 TEU — 8 bay container 40 ft (đánh số 02–30), 10 hàng ngang,
- * hầm 4 tầng, trên boong tới 5 tầng. Màu container theo cảng dỡ:
+ * 8 bay container 40 ft (đánh số 02–30), boong 10 hàng, hầm 8 hàng,
+ * hầm và boong tới 5 tầng; sức chở theo sơ đồ bay ở bayPlanCapacityTeu(). Màu container theo cảng dỡ:
  * Đà Nẵng (xanh dương), Hải Phòng (cam), Hồng Kông (xanh lá).
  */
 
@@ -47,19 +56,18 @@ export interface ContainerShipAssets {
   hullGeometry: BufferGeometry;
   containerCount: number;
   deckYAt: (z: number) => number;
-  setContainers: (containers: CargoContainer[], hatchOpen: boolean, colorBy?: 'port' | 'weight') => void;
-  setHatchOpen: (open: boolean) => void;
+  setContainers: (containers: CargoContainer[], colorBy?: 'port' | 'weight') => void;
+  /** Container cẩu đang nhấc đi để dỡ: vẫn tính là hàng trên tàu nhưng không vẽ ở chỗ cũ nữa. */
+  setLifted: (ids: ReadonlySet<number>) => void;
+  /** Đặt trạng thái nắp hầm từng bay: true là đóng. */
+  setHatches: (closed: boolean[]) => void;
 }
-
-export const FEEDER_LOA = 150;
-export const FEEDER_LPP = 140;
-export const FEEDER_BEAM = 25;
-export const FEEDER_DEPTH = 14;
-export const FEEDER_DESIGN_DRAFT = 8.6;
 
 const HOLD_CENTERS = [-32.3, -5.5, 21.3, 48.1];
 const forwardHoldZ = HOLD_CENTERS[HOLD_CENTERS.length - 1];
-const bowInsetAt = (z: number): number => 1.6 * Math.max(0, Math.min(1, (z - forwardHoldZ) / 13.2));
+/** Miệng hầm mũi: thu dần theo mép boong nhưng vẫn đủ rộng cho hàng 07/08 của Bay 06 và Bay 03. */
+const FORWARD_HATCH_HALF = 11.2;
+const bowInsetAt = (z: number): number => 1.75 * Math.max(0, Math.min(1, (z - forwardHoldZ) / 13.2));
 
 function mat(
   color: string,
@@ -186,6 +194,7 @@ function buildContainerMesh(
   instanced.castShadow = true;
   instanced.receiveShadow = true;
   instanced.name = 'deck-containers';
+  instanced.customDepthMaterial = INSTANCED_DEPTH;
   group.add(instanced);
   for (const container of visible) {
     if (fitsHull(container)) continue;
@@ -293,7 +302,12 @@ function buildHolds(parent: Group, hull: SmoothHull): Mesh[] {
   grid.name = 'hold-bay-row-grid';
   parent.add(grid);
 
-  return hull.openings.map(({ z0: start, z1: end, halfAt: halfWidthAt }, index) => {
+  // Mỗi miệng hầm có hai bay, mỗi bay một nắp riêng; thứ tự nắp trùng chỉ số bay từ lái về mũi.
+  const covers = hull.openings.flatMap(({ z0, z1, halfAt }, index) => {
+    const middle = (z0 + z1) / 2;
+    return [{ start: z0, end: middle, halfWidthAt: halfAt, index }, { start: middle, end: z1, halfWidthAt: halfAt, index }];
+  });
+  return covers.map(({ start, end, halfWidthAt, index }) => {
     const top = hull.deckYAt(HOLD_CENTERS[index]) + 1.65;
     const bottom = top - 0.55;
     const segments = 2;
@@ -322,7 +336,7 @@ function buildHolds(parent: Group, hull: SmoothHull): Mesh[] {
     cover.name = 'hatch-cover';
     cover.castShadow = true;
     cover.receiveShadow = true;
-    parent.add(cover);
+    parent.add(markMoving(cover));
 
     const seamVertices: number[] = [];
     {
@@ -349,7 +363,7 @@ function buildSuperstructure(parent: Group, hull: SmoothHull): void {
   const white = mat('#eef1f3', 0.6, 0.1);
   const glass = mat('#16222e', 0.2, 0.5);
   const steel = mat('#3a3f45', 0.7, 0.3);
-  const sternDeck = hull.deckYAt(-60);
+  const sternDeck = hull.deckYAt(BRIDGE.deckZ);
 
   box(parent, white, 20, 9, 11, 0, sternDeck + 4.5, -60);
   for (const y of [sternDeck + 2.4, sternDeck + 5.1, sternDeck + 7.8]) {
@@ -358,9 +372,9 @@ function buildSuperstructure(parent: Group, hull: SmoothHull): void {
     box(parent, glass, 0.18, 1.0, 9, 10.05, y, -60);
   }
 
-  const bridgeY = sternDeck + 10.6;
+  const bridgeY = sternDeck + BRIDGE.centerAboveDeck;
   box(parent, white, 24.5, 3.4, 7, 0, bridgeY, -58);
-  box(parent, glass, 24.7, 1.5, 7.2, 0, bridgeY + 0.7, -58);
+  box(parent, glass, 24.7, 1.5, 7.2, 0, sternDeck + BRIDGE.eyeAboveDeck, -58);
   box(parent, white, 25.2, 0.4, 7.8, 0, bridgeY + 1.9, -58);
 
   const mast = new Mesh(new CylinderGeometry(0.12, 0.16, 6.5, 8), steel);
@@ -398,7 +412,8 @@ function buildDraftMarks(parent: Group, hull: SmoothHull): void {
     if (major) ctx.fillText(String(dm / 10), 134, y + 1);
   }
   const texture = new CanvasTexture(canvas);
-  const material = new MeshBasicMaterial({ map: texture, transparent: true, depthWrite: false, side: DoubleSide });
+  // Hình dán phẳng nên vẽ một lượt là đủ; vẽ hai lượt làm three.js tra lại shader ở mọi khung hình.
+  const material = new MeshBasicMaterial({ map: texture, transparent: true, depthWrite: false, side: DoubleSide, forceSinglePass: true });
   for (const zCenter of [-67, -2, 67]) {
     for (const side of [-1, 1]) {
       const positions: number[] = [];
@@ -492,11 +507,84 @@ function buildLoadLines(parent: Group, hull: SmoothHull): void {
     geometry.setIndex(indices);
     const texture = new CanvasTexture(canvas);
     const mark = new Mesh(geometry, new MeshBasicMaterial({
-      map: texture, transparent: true, side: DoubleSide, depthWrite: false,
+      map: texture, transparent: true, side: DoubleSide, depthWrite: false, forceSinglePass: true,
     }));
     mark.name = 'plimsoll-mark';
     mark.renderOrder = 3;
     parent.add(mark);
+  }
+}
+
+/** Boong mũi nâng cao một bậc, bao quanh là thành chắn sóng nối tiếp độ loe của mạn. */
+function buildForecastle(parent: Group, hull: SmoothHull, topside = HULL_PAINT.topside): void {
+  const paint = mat(topside, 0.5, 0.18);
+  const deck = mat('#54626b', 0.8, 0.1);
+  const trim = mat('#e8edf0', 0.6, 0.1);
+  const bow = hull.bounds.max.z;
+  const steps = 22;
+  const sections = Array.from({ length: steps + 1 }, (_, i) => {
+    // Dày trạm hơn về phía sống mũi, nơi mép boong cong gấp.
+    const t = 1 - (1 - i / steps) ** 2;
+    const z = FORECASTLE.z0 + (bow - FORECASTLE.z0) * t;
+    const half = hull.deckHalfBreadthAt(z);
+    const y = hull.deckYAt(z) - 0.05;
+    const rail = FORECASTLE.railY(z);
+    const at = (height: number) => half * (1 + 0.09 * Math.max(0, (height - y) / (rail - y)));
+    return { z, y, half, rail, railHalf: at(rail), deckHalf: at(FORECASTLE.deckY) };
+  });
+  const strip = (material: MeshStandardMaterial, a: Point[], b: Point[]) => {
+    buildStrip(parent, material, a, b).name = 'forecastle';
+  };
+  // Đi một vòng: mạn trái từ sau ra mũi, rồi mạn phải về sau, nên sống mũi tự khép kín.
+  const around = (point: (s: (typeof sections)[number], side: number) => Point): Point[] => [
+    ...sections.map((s) => point(s, -1)),
+    ...[...sections].reverse().map((s) => point(s, 1)),
+  ];
+  strip(paint, around((s, side) => [side * s.half, s.y, s.z]), around((s, side) => [side * s.railHalf, s.rail, s.z]));
+  strip(trim, around((s, side) => [side * (s.railHalf + 0.05), s.rail + 0.02, s.z + 0.03]),
+    around((s, side) => [side * Math.max(0, s.railHalf - 0.3), s.rail + 0.02, s.z - 0.25]));
+  const row = (side: number): Point[] => sections.map((s) => [side * s.deckHalf, FORECASTLE.deckY, s.z]);
+  strip(deck, row(1), row(-1));
+  const [aft] = sections;
+  strip(trim, [[-aft.half, aft.y, aft.z], [aft.half, aft.y, aft.z]],
+    [[-aft.deckHalf, FORECASTLE.deckY, aft.z], [aft.deckHalf, FORECASTLE.deckY, aft.z]]);
+}
+
+/** Neo không ngáng xếp sát lỗ neo ở hai mạn mũi, đặt theo pháp tuyến của mặt vỏ. */
+function buildAnchors(parent: Group, hull: SmoothHull): void {
+  const iron = mat('#14191e', 0.6, 0.45);
+  const plate = mat('#dfe5e9', 0.6, 0.2);
+  const z = 64.6;
+  const y = hull.params.keelY + FEEDER_DEPTH - 1.5;
+  const half = (py: number, pz: number) => hull.sectionAt(pz, py).halfBreadth;
+  const slopeY = (half(y + 0.6, z) - half(y - 1.8, z)) / 2.4;
+  const slopeZ = (half(y, z + 0.6) - half(y, z - 0.6)) / 1.2;
+  for (const side of [-1, 1]) {
+    const normal = new Vector3(side, -slopeY, -slopeZ).normalize();
+    const up = new Vector3(0, 1, 0).addScaledVector(normal, -normal.y).normalize();
+    const anchor = new Group();
+    anchor.name = 'anchor';
+    anchor.position.set(side * half(y, z), y, z);
+    anchor.quaternion.copy(new Quaternion().setFromRotationMatrix(
+      new Matrix4().makeBasis(new Vector3().crossVectors(up, normal), up, normal)));
+    parent.add(anchor);
+    const add = (geometry: BufferGeometry, material: MeshStandardMaterial, px: number, py: number, pz: number) => {
+      const mesh = new Mesh(geometry, material);
+      mesh.position.set(px, py, pz);
+      mesh.castShadow = true;
+      anchor.add(mesh);
+      return mesh;
+    };
+    // Lỗ neo: vành thép và miệng ống tối.
+    add(new TorusGeometry(0.72, 0.17, 10, 28), plate, 0, 0, 0.08);
+    add(new CylinderGeometry(0.62, 0.62, 0.3, 24), iron, 0, 0, 0).rotation.x = Math.PI / 2;
+    // Thân, đế và hai lưỡi neo.
+    box(anchor, iron, 0.32, 2.1, 0.3, 0, -1.0, 0.3);
+    box(anchor, iron, 2.1, 0.5, 0.55, 0, -2.05, 0.32);
+    for (const arm of [-1, 1]) {
+      const fluke = add(new CylinderGeometry(0.06, 0.34, 1.55, 4), iron, arm * 0.86, -1.2, 0.36);
+      fluke.rotation.z = -arm * 0.12;
+    }
   }
 }
 
@@ -505,17 +593,17 @@ function buildBowAndSternFittings(parent: Group, hull: SmoothHull): void {
   const dark = mat('#23282e', 0.7, 0.3);
 
   for (const side of [-1, 1]) {
-    box(parent, steel, 3, 1.3, 2.6, side * 4.6, hull.deckYAt(63) + 0.65, 63);
-    bollardPair(parent, dark, side * 9.6, hull.deckYAt(60), 60);
+    box(parent, steel, 2.6, 1.3, 2.4, side * 3.6, FORECASTLE.deckY + 0.65, 65.6);
+    bollardPair(parent, dark, side * 7.4, FORECASTLE.deckY, 64.2);
     bollardPair(parent, dark, side * 10.4, hull.deckYAt(-68), -68);
   }
-  box(parent, steel, 3.2, 1.0, 4, 0, hull.deckYAt(64.5) + 0.5, 64.5);
+  box(parent, steel, 2.4, 1.0, 2.6, 0, FORECASTLE.deckY + 0.5, 65.6);
 
   const foremast = new Mesh(new CylinderGeometry(0.16, 0.24, 8, 8), steel);
-  foremast.position.set(0, hull.deckYAt(69) + 4, 69);
+  foremast.position.set(0, FORECASTLE.deckY + 4, 69);
   foremast.castShadow = true;
   parent.add(foremast);
-  box(parent, steel, 4.4, 0.25, 0.4, 0, hull.deckYAt(69) + 6.8, 69);
+  box(parent, steel, 4.4, 0.25, 0.4, 0, FORECASTLE.deckY + 6.8, 69);
 
   const bronze = new MeshStandardMaterial({
     color: '#a87f42',
@@ -525,7 +613,7 @@ function buildBowAndSternFittings(parent: Group, hull: SmoothHull): void {
     emissiveIntensity: 0.7,
   });
   const stern = hull.bounds.min.z;
-  const axisY = hull.params.keelY + 3.1;
+  const axisY = hull.params.keelY + PROPELLER_AXIS;
   const prop = new Group();
   prop.name = 'propeller';
   prop.position.set(0, axisY, stern + 2.95);
@@ -575,7 +663,19 @@ function buildBowAndSternFittings(parent: Group, hull: SmoothHull): void {
   parent.add(rudder);
 }
 
-export function buildFeederHull(): SmoothHull {
+/** Chân mũi của mũi thẳng: đoạn lượn từ ki phẳng lên sống mũi thẳng đứng (m). */
+export const FOREFOOT = { length: 6, height: 5.5 };
+
+/**
+ * Vỏ để vẽ: mũi thẳng đứng không quả lê, như các tàu feeder cùng cỡ chạy khoảng 15–17 hải lý/giờ.
+ * Tính toán thủy tĩnh vẫn dùng buildFeederHull() để khớp số liệu và kịch bản đã hiệu chỉnh.
+ */
+export function buildDisplayHull(): SmoothHull {
+  // Loe mũi chỉ bắt đầu phía trên mớn thiết kế; phần ngâm nước giữ nguyên.
+  return buildFeederHull({ stemRake: 0, flareBow: 0.32, flareFrom: 0.64, forefoot: FOREFOOT });
+}
+
+export function buildFeederHull(bow: Partial<Parameters<typeof buildSmoothHull>[0]> = {}): SmoothHull {
   return buildSmoothHull({
     loa: FEEDER_LOA,
     beam: FEEDER_BEAM,
@@ -591,15 +691,15 @@ export function buildFeederHull(): SmoothHull {
     stemRake: 3.4,
     flareBow: 0.06,
     deckOpenings: HOLD_CENTERS.map((holdZ) => ({
-      z0: holdZ - 13.2, z1: holdZ + 13.2, halfWidth: 'fit' as const,
+      z0: holdZ - 13.2, z1: holdZ + 13.2, halfWidth: holdZ === forwardHoldZ ? FORWARD_HATCH_HALF : 'fit' as const,
       insetAt: holdZ === forwardHoldZ ? bowInsetAt : undefined,
     })),
+    ...bow,
   });
 }
 
-export function buildContainerShip(): ContainerShipAssets {
-  const hull = buildFeederHull();
-  const group = new Group();
+/** Thân tàu sơn ba dải: đáy, vệt mớn nước và mạn. */
+function buildHullMesh(hull: SmoothHull, paint: typeof HULL_PAINT): Mesh {
   const hullMaterial = new MeshStandardMaterial({
     vertexColors: true,
     roughness: 0.5,
@@ -609,9 +709,9 @@ export function buildContainerShip(): ContainerShipAssets {
   // Các màu trên mạn được chọn theo cao độ từng pixel, tránh nội suy màu
   // giữa các đỉnh khiến đường sơn bị răng cưa hoặc loang ở vùng mũi.
   hullMaterial.onBeforeCompile = (shader) => {
-    shader.uniforms.hullAntifouling = { value: new Color('#a34a30') };
-    shader.uniforms.hullBoottop = { value: new Color('#11181d') };
-    shader.uniforms.hullTopside = { value: new Color('#2d4453') };
+    shader.uniforms.hullAntifouling = { value: new Color(paint.bottom) };
+    shader.uniforms.hullBoottop = { value: new Color(paint.boottop) };
+    shader.uniforms.hullTopside = { value: new Color(paint.topside) };
     shader.uniforms.hullPaintLow = { value: hull.params.keelY + hull.params.designDraft - 0.3 };
     shader.uniforms.hullPaintHigh = { value: hull.params.keelY + hull.params.designDraft + 0.35 };
     shader.vertexShader = shader.vertexShader
@@ -632,39 +732,145 @@ export function buildContainerShip(): ContainerShipAssets {
   hullMesh.name = 'smooth-hull';
   hullMesh.castShadow = true;
   hullMesh.receiveShadow = true;
-  group.add(hullMesh);
+  return hullMesh;
+}
+
+/**
+ * Lớp chắn vô hình ngang miệng hầm. Nó chỉ ghi độ sâu, vẽ sau mọi vật đặc và trước mặt nước,
+ * nên nhìn từ trên vào hầm đang mở vẫn thấy lòng hầm và hàng mà không thấy nước biển cắt qua thân tàu.
+ */
+function buildWaterMask(hull: SmoothHull): Mesh {
+  const vertices: number[] = [];
+  const indices: number[] = [];
+  hull.openings.forEach(({ z0, z1, halfAt }, index) => {
+    const y = hull.deckYAt(HOLD_CENTERS[index]) + 1.08;
+    [z0, (z0 + z1) / 2, z1].forEach((z, i) => {
+      const base = vertices.length / 3;
+      vertices.push(-halfAt(z), y, z, halfAt(z), y, z);
+      if (i) indices.push(base - 2, base, base - 1, base - 1, base, base + 1);
+    });
+  });
+  const geometry = new BufferGeometry();
+  geometry.setAttribute('position', new Float32BufferAttribute(vertices, 3));
+  geometry.setIndex(indices);
+  const mask = new Mesh(geometry, new MeshBasicMaterial({ colorWrite: false }));
+  mask.name = 'water-mask';
+  mask.renderOrder = 10;
+  return mask;
+}
+
+/** Tàu container khác đang neo chờ cầu, chở đầy hàng trên boong. Chỉ để làm cảnh nền. */
+export function buildWaitingShip(): { group: Group; draft: number } {
+  const hull = buildDisplayHull();
+  const group = new Group();
+  group.name = 'waiting-ship';
+  const paint = { bottom: '#8f3a2e', boottop: '#dfe4e6', topside: '#2f6b4f' };
+  group.add(buildHullMesh(hull, paint));
+  buildHolds(group, hull);
+  buildSuperstructure(group, hull);
+  buildForecastle(group, hull, paint.topside);
+  buildAnchors(group, hull);
+  buildBowAndSternFittings(group, hull);
+  // Nắp hầm tàu này luôn đóng nên gộp chung với thân.
+  group.traverse((object) => { object.userData.moving = false; });
+  mergeStatic(group);
+
+  const cargo: CargoContainer[] = [];
+  BAY_TIER_CAPS.forEach((cap, bay) => {
+    const [first, last] = rowsForBay(bay, 'deck');
+    for (let row = first; row <= last; row += 1) {
+      // Chiều cao chồng hơi khác nhau như tàu đang khai thác thật.
+      const tiers = cap - ((bay * 7 + row * 5) % 4 === 0 ? 1 : 0);
+      for (let tier = 0; tier < tiers; tier += 1) {
+        cargo.push({ id: cargo.length * 3 + row, bay, row, tier, zone: 'deck', port: 'other', weight: 10, shade: 0, feet: 40 });
+      }
+    }
+  });
+  const stacks = buildContainerMesh(cargo, hull);
+  const boxes = stacks.getObjectByName('deck-containers') as InstancedMesh;
+  const colors = ['#a8372d', '#2f6da3', '#c97e2c', '#3e7d4f', '#7a8794', '#1f4e79', '#8c2f39', '#d8dde0'];
+  cargo.forEach((_, i) => boxes.setColorAt(i, new Color(colors[(i * 5 + Math.floor(i / 7)) % colors.length])));
+  group.add(stacks);
+  return { group, draft: 8 };
+}
+
+export function buildContainerShip(): ContainerShipAssets {
+  const hull = buildDisplayHull();
+  const group = new Group();
+  group.add(buildHullMesh(hull, HULL_PAINT));
 
   const panels = buildHolds(group, hull);
   buildSuperstructure(group, hull);
+  buildForecastle(group, hull);
+  buildAnchors(group, hull);
   buildBowAndSternFittings(group, hull);
   buildDraftMarks(group, hull);
   buildLoadLines(group, hull);
+  group.add(buildWaterMask(hull));
 
-  let containerMesh: Group | null = null;
+  mergeStatic(group);
+
+  // Hàng chia cụm theo bay và vùng: cụm ngoài khung nhìn không phải vẽ, cẩu hạ một container chỉ dựng lại cụm đó.
+  interface CargoCluster { items: CargoContainer[]; colorBy?: 'port' | 'weight'; mesh: Group; bay: number; zone: CargoContainer['zone'] }
+  const clusters = new Map<string, CargoCluster>();
+  let hatches: boolean[] = [];
+  // Hai bay liền nhau chung một hầm. Hàng trong hầm chỉ khuất hẳn khi cả hai nắp đều đóng.
+  const showCluster = ({ mesh, bay, zone }: CargoCluster): void => {
+    const pair = bay - (bay % 2);
+    mesh.visible = zone === 'deck' || !(hatches[pair] && hatches[pair + 1]);
+  };
+  const removeCluster = ({ mesh }: CargoCluster): void => {
+    group.remove(mesh);
+    mesh.traverse((object) => {
+      if (!(object instanceof Mesh)) return;
+      object.geometry.dispose();
+      (object.material as MeshStandardMaterial).dispose();
+      if (object instanceof InstancedMesh) object.dispose();
+    });
+  };
+  let lifted: ReadonlySet<number> = new Set();
+  let aboard: Parameters<ContainerShipAssets['setContainers']> = [[]];
   const assets: ContainerShipAssets = {
     group,
-    hullGeometry: hull.geometry,
+    hullGeometry: buildFeederHull().geometry,
     containerCount: 0,
     deckYAt: hull.deckYAt,
-    setContainers(containers, _hatchOpen, colorBy) {
-      if (containerMesh) {
-        group.remove(containerMesh);
-        containerMesh.traverse((object) => {
-          if (!(object instanceof Mesh)) return;
-          object.geometry.dispose();
-          (object.material as MeshStandardMaterial).dispose();
-          if (object instanceof InstancedMesh) object.dispose();
-        });
-        containerMesh = null;
+    setContainers(containers, colorBy) {
+      aboard = [containers, colorBy];
+      const next = new Map<string, CargoContainer[]>();
+      for (const container of containers) {
+        if (lifted.has(container.id)) continue;
+        const key = `${container.bay}|${container.zone}`;
+        const items = next.get(key);
+        if (items) items.push(container);
+        else next.set(key, [container]);
       }
-      containerMesh = buildContainerMesh(containers, hull, colorBy);
-      group.add(containerMesh);
+      for (const [key, cluster] of clusters) {
+        if (next.has(key)) continue;
+        removeCluster(cluster);
+        clusters.delete(key);
+      }
+      for (const [key, items] of next) {
+        const old = clusters.get(key);
+        // Store không sửa container tại chỗ, nên so sánh tham chiếu là đủ.
+        if (old && old.colorBy === colorBy && old.items.length === items.length && items.every((item, i) => item === old.items[i])) continue;
+        if (old) removeCluster(old);
+        const cluster: CargoCluster = { items, colorBy, mesh: buildContainerMesh(items, hull, colorBy), bay: items[0].bay, zone: items[0].zone };
+        clusters.set(key, cluster);
+        showCluster(cluster);
+        group.add(cluster.mesh);
+      }
       assets.containerCount = containers.length;
     },
-    setHatchOpen(open) {
-      for (const panel of panels) {
-        panel.visible = !open;
-      }
+    setLifted(ids) {
+      if (ids.size === lifted.size && [...ids].every((id) => lifted.has(id))) return;
+      lifted = ids;
+      assets.setContainers(...aboard);
+    },
+    setHatches(closed) {
+      hatches = closed;
+      for (const [bay, panel] of panels.entries()) panel.visible = closed[bay];
+      clusters.forEach(showCluster);
     },
   };
 

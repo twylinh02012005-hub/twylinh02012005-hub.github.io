@@ -21,8 +21,10 @@ export function useWindowDrag(id: WindowId, position: { x: number; y: number }) 
 
       const startX = event.clientX;
       const startY = event.clientY;
-      const originX = positionRef.current.x;
-      const originY = positionRef.current.y;
+      // Cửa sổ có thể đang bị giữ lại trong màn hình, nên lấy chỗ đang vẽ thay vì vị trí đã lưu.
+      const shown = event.currentTarget.closest('[role="dialog"]')?.getBoundingClientRect();
+      const originX = shown?.left ?? positionRef.current.x;
+      const originY = shown?.top ?? positionRef.current.y;
       // Mép phải khu vực 3D là vùng thả để dock cửa sổ vào panel.
       const mainRect = document.querySelector('main')?.getBoundingClientRect() ?? null;
       const overDock = { current: false };

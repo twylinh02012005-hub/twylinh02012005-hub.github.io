@@ -1,7 +1,8 @@
 import clsx from 'clsx';
+import { formatNumber } from '../../../utils/math';
 import { useMemo } from 'react';
-import { useAppDispatch, useAppSelector } from '../../../app/hooks';
-import { selectDossier } from '../../../features/dossier/dossierSlice';
+import { useAppDispatch } from '../../../app/hooks';
+import { useCalmDossier, useCalmStowage } from '../../../hooks/useCalmStowage';
 import { openWindow } from '../../../features/windows/windowsSlice';
 import {
   applyLesson,
@@ -9,41 +10,38 @@ import {
   dischargePort,
   resetStow,
   runAutoStow,
-  selectStowage,
   setBookings,
   setCargoSeed,
-  setStrategy,
 } from '../../../features/stowage/stowageSlice';
 import {
-  STRATEGIES,
-  heavyOverLight,
-  overstowed,
-  totalSlots,
+  bayPlanCapacityTeu,
+  BOOKING_WEIGHT,
+  containerCapacity,
   type Booking,
 } from '../../../services/autoStow';
 import { LESSONS } from '../../../services/lessons';
 import { PORTS } from '../../../services/stowage';
-import { formatNumber } from '../../../utils/math';
+import { isUnstable, UNSTABLE_LABEL } from '../../../services/loadingStability';
 import { Katex } from '../../math/Katex';
 import { PassBadge, SectionTitle } from '../../math/FormulaStep';
-import { Button } from '../../ui';
+import { Button, NumberInput } from '../../ui';
+import { Num } from '../../math/Num';
+import { MathText } from '../../math/MathText';
 
 const inputClass =
-  'h-7 w-full rounded-md border border-slate-300 bg-white px-2 text-right font-mono text-xs tabular-nums text-slate-800 dark:border-white/15 dark:bg-slate-900 dark:text-slate-100';
+  'h-7 w-full rounded-md border border-slate-300 bg-white px-2 text-right text-xs tabular-nums text-slate-800 dark:border-white/15 dark:bg-slate-900 dark:text-slate-100';
 
 export function AutoStowWindow() {
   const dispatch = useAppDispatch();
-  const stowage = useAppSelector(selectStowage);
-  const dossier = useAppSelector(selectDossier);
+  const stowage = useCalmStowage();
+  const dossier = useCalmDossier();
   const { bookings, containers } = stowage;
   const ops = dossier.ops;
-  const capacity = totalSlots();
+  const capacity = useMemo(() => containerCapacity(true), []);
 
   const requested = bookings.reduce((s, b) => s + b.count, 0);
   const stats = useMemo(
     () => ({
-      overstow: overstowed(containers).length,
-      heavyOverLight: heavyOverLight(containers),
       byPort: PORTS.map((port) => {
         const items = containers.filter((c) => c.port === port.id);
         return { ...port, count: items.length, tonnes: items.reduce((s, c) => s + c.weight, 0) };
@@ -56,6 +54,7 @@ export function AutoStowWindow() {
     dispatch(setBookings(bookings.map((b, i) => (i === index ? { ...b, ...patch } : b))));
   };
 
+  const reversed = bookings.filter((b) => b.minWeight > b.maxWeight).map((b) => PORTS.find((p) => p.id === b.port)?.name);
   const imoPass = dossier.criteria.length > 0 && dossier.criteria.every((c) => c.pass);
   const activeLesson = LESSONS.find((l) => l.id === stowage.lessonId) ?? null;
 
@@ -63,16 +62,16 @@ export function AutoStowWindow() {
     <div className="space-y-4">
       {/* ------------------------------------------------ Danh sách hàng */}
       <section>
-        <SectionTitle aside={<span className="text-[11px] text-slate-500">Sức chứa {capacity} FEU ({capacity * 2} TEU)</span>}>
-          1. Danh sách hàng theo cảng (booking)
+        <SectionTitle aside={<span className="text-[11px] text-slate-500">Tối đa {capacity} container để giữ tầm nhìn buồng lái · {formatNumber(bayPlanCapacityTeu())} TEU nếu xếp kín mọi ô</span>}>
+          1. Danh sách hàng theo cảng
         </SectionTitle>
         <table className="w-full text-[11px]">
           <thead>
             <tr className="text-left text-slate-500 dark:text-slate-400">
               <th className="py-1 font-medium">Cảng dỡ (thứ tự)</th>
-              <th className="w-20 py-1 text-right font-medium">Số FEU</th>
-              <th className="w-20 py-1 text-right font-medium">w min (t)</th>
-              <th className="w-20 py-1 text-right font-medium">w max (t)</th>
+              <th className="w-20 py-1 text-right font-medium">Số container</th>
+              <th className="w-20 py-1 text-right font-medium"><MathText>{'$w_{\\min}$ (t)'}</MathText></th>
+              <th className="w-20 py-1 text-right font-medium"><MathText>{'$w_{\\max}$ (t)'}</MathText></th>
             </tr>
           </thead>
           <tbody>
@@ -87,38 +86,36 @@ export function AutoStowWindow() {
                     </span>
                   </td>
                   <td className="py-1 pl-1">
-                    <input
-                      type="number"
+                    <NumberInput
                       min={0}
-                      max={capacity}
+                      max={bayPlanCapacityTeu()}
+                      digits={0}
                       className={inputClass}
                       value={booking.count}
                       aria-label={`Số container đi ${port?.name}`}
-                      onChange={(e) => updateBooking(index, { count: Math.max(0, Math.round(Number(e.target.value) || 0)) })}
+                      onCommit={(count) => updateBooking(index, { count })}
                     />
                   </td>
                   <td className="py-1 pl-1">
-                    <input
-                      type="number"
-                      min={2}
-                      max={32}
+                    <NumberInput
+                      {...BOOKING_WEIGHT}
                       step={0.5}
-                      className={inputClass}
+                      aria-invalid={booking.minWeight > booking.maxWeight}
+                      className={clsx(inputClass, booking.minWeight > booking.maxWeight && '!border-rose-500')}
                       value={booking.minWeight}
                       aria-label={`Khối lượng nhỏ nhất ${port?.name}`}
-                      onChange={(e) => updateBooking(index, { minWeight: Number(e.target.value) || 0 })}
+                      onCommit={(minWeight) => updateBooking(index, { minWeight })}
                     />
                   </td>
                   <td className="py-1 pl-1">
-                    <input
-                      type="number"
-                      min={2}
-                      max={32}
+                    <NumberInput
+                      {...BOOKING_WEIGHT}
                       step={0.5}
-                      className={inputClass}
+                      aria-invalid={booking.minWeight > booking.maxWeight}
+                      className={clsx(inputClass, booking.minWeight > booking.maxWeight && '!border-rose-500')}
                       value={booking.maxWeight}
                       aria-label={`Khối lượng lớn nhất ${port?.name}`}
-                      onChange={(e) => updateBooking(index, { maxWeight: Number(e.target.value) || 0 })}
+                      onCommit={(maxWeight) => updateBooking(index, { maxWeight })}
                     />
                   </td>
                 </tr>
@@ -128,62 +125,51 @@ export function AutoStowWindow() {
         </table>
         <div className="mt-1 flex items-center justify-between gap-2 text-[11px] text-slate-500 dark:text-slate-400">
           <span>
-            Tổng {requested} FEU{requested > capacity && <span className="text-rose-600"> — vượt sức chứa, phần dư không xếp được</span>}
+            Tổng {formatNumber(requested)} container{requested > capacity && <span className="text-rose-600"> — vượt mức tối đa, phần dư sẽ để lại</span>}
           </span>
-          <label className="inline-flex items-center gap-1.5">
-            Hạt giống khối lượng
-            <input
-              type="number"
-              className={clsx(inputClass, 'w-16')}
+          <label className="inline-flex shrink-0 items-center gap-1.5 whitespace-nowrap">
+            Bộ khối lượng số
+            <NumberInput
+              min={0}
+              max={9999}
+              digits={0}
+              title="Mỗi số cho ra một bộ khối lượng khác nhau; cùng số thì ra cùng bộ."
+              className={clsx(inputClass, '!w-16')}
               value={stowage.cargoSeed}
-              onChange={(e) => dispatch(setCargoSeed(Math.round(Number(e.target.value) || 0)))}
+              onCommit={(seed) => dispatch(setCargoSeed(seed))}
             />
           </label>
         </div>
       </section>
 
-      {/* ------------------------------------------------ Chiến lược */}
+      {/* ------------------------------------------------ Lập sơ đồ */}
       <section>
-        <SectionTitle>2. Nguyên tắc xếp hàng</SectionTitle>
-        <div className="grid gap-1.5 sm:grid-cols-2">
-          {STRATEGIES.map((strategy) => (
-            <button
-              key={strategy.value}
-              type="button"
-              onClick={() => dispatch(setStrategy(strategy.value))}
-              className={clsx(
-                'rounded-lg border px-2.5 py-2 text-left transition-colors',
-                stowage.strategy === strategy.value
-                  ? 'border-cyan-500/70 bg-cyan-500/10'
-                  : 'border-slate-200 hover:border-cyan-500/40 dark:border-white/10',
-              )}
-            >
-              <p className="text-xs font-semibold text-slate-700 dark:text-slate-200">{strategy.label}</p>
-              <p className="mt-0.5 text-[10.5px] leading-snug text-slate-500 dark:text-slate-400">{strategy.description}</p>
-            </button>
-          ))}
-        </div>
-        <p className="mt-2 text-[10.5px] leading-relaxed text-slate-500 dark:text-slate-400">
-          Thuật toán xếp theo lớp từ dưới lên (hầm 02 → 08, boong 82 → 90). Mỗi container chọn ô có hàm chi phí nhỏ nhất
-          để giữ tàu cân bằng ngang và dọc:
+        <SectionTitle>2. Lập sơ đồ bay</SectionTitle>
+        <p className="text-[11px] leading-relaxed text-slate-500 dark:text-slate-400">
+          Phần mềm tự chọn ô cho từng container và lập sơ đồ bay cân bằng ngang, dọc.
         </p>
-        <Katex
-          block
-          className="text-[12px] text-slate-600 dark:text-slate-300"
-          tex="J = \dfrac{\left|\sum w_i y_i\right|}{W\cdot B/2} + \dfrac{\left|LCG - LCB\right|}{L/2}"
-        />
+        {stowage.placement !== 'auto' && (
+          <p className="mt-1 text-[11px] font-medium text-amber-700 dark:text-amber-300">
+            Đang chọn chỉ xếp {stowage.placement === 'hold' ? 'vào hầm' : 'lên boong'} (mục Xếp hàng trong bảng Thao tác). Chọn Tự động để xếp cả hai.
+          </p>
+        )}
+        {reversed.length > 0 && (
+          <p role="alert" className="mt-1 text-[11px] font-medium text-rose-700 dark:text-rose-300">
+            Khối lượng nhỏ nhất đang lớn hơn lớn nhất ở hàng đi {reversed.join(', ')}. Sửa lại để xếp được.
+          </p>
+        )}
         <div className="mt-1 flex flex-wrap gap-2">
-          <Button variant="primary" size="sm" onClick={() => dispatch(runAutoStow({ targetLcg: ops?.lcbFromAP }))}>
+          <Button variant="primary" size="sm" disabled={reversed.length > 0} onClick={() => dispatch(runAutoStow())}>
             Xếp hàng tự động
           </Button>
           <Button variant="outline" size="sm" onClick={() => dispatch(clearCargo())}>
             Dỡ hết hàng
           </Button>
           <Button variant="ghost" size="sm" onClick={() => dispatch(resetStow())}>
-            Khôi phục mẫu
+            Về tàu dằn
           </Button>
           <Button variant="ghost" size="sm" onClick={() => dispatch(openWindow('bayPlan'))}>
-            Mở Bay Plan
+            Mở mặt cắt bay
           </Button>
         </div>
       </section>
@@ -206,19 +192,17 @@ export function AutoStowWindow() {
           {stats.byPort.filter((p) => p.count > 0).map((port) => (
             <span key={port.id} className="inline-flex items-center gap-1.5">
               <span className="size-2.5 rounded-sm" style={{ backgroundColor: port.color }} />
-              {port.name}: <b className="font-mono">{port.count}</b> FEU · {formatNumber(port.tonnes, 0)} t
+              {port.name}: <b className="tabular-nums">{port.count}</b> container · <Num value={port.tonnes} digits={0} unit="t" />
             </span>
           ))}
-          <span>Hàng bị đè: <b className={stats.overstow ? 'text-rose-600' : ''}>{stats.overstow}</b></span>
-          <span>Nặng trên nhẹ: <b>{stats.heavyOverLight}</b></span>
         </div>
         {ops && (
-          <dl className="mt-2 grid grid-cols-3 gap-x-4 gap-y-1 font-mono text-[11px] tabular-nums text-slate-600 sm:grid-cols-5 dark:text-slate-300">
-            <div><dt className="font-sans text-slate-500">Δ</dt><dd>{formatNumber(ops.displacement, 0)} t</dd></div>
-            <div><dt className="font-sans text-slate-500">T_A / T_F</dt><dd>{formatNumber(ops.draftStern, 2)} / {formatNumber(ops.draftBow, 2)}</dd></div>
-            <div><dt className="font-sans text-slate-500">KG / FSC</dt><dd>{formatNumber(ops.kg, 2)} / {formatNumber(ops.fsc, 2)}</dd></div>
-            <div><dt className="font-sans text-slate-500">GM₀</dt><dd>{formatNumber(ops.gm, 2)} m</dd></div>
-            <div><dt className="font-sans text-slate-500">Nghiêng</dt><dd>{formatNumber(ops.heelDeg, 1)}°</dd></div>
+          <dl className="mt-2 grid grid-cols-3 gap-x-4 gap-y-1 text-[11px] tabular-nums text-slate-600 sm:grid-cols-5 dark:text-slate-300">
+            <div><dt className="font-sans text-slate-500"><MathText>Δ</MathText></dt><dd><Num value={ops.displacement} digits={0} unit="t" /></dd></div>
+            <div><dt className="font-sans text-slate-500"><MathText>T_A / T_F</MathText></dt><dd><Num value={ops.draftStern} /> / <Num value={ops.draftBow} /></dd></div>
+            <div><dt className="font-sans text-slate-500"><MathText>KG / FSC</MathText></dt><dd><Num value={ops.kg} /> / <Num value={ops.fsc} /></dd></div>
+            <div><dt className="font-sans text-slate-500"><MathText>GM₀</MathText></dt><dd><Num value={ops.gm} unit="m" /></dd></div>
+            <div><dt className="font-sans text-slate-500">Nghiêng</dt><dd>{isUnstable(ops.gm) ? UNSTABLE_LABEL : <Num value={ops.heelDeg} digits={1} unit="°" />}</dd></div>
           </dl>
         )}
         <div className="mt-2 flex gap-2">
@@ -249,8 +233,8 @@ export function AutoStowWindow() {
           ))}
         </div>
         <p className="mt-1 text-[10.5px] text-slate-500 dark:text-slate-400">
-          Dỡ theo đúng thứ tự cảng để không phải đảo hàng. Sau mỗi lần dỡ, xem bảng “Ảnh hưởng thao tác” để thấy Δ, mớn,
-          chúi, KG và GM thay đổi.
+          <MathText>Dỡ theo đúng thứ tự cảng để không phải đảo hàng. Sau mỗi lần dỡ, xem bảng “Ảnh hưởng thao tác” để thấy Δ, mớn,
+          chúi, KG và GM thay đổi.</MathText>
         </p>
       </section>
 
@@ -270,10 +254,11 @@ export function AutoStowWindow() {
               >
                 <div className="flex items-start justify-between gap-2">
                   <div>
-                    <p className="text-xs font-semibold text-slate-700 dark:text-slate-200">{lesson.title}</p>
-                    <p className="text-[10.5px] leading-snug text-slate-500 dark:text-slate-400">{lesson.goal}</p>
+                    <p className="text-xs font-semibold text-slate-700 dark:text-slate-200"><MathText>{lesson.title}</MathText></p>
+                    <p className="text-[10.5px] leading-snug text-slate-500 dark:text-slate-400"><MathText>{lesson.goal}</MathText></p>
+                    {lesson.wrong && <p className="mt-0.5 text-[10.5px] font-medium leading-snug text-rose-700 dark:text-rose-300">⚠ <MathText>{lesson.wrong}</MathText></p>}
                   </div>
-                  <Button variant={active ? 'primary' : 'outline'} size="sm" onClick={() => dispatch(applyLesson(lesson.id))}>
+                  <Button variant={active ? 'primary' : 'outline'} size="sm" className="w-[76px] shrink-0 whitespace-nowrap" onClick={() => dispatch(applyLesson(lesson.id))}>
                     {active ? 'Làm lại' : 'Áp dụng'}
                   </Button>
                 </div>
@@ -282,13 +267,13 @@ export function AutoStowWindow() {
                     <div>
                       <p className="font-medium text-slate-600 dark:text-slate-300">Quan sát</p>
                       <ul className="ml-4 list-disc text-slate-500 dark:text-slate-400">
-                        {activeLesson.watch.map((item) => <li key={item}>{item}</li>)}
+                        {activeLesson.watch.map((item) => <li key={item}><MathText>{item}</MathText></li>)}
                       </ul>
                     </div>
                     <div>
                       <p className="font-medium text-slate-600 dark:text-slate-300">Nhiệm vụ</p>
                       <ul className="ml-4 list-disc text-slate-500 dark:text-slate-400">
-                        {activeLesson.tasks.map((item) => <li key={item}>{item}</li>)}
+                        {activeLesson.tasks.map((item) => <li key={item}><MathText>{item}</MathText></li>)}
                       </ul>
                     </div>
                     <Katex block tex={activeLesson.formula} className="text-[13px] text-slate-700 sm:col-span-2 dark:text-slate-200" />

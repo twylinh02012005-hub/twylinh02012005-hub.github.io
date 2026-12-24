@@ -1,17 +1,24 @@
 import { attachCargoPicker } from './cargoPicker';
 import { store } from '../app/store';
 import { landCargoAt } from '../features/stowage/stowageSlice';
+import { selectScreenCovered } from '../features/windows/windowsSlice';
+import { cranePace, cycleItems } from '../services/cranePace';
+import { floatingPose } from '../services/loadingDossier';
+import { ResolutionGovernor } from '../services/resolutionGovernor';
 import { BAY_CENTERS, cargoZ, containerColor, rowCenterX, containerCenterHeight, type CargoContainer } from '../services/stowage';
 import { useCallback, useEffect, useRef, type RefObject } from 'react';
 import * as THREE from 'three';
 import { OrbitControls } from 'three/examples/jsm/controls/OrbitControls.js';
-import { BERTH_BED_Y, buildPortScene, type PortScene } from '../services/port';
+import { buildPortScene, PICKED, type CraneCargo, type PortScene } from '../services/port';
+import { BERTH_BED_Y } from '../services/shipConstants';
 import { convexHull } from '../services/hydrostatics';
 import { useAnimationFrame } from './useAnimationFrame';
 import type { PointCloudData } from '../types/ship';
 
 export interface ViewerOptions {
   deckYAt: (z:number)=>number;
+  /** Không vẽ trên tàu những container cẩu đang nhấc đi. */
+  setLifted: (ids: ReadonlySet<number>) => void;
   ship: THREE.Object3D | null;
   cloud: PointCloudData | null;
   pointSize: number;
@@ -21,9 +28,6 @@ export interface ViewerOptions {
   portAnimation: boolean;
   showWaterline: boolean;
   draft: number;
-  sinkY: number;
-  trimRad: number;
-  heelRad: number;
   waterlineDraft: number;
   autoRotate: boolean;
   theme: 'dark' | 'light';
@@ -44,9 +48,42 @@ interface SceneBundle {
   waterline: THREE.LineLoop | null;
   port: PortScene;
   zoom: number;
+  /** Cần vẽ lại khung hình (camera, vật thể hoặc cài đặt vừa đổi). */
   dirty: boolean;
+  /** Vật đổ bóng vừa đổi. Xoay camera không làm bóng đổi nên không đặt cờ này. */
+  shadowDirty: boolean;
+  /** Khung 3D đang nằm trong vùng nhìn thấy của trang. */
+  onScreen: boolean;
   inspection: boolean;
   render: () => void;
+}
+
+/** Tư thế tàu: độ nâng của mô hình (m), góc chúi và góc nghiêng (rad). */
+interface Attitude { sinkY: number; trimRad: number; heelRad: number }
+const ATTITUDE_KEYS = ['sinkY', 'trimRad', 'heelRad'] as const;
+/** Tốc độ tàu trượt tới tư thế mới (1/s): khoảng 0,7 s là gần tới đích. */
+const ATTITUDE_RATE = 4;
+/** Lệch dưới mức này thì coi như đã tới (m và rad), mắt không thấy được. */
+const ATTITUDE_EPS = 1e-4;
+/** Cẩu và xe tăng giảm tốc dần khi bắt đầu, tạm dừng hoặc đổi tốc độ (1/s). */
+const PACE_RATE = 5;
+
+/** Tư thế tàu theo kết quả tính mới nhất; null khi chưa có kết quả. */
+function attitude(waterY: number): Attitude | null {
+  const { ops } = store.getState().dossier;
+  return ops && floatingPose(ops, waterY);
+}
+
+/** Lượt cẩu đang chạy: `item` treo trên cẩu, `before` là hàng lên hoặc rời tàu trước nó trong cùng lượt. */
+interface CraneCycle { item: CargoContainer | null; before: CargoContainer[]; landed: number; progress: number }
+const idleCycle = (): CraneCycle => ({ item: null, before: [], landed: 0, progress: 0 });
+
+function poseShip({ shipHolder, pointsHolder, focusHolder }: Pick<SceneBundle, 'shipHolder' | 'pointsHolder' | 'focusHolder'>, pose: Attitude): void {
+  for (const holder of [shipHolder, pointsHolder, focusHolder]) {
+    holder.position.y = pose.sinkY;
+    holder.rotation.x = pose.trimRad;
+    holder.rotation.z = pose.heelRad;
+  }
 }
 
 export type ShipView = 'perspective' | 'top' | 'left' | 'right' | 'bow' | 'stern' | 'underwater';
@@ -75,7 +112,7 @@ function buildWaterlineLoop(cloud: PointCloudData, draft: number): THREE.LineLoo
 
 /**
  * Vòng đời Three.js cho cảnh cảng: giữ tàu và cảng ở mét thật,
- * đổ bóng, sương và chỉ chạy vòng lặp khi bật chuyển động cảng/tự xoay.
+ * đổ bóng, sương và chỉ vẽ khi có thay đổi và khung 3D đang nhìn thấy được.
  */
 export function useShipViewer(
   containerRef: RefObject<HTMLDivElement | null>,
@@ -86,6 +123,9 @@ export function useShipViewer(
   optionsRef.current = options;
   const timeRef = useRef(0);
   const focusedBayRef = useRef<number | null>(null);
+  /** Tư thế đang vẽ; null khi chưa có kết quả tính nào. */
+  const poseRef = useRef<Attitude | null>(null);
+  const governorRef = useRef(new ResolutionGovernor());
 
   useEffect(() => {
     const container = containerRef.current;
@@ -95,9 +135,9 @@ export function useShipViewer(
       antialias: true,
       powerPreference: 'high-performance',
     });
-    renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
     renderer.shadowMap.enabled = true;
     renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+    renderer.shadowMap.autoUpdate = false;
     renderer.toneMapping = THREE.ACESFilmicToneMapping;
     renderer.toneMappingExposure = 1.06;
     renderer.domElement.className = 'block h-full w-full';
@@ -105,7 +145,7 @@ export function useShipViewer(
 
     const scene = new THREE.Scene();
     scene.background = new THREE.Color('#0b1220');
-    scene.fog = new THREE.Fog('#0b1220', 180, 520);
+    scene.fog = new THREE.Fog('#0b1220', 210, 640);
 
     const hemisphere = new THREE.HemisphereLight(0xeaf2ff, 0x2c3a46, 1.2);
     scene.add(hemisphere);
@@ -188,13 +228,25 @@ export function useShipViewer(
       air.set(theme === 'dark' ? '#0b1220' : '#eef3f7').lerp(sea, depth);
       scene.background = air;
       fog.color.copy(air);
-      fog.near = 180 - 115 * depth;
-      fog.far = 520 - 110 * depth;
+      fog.near = 210 - 145 * depth;
+      fog.far = 640 - 230 * depth;
+      // Quá tầm sương mọi vật đều trùng màu nền, nên không cần vẽ.
+      if (camera.far !== fog.far) {
+        camera.far = fog.far;
+        camera.updateProjectionMatrix();
+      }
       underLight.intensity = 0.65 + depth * 1.7;
       hemisphere.intensity = 1.2 + depth * 0.85;
       port.setNight(theme === 'dark');
-      port.group.visible = !!store.getState().stowage.lift || (showPort && !bundle.inspection);
+      const portVisible = !!store.getState().stowage.lift || (showPort && !bundle.inspection);
+      if (port.group.visible !== portVisible) {
+        port.group.visible = portVisible;
+        bundle.shadowDirty = true;
+      }
       port.water.visible = showPort || depth > 0;
+      if (bundle.shadowDirty) renderer.shadowMap.needsUpdate = true;
+      bundle.shadowDirty = false;
+      bundle.dirty = false;
       renderer.render(scene, camera);
     };
     // Lọc cuộn trước OrbitControls để tránh áp dụng zoom hai lần.
@@ -225,6 +277,8 @@ export function useShipViewer(
       port,
       zoom: 0,
       dirty: true,
+      shadowDirty: true,
+      onScreen: true,
       inspection: false,
       render,
     };
@@ -233,34 +287,46 @@ export function useShipViewer(
     // Gắn tàu ngay khi tạo scene để không phụ thuộc thứ tự effect sau này.
     const initialShip = optionsRef.current.ship;
     if (initialShip) shipHolder.add(initialShip);
-    shipHolder.position.y = optionsRef.current.sinkY;
-    shipHolder.rotation.x = optionsRef.current.trimRad;
-    shipHolder.rotation.z = optionsRef.current.heelRad;
-    pointsHolder.position.y = optionsRef.current.sinkY;
-    pointsHolder.rotation.x = optionsRef.current.trimRad;
-    pointsHolder.rotation.z = optionsRef.current.heelRad;
-    focusHolder.position.y = optionsRef.current.sinkY;
-    focusHolder.rotation.x = optionsRef.current.trimRad;
-    focusHolder.rotation.z = optionsRef.current.heelRad;
+    poseShip(bundle, poseRef.current ?? { sinkY: 0, trimRad: 0, heelRad: 0 });
+
+    // Hàng, nắp hầm và lượt cẩu đi thẳng từ store vào cảnh, React không vẽ lại nên phải tự báo cần vẽ.
+    let drawn = store.getState().stowage;
+    const unsubscribe = store.subscribe(() => {
+      const next = store.getState().stowage;
+      if (next.containers === drawn.containers && next.lift === drawn.lift
+        && next.hatchOpen === drawn.hatchOpen && next.colorBy === drawn.colorBy) return;
+      drawn = next;
+      bundle.dirty = true;
+      bundle.shadowDirty = true;
+    });
 
     const resize = () => {
       const width = container.clientWidth;
       const height = container.clientHeight;
       if (!width || !height) return;
+      governorRef.current.reset();
+      renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
       renderer.setSize(width, height);
       camera.aspect = width / height;
       camera.updateProjectionMatrix();
+      // Đổi kích thước làm canvas trống ngay, phải vẽ lại trong cùng khung hình để không nháy.
       render();
     };
     const detachPicker = attachCargoPicker(renderer.domElement, camera, () => optionsRef.current,
       () => { bundle.dirty = true; });
     const observer = new ResizeObserver(resize);
     observer.observe(container);
+    const visibility = new IntersectionObserver((entries) => {
+      bundle.onScreen = entries[entries.length - 1].isIntersecting;
+    });
+    visibility.observe(container);
     resize();
 
     return () => {
       detachPicker();
+      unsubscribe();
       observer.disconnect();
+      visibility.disconnect();
       controls.removeEventListener('change', invalidate);
       renderer.domElement.removeEventListener('wheel', wheel, true);
       controls.dispose();
@@ -281,7 +347,6 @@ export function useShipViewer(
     if (!bundle) return;
     bundle.shipHolder.clear();
     if (options.ship) bundle.shipHolder.add(options.ship);
-    bundle.render();
   }, [options.ship]);
 
   useEffect(() => {
@@ -293,46 +358,29 @@ export function useShipViewer(
       (bundle.overlay.material as THREE.Material).dispose();
       bundle.overlay = null;
     }
-    if (bundle.waterline) {
-      bundle.overlayHolder.remove(bundle.waterline);
-      bundle.waterline.geometry.dispose();
-      (bundle.waterline.material as THREE.Material).dispose();
-      bundle.waterline = null;
-    }
-
-    if (options.cloud) {
-      const line = buildWaterlineLoop(options.cloud, options.waterlineDraft);
-      if (line) {
-        line.visible = options.showWaterline;
-        bundle.overlayHolder.add(line);
-        bundle.waterline = line;
+    if (options.cloud && options.showPoints) {
+      const geometry = new THREE.BufferGeometry();
+      geometry.setAttribute(
+        'position',
+        new THREE.BufferAttribute(options.cloud.positions, 3),
+      );
+      if (options.cloud.colors) {
+        geometry.setAttribute('color', new THREE.BufferAttribute(options.cloud.colors, 3));
       }
-
-      if (options.showPoints) {
-        const geometry = new THREE.BufferGeometry();
-        geometry.setAttribute(
-          'position',
-          new THREE.BufferAttribute(options.cloud.positions, 3),
-        );
-        if (options.cloud.colors) {
-          geometry.setAttribute('color', new THREE.BufferAttribute(options.cloud.colors, 3));
-        }
-        geometry.computeBoundingSphere();
-        const material = new THREE.PointsMaterial({
-          size: options.pointSize,
-          sizeAttenuation: true,
-          vertexColors:
-            options.colorMode === 'height' && Boolean(options.cloud.colors),
-          color: new THREE.Color('#8bd3ff'),
-          transparent: true,
-          opacity: 0.95,
-        });
-        const points = new THREE.Points(geometry, material);
-        bundle.pointsHolder.add(points);
-        bundle.overlay = points;
-      }
+      geometry.computeBoundingSphere();
+      const material = new THREE.PointsMaterial({
+        size: options.pointSize,
+        sizeAttenuation: true,
+        vertexColors:
+          options.colorMode === 'height' && Boolean(options.cloud.colors),
+        color: new THREE.Color('#8bd3ff'),
+        transparent: true,
+        opacity: 0.95,
+      });
+      const points = new THREE.Points(geometry, material);
+      bundle.pointsHolder.add(points);
+      bundle.overlay = points;
     }
-    bundle.render();
   }, [options.cloud, options.showPoints, options.pointSize, options.colorMode]);
 
   useEffect(() => {
@@ -344,50 +392,28 @@ export function useShipViewer(
       (bundle.waterline.material as THREE.Material).dispose();
       bundle.waterline = null;
     }
-    if (options.cloud) {
+    // Phải duyệt cả đám mây điểm, nên chỉ dựng khi người dùng bật đường nước.
+    if (options.cloud && options.showWaterline) {
       const line = buildWaterlineLoop(options.cloud, options.waterlineDraft);
       if (line) {
-        line.visible = options.showWaterline;
         bundle.overlayHolder.add(line);
         bundle.waterline = line;
       }
     }
-    bundle.render();
-  }, [options.waterlineDraft, options.cloud]);
-
-  useEffect(() => {
-    const bundle = bundleRef.current;
-    if (!bundle?.waterline) return;
-    bundle.waterline.visible = options.showWaterline;
-    bundle.render();
-  }, [options.showWaterline]);
-
-  useEffect(() => {
-    const bundle = bundleRef.current;
-    if (!bundle) return;
-    for (const holder of [bundle.shipHolder, bundle.pointsHolder]) {
-      holder.position.y = options.sinkY;
-      holder.rotation.x = options.trimRad;
-      holder.rotation.z = options.heelRad;
-    }
-    bundle.focusHolder.position.y = options.sinkY;
-    bundle.focusHolder.rotation.x = options.trimRad;
-    bundle.focusHolder.rotation.z = options.heelRad;
-    bundle.render();
-  }, [options.sinkY, options.trimRad, options.heelRad]);
+  }, [options.waterlineDraft, options.cloud, options.showWaterline]);
 
   useEffect(() => {
     const bundle = bundleRef.current;
     if (!bundle) return;
     bundle.port.update(timeRef.current, options.draft);
-    bundle.render();
   }, [options.showPort, options.draft]);
 
-  // Cập nhật cả khi nắp hầm đổi trạng thái trên cùng một đối tượng tàu.
+  // Mọi thay đổi từ React gom lại, vẽ một lần ở khung hình kế tiếp.
   useEffect(() => {
     const bundle = bundleRef.current;
     if (!bundle) return;
     bundle.dirty = true;
+    bundle.shadowDirty = true;
   });
 
   useEffect(() => {
@@ -396,19 +422,44 @@ export function useShipViewer(
     bundle.controls.autoRotate = options.autoRotate;
   }, [options.autoRotate]);
 
-  const cycles = useRef<Array<{item:CargoContainer|null; progress:number}>>([
-    {item:null,progress:0}, {item:null,progress:0},
-  ]);
+  const cycles = useRef<CraneCycle[]>([idleCycle(), idleCycle()]);
+  /** Nhịp đang chạy của cẩu và của xe trên cầu tàu. */
+  const paceRef = useRef({ crane: 1, traffic: 1 });
   useAnimationFrame((delta) => {
     const bundle = bundleRef.current;
     if (!bundle) return;
     const { controls, camera, port } = bundle;
-    const animate = options.showPort && options.portAnimation;
+    // Khung 3D bị che kín hoặc ra ngoài màn hình: không vẽ, nhưng cẩu vẫn phải làm hàng tiếp.
+    const visible = bundle.onScreen && !selectScreenCovered(store.getState());
+    const animate = visible && options.showPort && options.portAnimation;
     if (animate) {
       timeRef.current += delta;
       port.update(timeRef.current, options.draft);
     }
-    const {lift, speed, colorBy} = store.getState().stowage;
+    // Tàu trượt dần tới mớn, độ chúi và độ nghiêng vừa tính, thay vì nhảy nấc theo nhịp tính.
+    const target = attitude(options.draft);
+    if (target) {
+      const pose = poseRef.current;
+      const settled = !!pose && ATTITUDE_KEYS.every((key) => pose[key] === target[key]);
+      if (!settled) {
+        const next: Attitude = { ...target };
+        if (pose && visible && !window.matchMedia('(prefers-reduced-motion: reduce)').matches) {
+          for (const key of ATTITUDE_KEYS) {
+            const value = THREE.MathUtils.damp(pose[key], target[key], ATTITUDE_RATE, delta);
+            if (Math.abs(value - target[key]) > ATTITUDE_EPS) next[key] = value;
+          }
+        }
+        poseRef.current = next;
+        poseShip(bundle, next);
+        bundle.dirty = true;
+        bundle.shadowDirty = true;
+      }
+    }
+    const {lift, speed: rate, colorBy} = store.getState().stowage;
+    const { pace: wanted, perCycle } = cranePace(lift ? rate : 1, !!lift?.bulk);
+    const pace = paceRef.current;
+    pace.crane = THREE.MathUtils.damp(pace.crane, wanted, PACE_RATE, delta);
+    pace.traffic = THREE.MathUtils.damp(pace.traffic, lift?.paused ? 0 : wanted, PACE_RATE, delta);
     const focusedBay = store.getState().stowage.focusedBay;
     if (focusedBay !== focusedBayRef.current) {
       focusedBayRef.current = focusedBay;
@@ -428,52 +479,73 @@ export function useShipViewer(
       bundle.dirty = true;
     }
     const ship = options.ship;
-    if (!lift?.paused && (animate || lift)) port.advanceTraffic(delta * (lift ? speed : 1));
+    if (animate || lift) port.advanceTraffic(delta * pace.traffic);
     const motions = cycles.current;
     const queue = ship && lift ? lift.queue : [];
     for (const [i,motion] of motions.entries()) {
       if (motion.item && !queue.includes(motion.item)) {
-        port.drive(i, 0, null, 0, '', false);
-        motion.item = null;
-        motion.progress = 0;
+        port.drive(i, 0, null, 0);
+        Object.assign(motion, idleCycle());
       }
     }
     // The cranes share rails. Keep their bay order and finish the hold before closing it.
     if (queue.length && !lift?.paused) {
       const [left, right] = motions;
       const zone = queue[0].zone;
+      const start = (motion: CraneCycle, first: CargoContainer | undefined) => {
+        if (!first) return;
+        const items = cycleItems(queue, first, perCycle);
+        Object.assign(motion, idleCycle(), { item: items.pop(), before: items });
+      };
       if (!left.item && !right.item) {
         const first = queue[0];
         const second = queue.find(c => c.zone === zone && c.bay !== first.bay);
         if (second) {
-          [left.item,right.item] = first.bay < second.bay ? [first,second] : [second,first];
+          start(left, first.bay < second.bay ? first : second);
+          start(right, first.bay < second.bay ? second : first);
         } else {
-          motions[first.bay < BAY_CENTERS.length/2 ? 0 : 1].item = first;
+          start(motions[first.bay < BAY_CENTERS.length/2 ? 0 : 1], first);
         }
       } else if (!left.item && right.item) {
-        left.item = queue.find(c => c.zone === zone && c.bay < right.item!.bay) ?? null;
+        start(left, queue.find(c => c.zone === zone && c.bay < right.item!.bay));
       } else if (!right.item && left.item) {
-        right.item = queue.find(c => c.zone === zone && c.bay > left.item!.bay) ?? null;
+        start(right, queue.find(c => c.zone === zone && c.bay > left.item!.bay));
       }
     }
     for (const [i,motion] of motions.entries()) {
       const item = motion.item;
       if (!item || !ship) {
-        port.drive(i, animate ? delta : 0, null, 0, '', false);
+        // Cẩu rảnh tự chạy về vị trí chờ, kể cả khi tắt hoạt cảnh cảng.
+        if (port.drive(i, lift?.paused ? 0 : delta, null, 0)) {
+          bundle.dirty = true;
+          bundle.shadowDirty = true;
+        }
         continue;
       }
-      if (!lift?.paused) motion.progress = Math.min(1, motion.progress + delta * speed / 8);
-      const target = new THREE.Vector3(rowCenterX(item.row), containerCenterHeight(item, options.deckYAt), cargoZ(item));
-      ship.localToWorld(target);
-      motion.progress = port.drive(i, delta, target, motion.progress, containerColor(item, colorBy),
-        item.feet === 20, item.id, lift?.kind ?? 'load');
+      if (!lift?.paused) motion.progress = Math.min(1, motion.progress + delta * pace.crane / 8);
+      const place = new THREE.Vector3(rowCenterX(item.row), containerCenterHeight(item, options.deckYAt), cargoZ(item));
+      ship.localToWorld(place);
+      const look = (c: CargoContainer): CraneCargo => ({ color: containerColor(c, colorBy), short: c.feet === 20, id: c.id });
+      // Container kế tiếp trong cùng bay, để xe của lượt sau vào chờ với đúng container đó.
+      const following = cycleItems(queue, item, perCycle + 1).slice(1).pop();
+      motion.progress = port.drive(i, lift?.paused ? 0 : delta * pace.crane, place, motion.progress, look(item), lift?.kind ?? 'load',
+        following && look(following));
       bundle.dirty = true;
-      if (motion.progress >= 1) {
+      bundle.shadowDirty = true;
+      // Các container trước trong lượt lên tàu rải đều cả lượt; khi dỡ thì phải rời tàu trước lúc cẩu nhấc container cuối.
+      const share = Math.min(1, motion.progress / (lift?.kind === 'discharge' ? PICKED : 1));
+      const landed = Math.min(motion.before.length, Math.floor(share * (motion.before.length + 1)));
+      while (!lift?.paused && motion.landed < landed) {
+        store.dispatch(landCargoAt(motion.before[motion.landed].id));
+        motion.landed += 1;
+      }
+      if (motion.progress >= 1 && !lift?.paused) {
         store.dispatch(landCargoAt(item.id));
-        motion.item = null;
-        motion.progress = 0;
+        Object.assign(motion, idleCycle());
       }
     }
+    options.setLifted(new Set(lift?.kind === 'discharge'
+      ? motions.flatMap(({ item, progress }) => (item && progress >= PICKED ? [item.id] : [])) : []));
     if (bundle.zoom) {
       const step = bundle.zoom * (1 - Math.exp(-22 * delta));
       bundle.zoom -= step;
@@ -481,9 +553,20 @@ export function useShipViewer(
       camera.position.sub(controls.target).multiplyScalar(Math.exp(step)).add(controls.target);
       bundle.dirty = true;
     }
-    if (controls.update(delta) || animate || bundle.dirty) {
-      bundle.render();
-      bundle.dirty = false;
+    if (controls.update(delta) || animate) bundle.dirty = true;
+    if (!visible || !bundle.dirty) return;
+    if (animate && port.group.visible) bundle.shadowDirty = true;
+    // Chỉ đo khi hình đang chạy liên tục. Đổi độ phân giải làm canvas trống nên phải nằm ngay trước lúc vẽ.
+    const governor = governorRef.current;
+    if (animate && governor.sample(delta * 1000)) {
+      bundle.renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2) * governor.scale);
+    }
+    bundle.render();
+    // Dựng khu cảng sau khi đã vẽ: tàu hiện trước, cảnh nền hiện dần.
+    if (port.loadVisible(camera)) {
+      governor.rest();
+      bundle.dirty = true;
+      bundle.shadowDirty = true;
     }
   });
 
@@ -514,7 +597,7 @@ export function useShipViewer(
         camera.position.set(0, 10, view === 'bow' ? end : -end);
         break;
       case 'underwater':
-        controls.target.set(0, (BERTH_BED_Y + bundle.shipHolder.position.y) / 2, 0);
+        controls.target.set(0, (BERTH_BED_Y + (poseRef.current?.sinkY ?? 0)) / 2, 0);
         camera.position.set(-32, BERTH_BED_Y + 1.25, -12);
         break;
       default:
@@ -522,7 +605,7 @@ export function useShipViewer(
         camera.position.copy(INITIAL_CAMERA);
     }
     controls.update();
-    bundle.render();
+    bundle.dirty = true;
   }, []);
 
   return { setView };
