@@ -143,7 +143,8 @@ export const BottomDock = memo(function BottomDock({ floating = false, leading }
       </div>
       )}
       <div className="min-h-0 flex-1 overflow-auto p-3" style={tab === 'bay' && !floating ? {containerType: 'size'} : undefined}>
-        <LazyBoundary>
+        {/* Mỗi tab một vùng riêng: tab này lỗi thì các tab khác vẫn mở được. */}
+        <LazyBoundary key={tab}>
         {tab === 'bay' ? (
           <div className="space-y-2">
             <div className="flex flex-wrap items-center gap-1.5">
