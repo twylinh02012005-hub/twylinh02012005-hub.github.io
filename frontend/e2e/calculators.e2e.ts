@@ -48,7 +48,7 @@ test('bảng tính ổn định: đủ sáu phần và mở được bảng két
     ['1. Trọng tâm', 'Bảng két: mức đầy'],
     ['2. Mớn & chúi', 'Thể tích chiếm nước'],
     ['3. GM & lắc', 'Hiệu chỉnh mặt thoáng chất lỏng'],
-    ['4. GZ & IMO', 'Cánh tay đòn ổn định tĩnh'],
+    ['4. GZ & IMO', 'Tiêu chuẩn ổn định nguyên vẹn IMO'],
     ['5. Thời tiết', 'Đồ thị tiêu chuẩn thời tiết'],
     ['6. Góc nhỏ', 'Công thức thành thẳng'],
   ];
