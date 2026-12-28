@@ -134,7 +134,7 @@ describe('dữ liệu lưu trong trình duyệt', () => {
     const back = run(init(), plan.restoreSession(session.readSession()!));
     expect(back.containers).toHaveLength(s.lift!.total);
     expect([back.ballastFill, back.tankFills, back.density, back.berthDepth, back.scenarioId, back.compactPlan])
-      .toEqual([.4, s.tankFills, s.density, 12, 'good', true]);
+      .toEqual([.4, s.tankFills, s.density, 12, 'good', false]);
     session.discardSession();
     session.writeSession(s);
     expect(session.readSession()).toBeNull();

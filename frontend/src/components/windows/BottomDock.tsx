@@ -75,7 +75,7 @@ export const BottomDock = memo(function BottomDock({ floating = false, leading }
   const defaultHeight = tab === "tank" ? "min(62vh, 520px)" : tab === "bay" ? (expanded ? "min(62vh, 455px)" : "clamp(215px, 39vh, 425px)") : (tab === 'strength' ? "min(62vh, 465px)" : tab === 'gz' || tab === 'weather' ? "min(62vh, 420px)" : "clamp(180px,34vh,380px)");
 
   return (
-    <section ref={sectionRef} style={floating || full ? undefined : {height: customHeight ?? defaultHeight}} className={floating ? 'flex min-h-0 flex-row [--dock-pad:24px]' : full ? 'fixed inset-0 z-50 flex flex-col bg-white dark:bg-slate-950' : 'relative flex shrink-0 flex-col border-t border-slate-200 bg-white/95 dark:border-white/10 dark:bg-slate-950/95'}>
+    <section ref={sectionRef} aria-label="Sơ đồ bay và tính toán" style={floating || full ? undefined : {height: customHeight ?? defaultHeight}} className={floating ? 'flex min-h-0 flex-row [--dock-pad:24px]' : full ? 'fixed inset-0 z-50 flex flex-col bg-white dark:bg-slate-950' : 'relative flex shrink-0 flex-col border-t border-slate-200 bg-white/95 dark:border-white/10 dark:bg-slate-950/95'}>
       {!floating && !full && (
         <div
           role="separator"
@@ -119,6 +119,7 @@ export const BottomDock = memo(function BottomDock({ floating = false, leading }
           <button
             key={item.id}
             type="button"
+            aria-pressed={tab === item.id}
             onClick={() => setTab(item.id)}
             className={`shrink-0 px-3 py-2.5 text-[13px] font-medium transition-colors ${
               tab === item.id

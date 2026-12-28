@@ -2,11 +2,11 @@ import type { PayloadAction } from '@reduxjs/toolkit';
 import type { CargoContainer } from '../../services/stowage';
 import { autoStow, cleanBooking, generateCargo, type Booking } from '../../services/autoStow';
 import { LESSONS, STANDARD_BOOKINGS } from '../../services/lessons';
-import { buildScenario, HOME_PORT, SCENARIOS, scenarioWarning, type ScenarioId } from '../../services/scenarios';
+import { buildScenario, HOME_PORT, SCENARIOS, type ScenarioId } from '../../services/scenarios';
 import { stowBase } from '../../services/loadingStability';
 import { stageCargo } from './crane';
 import { record } from './history';
-import { warningText, ZONE_TEXT } from './labels';
+import { ZONE_TEXT } from './labels';
 import { cargoInPlacement } from './rules';
 import type { SessionWork } from './session';
 import { defaultBallast, initialState, type StowageState } from './state';
@@ -68,7 +68,8 @@ export const planReducers = {
     state.hatchOpen = true;
     const aboard = cargo.filter((c) => c.origin !== HOME_PORT);
     stageCargo(state, cargo.filter((c) => c.origin === HOME_PORT), false, action.payload.animate, aboard);
-    state.notice = (state.lift ? `Đang xếp ${state.lift.total}` : `Đã nạp ${cargo.length}`) + ' container · ' + scenario.title + ZONE_TEXT[state.placement] + warningText(scenarioWarning(scenario.id));
+    // Khung Kịch bản và bảng bên phải đã ghi tên phương án và cảnh báo.
+    state.notice = null;
   },
   applyLesson(state: StowageState, action: PayloadAction<string | {id:string; animate:boolean}>) {
     const {id,animate} = typeof action.payload === 'string' ? {id:action.payload,animate:true} : action.payload;
@@ -80,7 +81,7 @@ export const planReducers = {
     record(state, 'lesson', lesson.title);
     state.hatchOpen = true;
     stageCargo(state, cargo, false, animate);
-    state.notice = (state.lift ? 'Đang xếp ' : 'Đã nạp ') + cargo.length + ' container · ' + lesson.title + ZONE_TEXT[state.placement] + warningText(lesson.wrong);
+    state.notice = null;
     state.ballastFill = setup.ballastFill;
     state.density = setup.density;
     state.tankFills = setup.tankFills;
@@ -93,7 +94,6 @@ export const planReducers = {
   },
   resetStow(state: StowageState) {
     record(state, 'reset', 'Về trạng thái ban đầu: tàu chạy dằn, chưa có hàng');
-    state.compactPlan = false;
     state.containers = [];
     state.tankFills = { ...defaultBallast.tankFills };
     state.scenarioId = undefined;
@@ -107,7 +107,6 @@ export const planReducers = {
   loadPlan(state: StowageState, action: PayloadAction<{ containers: CargoContainer[]; ballastFill?: number; tankFills?: Record<string, number>; density?: number }>) {
     record(state, 'reset', 'Mở phương án đã lưu');
     state.containers = action.payload.containers;
-    state.compactPlan = action.payload.containers.length > 0;
     state.tankFills = action.payload.tankFills;
     state.scenarioId = undefined;
     if (typeof action.payload.ballastFill === 'number') state.ballastFill = Math.min(Math.max(action.payload.ballastFill, 0), 1);
@@ -122,7 +121,6 @@ export const planReducers = {
   restoreSession(state: StowageState, action: PayloadAction<SessionWork>) {
     const { containers, ballastFill, tankFills, density, berthDepth, scenarioId, lessonId, bookings, cargoSeed } = action.payload;
     state.containers = containers;
-    state.compactPlan = containers.length > 0;
     state.ballastFill = Math.min(Math.max(ballastFill, 0), 1);
     state.tankFills = tankFills;
     state.density = density;

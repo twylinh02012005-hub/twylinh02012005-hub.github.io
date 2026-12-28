@@ -177,7 +177,6 @@ export const cargoReducers = {
     if (!aboard && !state.lift) return;
     record(state, 'discharge', aboard ? `Dỡ toàn bộ ${aboard} container` : 'Hủy lượt xếp, tàu chưa có hàng');
     state.containers = [];
-    state.compactPlan = false;
     state.scenarioId = undefined;
     state.lessonId = null;
     state.selectedId = null;

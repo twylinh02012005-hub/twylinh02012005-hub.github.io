@@ -109,7 +109,9 @@ describe('phương án sai: tên có chữ Sai và có cảnh báo', () => {
   ] as const)('%s → chỉ %s', (id, checks) => {
     expect(results[id].safety.level).toBe('fail');
     expect(results[id].safety.checks.filter((c) => c.level !== 'pass').map((c) => c.id)).toEqual([...checks]);
-    expect(reducer(undefined, applyScenario({ id, animate: false })).notice).toContain('Cảnh báo: ' + scenarioWarning(id));
+    expect(scenarioWarning(id)).toBeTruthy();
+    // Cảnh báo nằm ở khung Kịch bản và bảng bên phải, không hiện thêm thông báo ở đáy màn hình.
+    expect(reducer(undefined, applyScenario({ id, animate: false })).notice).toBeNull();
   });
   it.each(SCENARIOS.filter((s) => scenarioWarning(s.id)).map((s) => s.id))('%s: trượt từng tiêu chí IMO 2.2, GZ lớn nhất, phạm vi ổn định và thời tiết', (id) => {
     const { criteria, gzCriteria, weather } = results[id];

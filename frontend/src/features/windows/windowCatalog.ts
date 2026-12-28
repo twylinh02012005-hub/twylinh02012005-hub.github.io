@@ -53,9 +53,9 @@ export const windowCatalog: Record<WindowId, WindowDescriptor> = {
     id: 'algorithm',
     title: 'Thuật toán',
     subtitle: 'Lát cắt thuỷ tĩnh và công thức',
-    width: 430,
+    width: 640,
     x: 330,
-    y: 210,
+    y: 90,
   },
   model: {
     id: 'model',

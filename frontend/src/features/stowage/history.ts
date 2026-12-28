@@ -15,8 +15,8 @@ export function record(state: StowageState, kind: OpKind, label: string): void {
   state.opCounter += 1;
   const entry: OperationRecord = { id: state.opCounter, kind, label };
   state.lastOp = { ...entry, prevContainers: snapshot.containers, prevTanks: state.tankFills ?? state.ballastFill, prevDensity: state.density };
-  const {ballastFill,tankFills,density,scenarioId,lessonId,hatchOpen,selectedId,bookings,cargoSeed,compactPlan} = snapshot;
-  state.history = [...state.history, {containers:previous,ballastFill,tankFills,density,scenarioId,lessonId,hatchOpen,selectedId,bookings,cargoSeed,compactPlan}].slice(-MAX_UNDO);
+  const {ballastFill,tankFills,density,scenarioId,lessonId,hatchOpen,selectedId,bookings,cargoSeed} = snapshot;
+  state.history = [...state.history, {containers:previous,ballastFill,tankFills,density,scenarioId,lessonId,hatchOpen,selectedId,bookings,cargoSeed}].slice(-MAX_UNDO);
   state.lastEdit = null;
   if (kind === 'auto' || kind === 'reset') state.scenarioId = undefined;
   state.log = [entry, ...state.log].slice(0, MAX_LOG);

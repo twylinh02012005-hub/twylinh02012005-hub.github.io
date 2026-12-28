@@ -1,10 +1,9 @@
 import { useId, useMemo } from 'react';
 import { useCalmStowage } from '../../../hooks/useCalmStowage';
-import { buildDisplayHull, FEEDER_LPP } from '../../../services/containerShip';
-import { HULL_SECTION_POINTS, HULL_STATIONS } from '../../../services/hull';
+import { FEEDER_LPP } from '../../../services/shipConstants';
 import { cargoZ, CONT_40, containerCenterHeight, planColor, rowCenterX, type CargoContainer } from '../../../services/stowage';
 import { TANK_GEOMETRY, TANKS, type TankGroup, type TankSpec } from '../../../services/tanks';
-import { fairBow, sheerLine } from './fairBow';
+import { Block, BULKHEADS, HULL_LINE, hullPaths, INK, SternGear, Superstructure, type Scale } from './shipDrawing';
 import { formatNumber } from '../../../utils/math';
 
 /** Tỷ lệ bản vẽ (px trên mỗi mét): chiều dài, chiều cao và chiều rộng. Cao và rộng phóng lớn hơn để đọc được két mỏng. */
@@ -17,8 +16,8 @@ const px = (z: number) => VIEW_W / 2 - 8 + z * SX;
 /** Vị trí dọc tính từ đường vuông góc lái (AP), như số liệu két. */
 const ap = (lcg: number) => px(lcg - HALF_L);
 
-const PROFILE_BASE = 208;                 // đường cơ bản trong hình chiếu đứng
-const PROFILE_H = 216;
+const PROFILE_BASE = 238;                 // đường cơ bản trong hình chiếu đứng, đủ chỗ cho cột radar phía trên
+const PROFILE_H = 246;
 const py = (height: number) => PROFILE_BASE - height * SY;
 const PLAN_CENTER = 100;
 const PLAN_H = 200;
@@ -81,33 +80,12 @@ const CODES: Record<string, string> = {
 };
 export const tankCode = (id: string) => CODES[id] ?? id.toUpperCase();
 
-let outlines: { profile: string; plan: string; deckAt: (z: number) => number } | undefined;
+/** Bốn miệng hầm, mỗi miệng dài 26,4 m; thành miệng cao 1,1 m, mặt nắp cao 1,65 m trên boong như mô hình 3D. */
+const HATCHES = [-32.3, -5.5, 21.3, 48.1];
+const COAMING = { half: 13.2, top: 1.1, cover: 1.65 };
 
-/** Đường bao thân tàu lấy từ vỏ tàu của mô hình 3D. */
-function hullOutlines() {
-  if (outlines) return outlines;
-  const hull = buildDisplayHull();
-  // Mỗi trạm của lưới vỏ là một vòng điểm; điểm cuối vòng ở mép boong, điểm giữa ở ki.
-  const position = hull.geometry.getAttribute('position');
-  const loop = 2 * HULL_SECTION_POINTS - 1;
-  const at = (vertex: number) => ({ z: position.getZ(vertex), y: position.getY(vertex), half: Math.abs(position.getX(vertex)) });
-  const stations = Array.from({ length: HULL_STATIONS }, (_, i) => i * loop);
-  const deck = stations.map((first) => at(first + loop - 1));
-  const keel = stations.map((first) => at(first + HULL_SECTION_POINTS - 1));
-  const path = (points: Array<[number, number]>) => points.map(([a, b]) => `${a.toFixed(1)},${b.toFixed(1)}`).join(' ');
-  outlines = {
-    profile: path([
-      ...sheerLine(deck).map(({ z, y }): [number, number] => [px(z), py(y)]),
-      ...fairBow(keel, deck[deck.length - 1]).reverse().map(({ z, y }): [number, number] => [px(z), py(y)]),
-    ]),
-    plan: path([
-      ...deck.map(({ z, half }): [number, number] => [px(z), by(-half)]),
-      ...[...deck].reverse().map(({ z, half }): [number, number] => [px(z), by(half)]),
-    ]),
-    deckAt: hull.deckYAt,
-  };
-  return outlines;
-}
+const SCALE: Scale = { x: px, h: py, w: by };
+let outlines: ReturnType<typeof hullPaths> | undefined;
 
 /** Container nhìn từ mạn phải: mỗi ô bay và tầng lấy container ngoài cùng phía mạn phải. */
 function outermost(containers: CargoContainer[]) {
@@ -128,7 +106,7 @@ interface Props {
 
 export function TankDiagram({ fills, selected, onSelect }: Props) {
   const { containers, colorBy } = useCalmStowage();
-  const hull = hullOutlines();
+  const hull = (outlines ??= hullPaths(SCALE));
   const clip = useId().replace(/:/g, '');
   const cargo = useMemo(() => outermost(containers), [containers]);
   // Vẽ két đang chọn sau cùng để khung đỏ không bị két bên cạnh che.
@@ -161,7 +139,7 @@ export function TankDiagram({ fills, selected, onSelect }: Props) {
           {view === 'profile'
             ? <rect x={left} y={top + height * (1 - (fill ?? 0))} width={width} height={height * (fill ?? 0)} fill={COLOR[tank.group]} fillOpacity=".78" />
             : <rect x={left} y={top} width={width} height={height} fill={COLOR[tank.group]} fillOpacity={fill === undefined ? 0.35 : 0.06 + 0.76 * fill} />}
-          <rect x={left} y={top} width={width} height={height} fill="none" stroke={active ? '#e11d48' : '#1e3a52'} strokeWidth={active ? 2.6 : 0.9} />
+          <rect x={left} y={top} width={width} height={height} fill="none" stroke={active ? '#e11d48' : INK} strokeWidth={active ? 2.6 : 0.9} />
         </g>
         <text x={left + width / 2} textAnchor="middle" fontSize={size} fontWeight="600" fill="#0f2536" stroke="#fff" strokeOpacity=".85" strokeWidth="2.4" paintOrder="stroke" strokeLinejoin="round">
           {twoLines
@@ -172,42 +150,41 @@ export function TankDiagram({ fills, selected, onSelect }: Props) {
     );
   }
 
-  const sternDeck = hull.deckAt(-60);
-  const house = (z0: number, z1: number, h0: number, h1: number, fill: string) =>
-    <rect x={px(z0)} y={py(sternDeck + h1)} width={(z1 - z0) * SX} height={(h1 - h0) * SY} fill={fill} stroke="#1e3a52" strokeWidth=".9" />;
   const boxes = (zone: 'deck' | 'hold') => cargo.filter((c) => c.zone === zone).map((c) => {
     const length = c.feet === 20 ? 6.06 : 12.19;
     return <rect key={c.id} x={px(cargoZ(c) - length / 2)} y={py(containerCenterHeight(c, hull.deckAt) + CONT_40.h / 2)} width={length * SX} height={CONT_40.h * SY}
-      fill={planColor(c, colorBy)} fillOpacity={zone === 'hold' ? 0.75 : 1} stroke="#fff" strokeWidth=".8" />;
+      fill={planColor(c, colorBy)} fillOpacity={zone === 'hold' ? 0.42 : 1} stroke="#fff" strokeWidth=".8" />;
   });
-  const hullClass = 'fill-slate-200 stroke-[#10293a] dark:fill-slate-700 dark:stroke-slate-300';
+  const hullClass = 'fill-[#dfe7f0] stroke-[#0b2239] dark:fill-slate-700 dark:stroke-slate-300';
 
   return (
     <div className="overflow-x-auto">
       <div className="mx-auto min-w-[680px] max-w-[1080px] space-y-1 text-slate-600 dark:text-slate-300">
         <div className="flex justify-between text-[11px] font-semibold"><span>← LÁI</span><span>Hình chiếu đứng, nhìn từ mạn phải</span><span>MŨI →</span></div>
         <svg viewBox={`0 0 ${VIEW_W} ${PROFILE_H}`} className="block w-full" aria-label="Hình chiếu đứng các két">
-          <defs><clipPath id={`${clip}-profile`}><polygon points={hull.profile} /></clipPath></defs>
-          {house(-67, -63, 0, 14.6, '#33475e')}
-          {house(-67.1, -62.9, 13, 14, '#e8e6df')}
-          {house(-65.5, -54.5, 0, 9, '#f8fafc')}
-          {house(-61.5, -54.5, 8.9, 12.3, '#f8fafc')}
-          {house(-58.6, -54.4, 10.6, 12, '#16222e')}
-          {[2.4, 5.1, 7.8].map((h) => Array.from({ length: 6 }, (_, i) =>
-            <rect key={`${h}-${i}`} x={px(-64.4 + i * 1.6)} y={py(sternDeck + h + 0.4)} width="6" height="5" fill="#64748b" />))}
-          {boxes('deck')}
-          <polygon points={hull.profile} className={hullClass} strokeWidth="1.8" strokeLinejoin="round" />
+          <defs><clipPath id={`${clip}-profile`}><path d={hull.profile} /></clipPath></defs>
+          <SternGear scale={SCALE} />
+          <Superstructure scale={SCALE} />
+          <path d={hull.profile} className={hullClass} strokeWidth="2.2" strokeLinejoin="round" />
+          {/* Thành miệng hầm và nắp hầm: tầng hàng trên cùng trong hầm nằm lọt trong thành này */}
+          {HATCHES.map((z) => <Block key={z} scale={SCALE} z={[z - COAMING.half, z + COAMING.half]} y={[hull.deckAt(z), hull.deckAt(z) + COAMING.top]} fill="#cbd6e1" line={false} />)}
           {boxes('hold')}
+          {HATCHES.map((z) => <Block key={z} scale={SCALE} z={[z - COAMING.half, z + COAMING.half]} y={[hull.deckAt(z) + COAMING.top, hull.deckAt(z) + COAMING.cover]} fill="#335e78" line={false} />)}
+          {boxes('deck')}
+          {BULKHEADS.map((z) => <line key={z} x1={px(z)} x2={px(z)} y1={py(0)} y2={py(hull.deckAt(z))} className="stroke-[#0b2239] dark:stroke-slate-300" strokeWidth="1.3" />)}
+          <text textAnchor="middle" fontSize="7" fontWeight="700" className="fill-slate-600 dark:fill-slate-200">
+            <tspan x={ap(21.7)} y={py(11.4)}>BUỒNG</tspan><tspan x={ap(21.7)} y={py(10.2)}>MÁY</tspan>
+          </text>
           {tanks.map((tank) => tankShape(tank, 'profile'))}
-          <polygon points={hull.profile} fill="none" className="stroke-[#10293a] dark:stroke-slate-300" strokeWidth="1.8" strokeLinejoin="round" pointerEvents="none" />
+          <path d={hull.profile} {...HULL_LINE} />
         </svg>
         <div className="flex justify-between text-[11px] font-semibold"><span className="text-red-600 dark:text-red-400">MẠN TRÁI (PORT)</span><span>Mặt bằng két: màu càng đậm thì két càng đầy</span></div>
         <svg viewBox={`0 0 ${VIEW_W} ${PLAN_H}`} className="block w-full" aria-label="Mặt bằng các két">
-          <defs><clipPath id={`${clip}-plan`}><polygon points={hull.plan} /></clipPath></defs>
-          <polygon points={hull.plan} className={hullClass} strokeWidth="1.8" strokeLinejoin="round" />
+          <defs><clipPath id={`${clip}-plan`}><path d={hull.plan} /></clipPath></defs>
+          <path d={hull.plan} className={hullClass} strokeWidth="2.2" strokeLinejoin="round" />
           {tanks.map((tank) => tankShape(tank, 'plan'))}
           <line x1={px(-75)} x2={px(75)} y1={PLAN_CENTER} y2={PLAN_CENTER} stroke="#475569" strokeOpacity=".55" strokeDasharray="7 4" pointerEvents="none" />
-          <polygon points={hull.plan} fill="none" className="stroke-[#10293a] dark:stroke-slate-300" strokeWidth="1.8" strokeLinejoin="round" pointerEvents="none" />
+          <path d={hull.plan} {...HULL_LINE} />
         </svg>
         <p className="text-[11px] font-semibold text-emerald-700 dark:text-emerald-400">MẠN PHẢI (STARBOARD)</p>
       </div>

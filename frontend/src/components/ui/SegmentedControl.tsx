@@ -23,6 +23,7 @@ export function SegmentedControl<T extends string>({
         <button
           key={option.value}
           type="button"
+          aria-pressed={option.value === value}
           onClick={() => onChange(option.value)}
           className={clsx(
             'rounded-md px-2 py-1.5 text-xs font-medium transition-colors',

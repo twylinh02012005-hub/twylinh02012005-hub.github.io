@@ -27,6 +27,7 @@ export function Slider({
     <Field label={label} value={format ? format(value) : value} hint={hint}>
       <input
         type="range"
+        aria-label={label}
         className="h-1.5 w-full cursor-pointer appearance-none rounded-full bg-slate-200 accent-cyan-500 dark:bg-slate-700"
         min={min}
         max={max}
