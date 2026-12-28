@@ -135,6 +135,5 @@ function mergeMeshes(meshes: StaticMesh[], toRoot: Matrix4): Mesh {
   merged.castShadow = meshes[0].castShadow;
   merged.receiveShadow = meshes[0].receiveShadow;
   merged.renderOrder = meshes[0].renderOrder;
-  merged.matrixAutoUpdate = false;
   return merged;
 }

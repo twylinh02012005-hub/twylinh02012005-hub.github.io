@@ -890,7 +890,9 @@ export function buildPortScene(): PortScene {
       if (!gl_FrontFacing) {
         diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.06, 0.32, 0.40), 0.28 + 0.08 * wave);
         diffuseColor.a = 0.82;
-      }`);
+      }`)
+      // Từ three r188 đèn bán cầu phản chiếu cả lên vật liệu nhám, làm nước bạc màu.
+      .replace('#include <lights_fragment_end>', 'radiance = vec3(0.0);\n#include <lights_fragment_end>');
   };
 
   // Nền bãi container và tường rào quanh bãi.

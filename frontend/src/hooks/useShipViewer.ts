@@ -150,7 +150,7 @@ export function useShipViewer(
       powerPreference: 'high-performance',
     });
     renderer.shadowMap.enabled = true;
-    renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+    renderer.shadowMap.type = THREE.PCFShadowMap;
     renderer.shadowMap.autoUpdate = false;
     renderer.toneMapping = THREE.ACESFilmicToneMapping;
     renderer.toneMappingExposure = 1.06;
@@ -251,7 +251,7 @@ export function useShipViewer(
         camera.updateProjectionMatrix();
       }
       underLight.intensity = 0.65 + depth * 1.7;
-      hemisphere.intensity = 1.2 + depth * 0.85;
+      hemisphere.intensity = 1.2 + depth * 0.65;
       port.setNight(theme === 'dark');
       const portVisible = !!store.getState().stowage.lift || (showPort && !bundle.inspection);
       if (port.group.visible !== portVisible) {
