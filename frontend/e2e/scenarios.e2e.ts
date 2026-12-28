@@ -29,24 +29,31 @@ test('danh sách kịch bản chia đúng hai nhóm', async ({ app }) => {
   await expect(group('Phương án sai, có cảnh báo')).toHaveText(WRONG);
 });
 
-for (const title of RIGHT) {
-  test(`${title}: nạp đủ hàng, không trượt mục nào`, async ({ app }) => {
-    const cargo = await app.loadScenario(title);
-    expect(cargo.short + cargo.long > 0).toBe(title !== RIGHT[0]);
-    await expect(app.controls.getByText(`Kịch bản gốc · ${title}`, { exact: true })).toBeVisible();
-    await expect(app.controls.getByRole('alert')).toHaveCount(0);
-    await expect(app.status).toHaveText(/Đạt các tiêu chí|điểm cần lưu ý/);
-  });
-}
+// Nạp lần lượt trên cùng một trang: nhanh hơn mở lại trang, và kiểm luôn việc phương án mới thay hẳn phương án cũ.
+test('mọi phương án đúng: nạp đủ hàng, không trượt mục nào', async ({ app }) => {
+  test.slow();
+  for (const title of RIGHT) {
+    await test.step(title, async () => {
+      const cargo = await app.loadScenario(title);
+      expect(cargo.short + cargo.long > 0).toBe(title !== RIGHT[0]);
+      await expect(app.controls.getByText(`Kịch bản gốc · ${title}`, { exact: true })).toBeVisible();
+      await expect(app.controls.getByRole('alert')).toHaveCount(0);
+      await expect(app.status).toHaveText(/Đạt các tiêu chí|điểm cần lưu ý/);
+    });
+  }
+});
 
-for (const title of WRONG) {
-  test(`${title}: báo chưa đạt`, async ({ app }) => {
-    await app.scenarioSelect.selectOption({ label: title });
-    await expect(app.controls.getByRole('alert')).toContainText('Phương án sai.');
-    await app.loadScenario(title);
-    await expect(app.status).toHaveText(/Chưa đạt [1-9]\d* mục kiểm tra/);
-  });
-}
+test('mọi phương án sai: cảnh báo trước khi nạp và báo chưa đạt sau khi nạp', async ({ app }) => {
+  test.slow();
+  for (const title of WRONG) {
+    await test.step(title, async () => {
+      await app.scenarioSelect.selectOption({ label: title });
+      await expect(app.controls.getByRole('alert')).toContainText('Phương án sai.');
+      await app.loadScenario(title);
+      await expect(app.status).toHaveText(/Chưa đạt [1-9]\d* mục kiểm tra/);
+    });
+  }
+});
 
 test('chọn Hầm hoặc Boong thì chỉ nạp vùng đó', async ({ app }) => {
   const title = 'Xếp cân bằng theo cảng dỡ';
@@ -69,6 +76,6 @@ test('chỉnh nước dằn thì ghi kịch bản đã điều chỉnh', async (
   await expect(origin).not.toContainText('đã điều chỉnh');
   await app.readings.getByRole('slider', { name: 'Nước dằn' }).press('ArrowRight');
   await expect(origin).toContainText('(đã điều chỉnh)');
-  await app.button('Hoàn tác').click();
+  await app.button('↶ Hoàn tác').click();
   await expect(origin).not.toContainText('đã điều chỉnh');
 });

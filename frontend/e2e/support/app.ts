@@ -26,8 +26,13 @@ export class App {
   /** Mở trang và chờ có kết quả tính đầu tiên. */
   async open(path = '/') {
     await this.page.goto(path);
-    await expect(this.canvas).toBeVisible();
-    await expect(this.status).toHaveText(/Đạt các tiêu chí|điểm cần lưu ý|Chưa đạt/);
+    await this.ready();
+  }
+
+  /** Cảnh 3D đã dựng và đã có kết quả tính. Khởi động nặng hơn mọi thao tác khác nên được chờ lâu hơn. */
+  async ready() {
+    await expect(this.canvas).toBeVisible({ timeout: 30_000 });
+    await expect(this.status).toHaveText(/Đạt các tiêu chí|điểm cần lưu ý|Chưa đạt/, { timeout: 30_000 });
   }
 
   /** Thẻ kết luận an toàn ở đầu bảng Trạng thái tải. */
@@ -64,7 +69,13 @@ export class App {
     return { short: Number(short), long: Number(long) };
   }
 
-  /** Cẩu xếp ngay, để test không phụ thuộc tốc độ vẽ 3D. */
+  /** Tổng số container, khi cỡ 20 và 40 ft do danh sách hàng sinh ra. */
+  async expectTotal(total: number) {
+    await expect.poll(async () => { const { short, long } = await this.cargo(); return short + long; }).toBe(total);
+    await expect(this.readings.getByText('Đang tính lại theo hàng mới…')).toHaveCount(0);
+  }
+
+  /** Cẩu xếp ngay, để test không phụ thuộc nhịp chuyển động của cẩu. */
   async instantCrane() {
     await this.button('Tức thời').click();
     await expect(this.button('Tức thời')).toHaveAttribute('aria-pressed', 'true');
@@ -96,9 +107,12 @@ export class App {
   /** Mở cửa sổ từ danh mục Hồ sơ trên thanh công cụ. */
   async openFromDossier(link: string, title: string) {
     const hub = this.window('Hồ sơ tàu');
-    if (!(await hub.isVisible())) await this.page.getByRole('banner').getByRole('button', { name: 'Hồ sơ', exact: true }).click();
+    // Bấm lần nữa để đóng: cửa sổ vừa mở có thể che nút đóng của cửa sổ Hồ sơ.
+    const toggle = this.page.getByRole('banner').getByRole('button', { name: 'Hồ sơ', exact: true });
+    await toggle.click();
     await hub.getByRole('button', { name: link, exact: true }).click();
-    await hub.getByRole('button', { name: 'Đóng Hồ sơ tàu' }).click();
+    await toggle.click();
+    await expect(hub).toHaveCount(0);
     await expect(this.window(title)).toBeVisible();
     return this.window(title);
   }
@@ -126,17 +140,28 @@ export class App {
 
 interface Fixtures {
   app: App;
-  /** Lỗi cố ý gây ra trong test; để trống thì mọi lỗi trong console đều làm test trượt. */
-  allowedErrors: RegExp[];
+  /** Lỗi cố ý gây ra trong test; null thì mọi lỗi trong console đều làm test trượt. */
+  allowedErrors: RegExp | null;
+  /** Vẽ thật cảnh 3D. Chỉ bật cho test cần nhìn hình, vì vẽ bằng CPU mất vài giây mỗi khung. */
+  draw3d: boolean;
+}
+
+/** Bỏ các lệnh tốn GPU. Cảnh, camera, cẩu và việc chọn ô vẫn chạy như thường, chỉ không có điểm ảnh. */
+function skipDrawing() {
+  const skipped = ['drawElements', 'drawArrays', 'drawElementsInstanced', 'drawArraysInstanced', 'drawRangeElements',
+    'clear', 'clearBufferfv', 'blitFramebuffer', 'invalidateFramebuffer', 'generateMipmap'] as const;
+  for (const name of skipped) Object.assign(WebGL2RenderingContext.prototype, { [name]: () => {} });
 }
 
 export const test = base.extend<Fixtures>({
-  allowedErrors: [[], { option: true }],
-  app: async ({ page, allowedErrors }, use) => {
+  allowedErrors: [null, { option: true }],
+  draw3d: [false, { option: true }],
+  app: async ({ page, context, allowedErrors, draw3d }, use) => {
+    if (!draw3d) await context.addInitScript(skipDrawing);
     const errors: string[] = [];
     page.on('pageerror', (error) => errors.push(String(error)));
     page.on('console', (message) => { if (message.type() === 'error') errors.push(message.text()); });
     await use(new App(page));
-    expect(errors.filter((text) => !allowedErrors.some((allowed) => allowed.test(text))), 'lỗi trong console').toEqual([]);
+    expect(errors.filter((text) => !allowedErrors?.test(text)), 'lỗi trong console').toEqual([]);
   },
 });

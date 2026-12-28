@@ -5,7 +5,7 @@ test.beforeEach(({ app }) => app.open());
 test('nước ngọt làm tàu chìm sâu hơn', async ({ app }) => {
   const before = await app.readNumber('Mớn tại LCF');
   const weight = await app.readNumber('Lượng chiếm nước');
-  await app.controls.locator('select').filter({ hasText: 'Ngọt' }).selectOption('1');
+  await app.controls.getByRole('combobox', { name: /Tỷ trọng/ }).selectOption('1');
   await expect.poll(() => app.readNumber('Mớn tại LCF')).toBeGreaterThan(before);
   expect(await app.readNumber('Lượng chiếm nước')).toBe(weight);
 });
@@ -18,7 +18,7 @@ test('tăng nước dằn làm tàu nặng và chìm thêm, hoàn tác trả l�
   await ballast.fill('100');
   await expect(app.reading('Lượng chiếm nước')).not.toHaveText(before!);
   await expect.poll(() => app.readNumber('Mớn tại LCF')).toBeGreaterThan(draft);
-  await app.button('Hoàn tác').click();
+  await app.button('↶ Hoàn tác').click();
   await expect(ballast).toHaveValue(level);
   await expect(app.reading('Lượng chiếm nước')).toHaveText(before!);
 });

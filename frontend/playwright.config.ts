@@ -12,8 +12,9 @@ export default defineConfig({
   fullyParallel: true,
   forbidOnly: CI,
   retries: CI ? 1 : 0,
-  // Cảnh 3D vẽ bằng CPU nên mỗi trang chiếm nhiều nhân; chạy quá nhiều trang cùng lúc sẽ quá giờ chờ.
-  workers: CI ? 2 : '25%',
+  // Mỗi trang dựng tàu và tính KN mất vài giây CPU. Ở máy cá nhân chỉ mở một trang mỗi lúc để không làm treo máy;
+  // máy khỏe thì thêm --workers=4.
+  workers: CI ? 2 : 1,
   timeout: 60_000,
   expect: { timeout: 15_000 },
   reporter: CI ? [['github'], ['html', { open: 'never' }]] : [['list'], ['html', { open: 'never' }]],
@@ -22,9 +23,12 @@ export default defineConfig({
     browserName: 'chromium',
     locale: 'vi-VN',
     timezoneId: 'Asia/Ho_Chi_Minh',
-    trace: 'retain-on-failure',
-    // WebGL phần mềm: máy cá nhân và CI vẽ giống nhau, không cần card đồ họa.
-    launchOptions: { args: ['--use-angle=swiftshader', '--enable-unsafe-swiftshader'] },
+    // Ghi trace làm mỗi test chậm gấp đôi, nên chỉ ghi ở lần chạy lại trên CI. Ở máy: thêm --trace on khi cần soi lỗi.
+    trace: 'on-first-retry',
+    screenshot: 'only-on-failure',
+    // WebGL phần mềm: máy cá nhân và CI chạy giống nhau, không cần card đồ họa.
+    // Ghép trang bằng CPU thường thay vì qua WebGL phần mềm: tốn khoảng 1/6 CPU lúc mở trang.
+    launchOptions: { args: ['--enable-unsafe-swiftshader', '--disable-gpu-compositing'] },
   },
   projects: [
     { name: 'desktop', testIgnore: 'mobile.e2e.ts', use: { viewport: { width: 1440, height: 900 } } },

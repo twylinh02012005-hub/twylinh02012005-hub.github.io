@@ -6,7 +6,7 @@ test.beforeEach(async ({ app }) => {
 });
 
 test('xếp một container theo cỡ, khối lượng và cảng đã chọn, rồi hoàn tác', async ({ app }) => {
-  await expect(app.button('Hoàn tác')).toBeDisabled();
+  await expect(app.button('↶ Hoàn tác')).toBeDisabled();
   await app.button('20 feet').click();
   await app.button('Hải Phòng').click();
   await app.controls.getByRole('slider', { name: 'Khối lượng' }).fill('21');
@@ -19,10 +19,10 @@ test('xếp một container theo cỡ, khối lượng và cảng đã chọn, r
   await app.button('+ Xếp một container').click();
   await app.expectCargo({ short: 1, long: 1 });
 
-  await app.button('Hoàn tác').click();
+  await app.button('↶ Hoàn tác').click();
   await app.expectCargo({ short: 1, long: 0 });
   await expect(app.toast('Đã hoàn tác thao tác trước.')).toBeVisible();
-  await app.button('Hoàn tác').click();
+  await app.button('↶ Hoàn tác').click();
   await app.expectCargo({ short: 0, long: 0 });
 });
 
@@ -65,11 +65,11 @@ test('sơ đồ bay báo lý do khi ô không hợp lệ', async ({ app }) => {
   await app.slot('130202').click();
   await expect(app.toast('Dỡ hàng trên nắp hầm của bay này trước.')).toBeVisible();
 
+  // Chọn Hầm thì ô trống trên boong ẩn đi, không bấm nhầm vùng được.
+  await expect(app.slot('130282')).toBeVisible();
   await app.button('Hầm').click();
-  // Đang chọn Hầm thì vùng boong không còn ô trống để bấm nhầm khi đã nạp phương án; tàu xếp tay vẫn hiện đủ ô.
-  await app.slot('130282').click();
-  await expect(app.toast(/Đang chọn xếp vào hầm/)).toBeVisible();
-  await app.expectCargo({ short: 0, long: 3 });
+  await expect(app.slot('130282')).toHaveCount(0);
+  await expect(app.slot('130202')).toBeVisible();
 });
 
 test('dỡ theo cảng rồi dỡ toàn bộ', async ({ app }) => {
@@ -86,7 +86,7 @@ test('dỡ theo cảng rồi dỡ toàn bộ', async ({ app }) => {
 
   await app.button('Dỡ toàn bộ hàng').click();
   await app.expectCargo({ short: 0, long: 0 });
-  await app.button('Hoàn tác').click();
+  await app.button('↶ Hoàn tác').click();
   await app.expectCargo(rest);
 });
 
