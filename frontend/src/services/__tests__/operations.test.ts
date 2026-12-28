@@ -1,9 +1,10 @@
-import { describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import reducer, * as plan from '../../features/stowage/stowageSlice';
 import type { StowageState } from '../../features/stowage/stowageSlice';
 import { validateBayPlan } from '../bayValidation';
 import { LESSONS } from '../lessons';
 import { SCENARIOS } from '../scenarios';
+import { randomCargoWeight } from '../stowage';
 import { workPlan } from '../workPlan';
 import { mulberry } from './random';
 
@@ -12,6 +13,27 @@ const run = (state: StowageState, ...actions: Parameters<typeof reducer>[1][]) =
 
 /** Hàng trên tàu cộng hàng đang chờ cẩu; hàng chờ dỡ vẫn còn trên tàu nên không cộng thêm. */
 const aboard = plan.cargoAfterLoading;
+
+describe('khối lượng ngẫu nhiên', () => {
+  afterEach(() => { vi.restoreAllMocks(); });
+  it('số nguyên từ 4 đến 28 t', () => {
+    const random = vi.spyOn(Math, 'random');
+    expect([0, 0.5, 0.999999].map((r) => { random.mockReturnValue(r); return randomCargoWeight(); })).toEqual([4, 16, 28]);
+  });
+  it('container mới nhận khối lượng vừa rút, container đã xếp giữ nguyên', () => {
+    const random = vi.spyOn(Math, 'random').mockReturnValue(0.2);
+    let s = run(init(), plan.setCraneSpeed(0), plan.setCargoOptions({ randomWeight: true }),
+      plan.setNewWeight(randomCargoWeight()), plan.planClick({ bay: 3, row: 4 }));
+    random.mockReturnValue(0.8);
+    s = run(s, plan.setNewWeight(randomCargoWeight()), plan.loadAt({ bay: 3, row: 5, zone: 'hold' }));
+    expect(s.containers.map((c) => c.weight)).toEqual([9, 24]);
+    // Reducer không tự rút số: không gọi hàm trên thì khối lượng không đổi.
+    random.mockClear();
+    s = run(s, plan.loadAt({ bay: 3, row: 6, zone: 'hold' }), plan.setPlanMode('move'), plan.moveContainer({ id: s.containers[0].id, bay: 3, row: 3 }));
+    expect(s.containers.map((c) => c.weight).sort((a, b) => a - b)).toEqual([9, 24, 24]);
+    expect(random).not.toHaveBeenCalled();
+  });
+});
 
 describe('nắp hầm từng bay', () => {
   const closed = (s: StowageState) => Array.from({ length: 8 }, (_, bay) => plan.hatchClosed(s, bay));

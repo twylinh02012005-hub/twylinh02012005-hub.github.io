@@ -17,7 +17,7 @@ test('nút Tự xoay trên thanh công cụ và công tắc trong Giao diện l�
   await expect(window.getByRole('button', { name: 'Theo chiều cao', exact: true })).toHaveAttribute('aria-pressed', 'false');
 });
 
-test('công tắc của cảnh 3D bật tắt được, khôi phục mặc định trả lại lớp điểm và cảng', async ({ app, page }) => {
+test('công tắc của cảnh 3D bật tắt được, khôi phục mặc định trả lại như lúc mở trang', async ({ app, page }) => {
   await page.getByRole('banner').getByRole('button', { name: 'Đám mây điểm', exact: true }).click();
   const window = app.window('Đám mây điểm');
   const points = window.getByRole('slider', { name: 'Số điểm phân tích trên vỏ' });
@@ -35,8 +35,7 @@ test('công tắc của cảnh 3D bật tắt được, khôi phục mặc đị
 
   await window.getByRole('button', { name: 'Khôi phục mặc định' }).click();
   await expect(points).toHaveValue(standard);
-  // "Hiện đường nước" không kiểm ở đây: nút này đang bật nó lên, khác với lúc mở trang (lỗi đã biết của phần mềm).
-  for (const name of ['Hiện lớp điểm trên vỏ', 'Hiện cảng', 'Chuyển động cảng']) {
+  for (const name of ['Hiện lớp điểm trên vỏ', 'Hiện cảng', 'Chuyển động cảng', 'Hiện đường nước']) {
     await expect(window.getByRole('switch', { name, exact: true })).toHaveAttribute('aria-checked', before.get(name)!);
   }
 });

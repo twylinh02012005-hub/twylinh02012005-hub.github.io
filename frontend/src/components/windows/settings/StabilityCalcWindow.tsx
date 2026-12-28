@@ -2,8 +2,8 @@ import { useCalmDossier } from '../../../hooks/useCalmStowage';
 import { useMemo } from 'react';
 import { useUi, type CalcTab } from '../../../features/ui/uiSlice';
 import { FEEDER_BEAM, FEEDER_DEPTH, FEEDER_LPP } from '../../../services/shipConstants';
-import { cargoGzCurve, isUnstable, K_TABLE, LIGHTSHIP, S_TABLE, UNSTABLE_LABEL, WEATHER, X1_TABLE, X2_TABLE } from '../../../services/loadingStability';
-import { firstRoot, maxOf, simpson } from '../../../services/gzCurve';
+import { cargoGzCurve, isUnstable, LIGHTSHIP, UNSTABLE_LABEL } from '../../../services/loadingStability';
+import { firstRoot, maxOf } from '../../../services/gzCurve';
 import type { OpsResult } from '../../../types/ship';
 import { formatNumber } from '../../../utils/math';
 import { GzChart } from '../../charts/GzChart';
@@ -55,7 +55,7 @@ export function StabilityCalcWindow({ initialTab = 'weights', stacked = false }:
       {tab === 'draft' && <DraftTab ops={ops} />}
       {tab === 'initial' && <InitialTab ops={ops} />}
       {tab === 'gz' && curve && <GzTab ops={ops} curve={curve} stacked={stacked} />}
-      {tab === 'weather' && curve && <WeatherTab ops={ops} curve={curve} stacked={stacked} />}
+      {tab === 'weather' && curve && <WeatherTab curve={curve} stacked={stacked} />}
       {tab === 'small' && curve && <SmallTab ops={ops} />}
       {(tab === 'gz' || tab === 'weather' || tab === 'small') && !curve && (
         <p className="text-xs text-slate-500"><MathText>Đang tính đường cong KN…</MathText></p>
@@ -340,7 +340,6 @@ export function InitialTab({ ops }: { ops: OpsResult }) {
 
 export function GzTab({ ops, curve, stacked }: { ops: OpsResult; curve: ReturnType<typeof cargoGzCurve>; stacked?: boolean }) {
   const dossier = useCalmDossier();
-  const angles = [0, 5, 10, 15, 20, 25, 30, 35, 40, 45, 50, 55, 60, 65, 70, 75, 80];
   const maxPoint = maxOf(curve.gz, 0, curve.maxAngle).angle;
   const rad = 180 / Math.PI;
   const zeroAngle = firstRoot(curve.gz, Math.max(maxPoint, 1), 80);
@@ -369,96 +368,16 @@ export function GzTab({ ops, curve, stacked }: { ops: OpsResult; curve: ReturnTy
       </section>
     </div></div>
   );
-
-  return (
-    <div className="space-y-3">
-      <FormulaStep
-        title="Cánh tay đòn ổn định tĩnh (từ đường cong KN)"
-        formula={t`GZ(\varphi) = KN(\varphi) - KG_f\sin\varphi - |TCG|\cos\varphi`}
-        substitution={t`KG_f = KG + FSC = ${tn(ops.kgCorr, 3)}\,\mathrm{m},\quad |TCG| = ${tn(Math.abs(ops.tcg), 4)}\,\mathrm{m}`}
-        note="KN tính bằng cách quay mặt cắt ngang thân tàu và tìm tâm nổi tại cùng thể tích ∇ (spline bậc ba giữa các bước 5°). TCG lấy trị tuyệt đối — nghiêng về phía bất lợi."
-      />
-      <div className="grid gap-3 lg:grid-cols-[minmax(0,1.55fr)_minmax(280px,0.9fr)]">
-        <section className="rounded-lg border border-slate-200 p-2 dark:border-white/10">
-          <h3 className="mb-1 text-sm font-semibold text-slate-700 dark:text-slate-200"><MathText>Cánh tay đòn ổn định GZ theo góc nghiêng</MathText></h3>
-          <GzChart
-            ariaLabel="Đường cong GZ của trạng thái xếp hàng"
-            xMin={0}
-            xMax={80}
-            lines={[
-              { label: 'GZ(φ)', color: '#0e7490', fn: curve.gz },
-              { label: 'Tiếp tuyến GM₀ (tại 57,3°)', color: '#64748b', dashed: true, fn: (a) => (ops.gm * a) / rad, to: Math.min(80, 57.3 * 1.15) },
-            ]}
-            areas={[{ label: 'Diện tích 0–40°', color: '#0e7490', from: 0, to: 40, upper: curve.gz, lower: () => 0 }]}
-            verticals={[{ angle: 30, label: '30°' }, { angle: 40, label: '40°' }, { angle: 57.3, label: '1 rad' }]}
-            markers={[{ angle: maxPoint, value: curve.gz(maxPoint), label: `GZmax ≈ ${formatNumber(curve.gz(maxPoint), 2)} m` }]}
-          />
-        </section>
-
-        <section>
-        <SectionTitle>Tiêu chuẩn ổn định nguyên vẹn IMO (IS Code 2008)</SectionTitle>
-        <FormulaStep
-          title="Diện tích dưới đường cong GZ (quy tắc Simpson, bước h = 0,5°)"
-          formula={t`A_{a\to b} = \int_a^b GZ\,d\varphi \approx \dfrac{h}{3}\left[y_0 + 4y_1 + 2y_2 + \dots + 4y_{n-1} + y_n\right]\ (m\cdot rad)`}
-        />
-        <ul className="mt-2 divide-y divide-slate-200 rounded-lg border border-slate-200 text-[11px] dark:divide-white/10 dark:border-white/10">
-          {[...dossier.criteria, ...dossier.gzCriteria].map((c) => (
-            <li key={c.id} className="flex items-center justify-between gap-3 px-2.5 py-1.5">
-              <span className="text-slate-600 dark:text-slate-300"><MathText>{c.label}</MathText></span>
-              <span className="flex items-center gap-2">
-                <span className="tabular-nums text-slate-500 dark:text-slate-400">
-                  <Num value={c.value} digits={3} unit={c.unit} /> <MathText>≥</MathText> <Num value={c.required} digits={3} />
-                </span>
-                <PassBadge pass={c.pass} />
-              </span>
-            </li>
-          ))}
-        </ul>
-        </section>
-      </div>
-
-      <div className="max-h-[260px] overflow-auto rounded-lg border border-slate-200 group-data-[maximized]/window:max-h-none dark:border-white/10">
-        <table className="w-full border-collapse text-[11px]">
-          <thead className="sticky top-0 bg-slate-100 dark:bg-slate-800">
-            <tr>
-              <th className="px-1.5 py-1 text-left font-semibold text-slate-600 dark:text-slate-300"><MathText>φ (°)</MathText></th>
-              <th className={th}><MathText>KN</MathText></th>
-              <th className={th}><MathText>{'$KG_f\\sin\\varphi$'}</MathText></th>
-              <th className={th}><MathText>{'$|TCG|\\cos\\varphi$'}</MathText></th>
-              <th className={th}><MathText>GZ (m)</MathText></th>
-              <th className={th}><MathText>∫GZ 0→φ</MathText></th>
-            </tr>
-          </thead>
-          <tbody className="text-slate-600 dark:text-slate-300">
-            {angles.map((a) => {
-              const gz = curve.gz(a);
-              return (
-                <tr key={a} className="odd:bg-slate-50 dark:odd:bg-white/[0.02]">
-                  <td className="px-1.5 py-0.5">{a}</td>
-                  <td className={td}><Num value={curve.kn(a)} digits={3} fixed /></td>
-                  <td className={td}><Num value={ops.kgCorr * Math.sin(a / rad)} digits={3} fixed /></td>
-                  <td className={td}><Num value={Math.abs(ops.tcg) * Math.cos(a / rad)} digits={3} fixed /></td>
-                  <td className={`${td} font-semibold ${gz < 0 ? 'text-rose-600 dark:text-rose-400' : ''}`}><Num value={gz} digits={3} fixed /></td>
-                  <td className={td}><Num value={simpson(curve.gz, 0, a)} digits={4} fixed /></td>
-                </tr>
-              );
-            })}
-          </tbody>
-        </table>
-      </div>
-    </div>
-  );
 }
 
 /* ====================================================================== */
 /*  5. Tiêu chí thời tiết                                                 */
 /* ====================================================================== */
 
-export function WeatherTab({ ops, curve, stacked }: { ops: OpsResult; curve: ReturnType<typeof cargoGzCurve>; stacked?: boolean }) {
+export function WeatherTab({ curve, stacked }: { curve: ReturnType<typeof cargoGzCurve>; stacked?: boolean }) {
   const w = useCalmDossier().weather!;
   if (!w) return null;
   const start = (Number.isFinite(w.phi0) ? w.phi0 : 0) - w.phi1;
-  const fmtTable = (rows: Array<[number, number]>) => rows.map(([x, y]) => `${formatNumber(x, 2)}→${formatNumber(y, 3)}`).join(', ');
 
   return (
     <div className="@container"><div className={`grid max-w-[1280px] gap-3 ${stacked ? '' : '@min-[760px]:grid-cols-[minmax(0,1fr)_428px]'}`}>
@@ -487,98 +406,6 @@ export function WeatherTab({ ops, curve, stacked }: { ops: OpsResult; curve: Ret
         </ul>
       </section>
     </div></div>
-  );
-
-  return (
-    <div className="space-y-2">
-      <div className="flex items-center justify-between">
-        <p className="text-[11px] text-slate-500 dark:text-slate-400">
-          IMO IS Code 2008, phần A, 2.3 (QCVN 21:2016/BGTVT áp dụng tương đương): tàu chịu gió ổn định rồi gió giật khi đang
-          lắc về phía gió.
-        </p>
-        <PassBadge pass={w.pass} />
-      </div>
-      <div className="grid gap-3 lg:grid-cols-[minmax(0,1.55fr)_minmax(280px,0.9fr)]">
-      <section className="rounded-lg border border-slate-200 p-2 dark:border-white/10">
-      <h3 className="mb-1 text-sm font-semibold text-slate-700 dark:text-slate-200"><MathText>Đường cong GZ và tác động gió</MathText></h3>
-      <GzChart
-        ariaLabel="Tiêu chí thời tiết: đường GZ, cánh tay đòn gió lw1, lw2 và diện tích a, b"
-        xMin={Math.floor(start / 5) * 5}
-        xMax={Math.min(80, Math.ceil((w.phi2 + 5) / 5) * 5)}
-        lines={[
-          { label: 'GZ(φ)', color: '#0e7490', fn: curve.gz },
-          { label: 'lw1 (gió ổn định)', color: '#b45309', dashed: true, fn: () => w.lw1 },
-          { label: 'lw2 = 1,5·lw1 (gió giật)', color: '#7c3aed', fn: () => w.lw2 },
-        ]}
-        areas={
-          Number.isFinite(w.phiC1)
-            ? [
-                { label: `a = ${formatNumber(w.areaA, 3)} m·rad`, color: '#b45309', from: start, to: w.phiC1, upper: () => w.lw2, lower: curve.gz },
-                { label: `b = ${formatNumber(w.areaB, 3)} m·rad`, color: '#0e7490', from: w.phiC1, to: w.phi2, upper: curve.gz, lower: () => w.lw2 },
-              ]
-            : []
-        }
-        verticals={[
-          { angle: start, label: 'φ₀−φ₁' },
-          ...(Number.isFinite(w.phi0) ? [{ angle: w.phi0, label: 'φ₀' }] : []),
-          { angle: w.phi2, label: 'φ₂' },
-        ]}
-      />
-      </section>
-      <section className="rounded-lg border border-slate-200 p-3 dark:border-white/10">
-        <h3 className="text-sm font-semibold text-slate-700 dark:text-slate-200">Tiêu chuẩn thời tiết IMO 2.3</h3>
-        <div className="mt-2 space-y-2 text-[11px]">
-          <div className="flex justify-between"><span>Trạng thái</span><PassBadge pass={w.pass} /></div>
-          <div className="flex justify-between"><span><MathText>Hệ số $K$ hiệu dụng</MathText></span><b><Num value={w.k} digits={3} /></b></div>
-          <div className="flex justify-between"><span><MathText>Góc nghiêng φ₀</MathText></span><b><Num value={w.phi0} digits={1} unit="°" /> / <Num value={w.phi0Limit} digits={1} unit="°" /></b></div>
-          <div className="flex justify-between"><span><MathText>Diện tích $a$</MathText></span><b><Num value={w.areaA} digits={3} unit="m·rad" /></b></div>
-          <div className="flex justify-between"><span><MathText>Diện tích $b$</MathText></span><b><Num value={w.areaB} digits={3} unit="m·rad" /></b></div>
-          <div className={`rounded px-2 py-1 ${w.areaB >= w.areaA ? 'bg-emerald-500/10 text-emerald-700 dark:text-emerald-300' : 'bg-rose-500/10 text-rose-700 dark:text-rose-300'}`}>
-            <MathText>Yêu cầu: b ≥ a và φ₀ không vượt giới hạn.</MathText>
-          </div>
-        </div>
-      </section>
-      </div>
-      <FormulaStep
-        index="5.1"
-        title="Diện tích hứng gió và cánh tay đòn gió"
-        formula={t`l_{w1} = \dfrac{P\,A\,Z}{1000\,g\,\Delta},\qquad l_{w2} = 1{,}5\,l_{w1}`}
-        substitution={[
-          t`A = ${ops.windItems.map((i) => tn(i.area, 0)).join(' + ')} = ${tn(w.windArea, 0)}\,\mathrm{m^2}`,
-          t`Z = z_A - \tfrac{T}{2} = ${tn(ops.windCentroid, 2)} - \tfrac{${tn(ops.draftMid, 2)}}{2} = ${tn(w.leverZ, 2)}\,\mathrm{m}`,
-          t`l_{w1} = \dfrac{${tn(WEATHER.pressure, 0)}\times ${tn(w.windArea, 0)}\times ${tn(w.leverZ, 2)}}{1000\times 9{,}81\times ${tn(ops.displacement, 1)}} = \mathbf{${tn(w.lw1, 4)}\,\mathrm{m}},\quad l_{w2} = ${tn(w.lw2, 4)}\,\mathrm{m}`,
-        ]}
-        note={`Các phần diện tích: ${ops.windItems.map((i) => `${i.label} ${formatNumber(i.area, 0)} m² (tâm ${formatNumber(i.centroid, 1)} m)`).join('; ')}.`}
-      />
-      <FormulaStep
-        index="5.2"
-        title="Góc nghiêng dưới gió ổn định φ₀"
-        formula={t`GZ(\varphi_0) = l_{w1},\qquad \varphi_0 \le \min(16^\circ,\ 0{,}8\,\varphi_d)`}
-        substitution={t`\varphi_0 = ${tn(w.phi0, 2)}^\circ \;${w.phi0Pass ? '\\le' : '>'}\; \min(16,\ 0{,}8\times ${tn(ops.deckEdgeAngle, 1)}) = ${tn(w.phi0Limit, 1)}^\circ`}
-        tone={w.phi0Pass ? 'good' : 'bad'}
-      />
-      <FormulaStep
-        index="5.3"
-        title="Góc lắc về phía gió φ₁"
-        formula={t`\varphi_1 = 109\,k\,X_1\,X_2\,\sqrt{r\,s},\qquad r = 0{,}73 + 0{,}6\,\dfrac{OG}{d},\quad OG = KG_f - d`}
-        substitution={[
-          t`B/d = ${tn(w.bOverD, 2)}\Rightarrow X_1 = ${tn(w.X1, 3)};\quad C_B = ${tn(w.cb, 3)}\Rightarrow X_2 = ${tn(w.X2, 3)};\quad \tfrac{100A_k}{LB} = ${tn(w.akRatio, 2)}\Rightarrow k = ${tn(w.k, 3)}`,
-          t`OG = ${tn(ops.kgCorr, 3)} - ${tn(ops.draftMid, 3)} = ${tn(w.OG, 3)};\quad r = 0{,}73 + 0{,}6\times\dfrac{${tn(w.OG, 3)}}{${tn(ops.draftMid, 3)}} = ${tn(w.r, 3)}`,
-          t`T_\varphi = ${tn(w.rollPeriod, 2)}\,\mathrm{s}\Rightarrow s = ${tn(w.s, 4)};\quad \varphi_1 = 109\times ${tn(w.k, 3)}\times ${tn(w.X1, 3)}\times ${tn(w.X2, 3)}\times\sqrt{${tn(w.r, 3)}\times ${tn(w.s, 4)}} = \mathbf{${tn(w.phi1, 2)}^\circ}`,
-        ]}
-        note={`Bảng nội suy — X1(B/d): ${fmtTable(X1_TABLE)}. X2(Cb): ${fmtTable(X2_TABLE)}. k(100Ak/LB): ${fmtTable(K_TABLE)}. s(T): ${fmtTable(S_TABLE)}.`}
-      />
-      <FormulaStep
-        index="5.4"
-        title="Cân bằng năng lượng: diện tích b ≥ diện tích a"
-        formula={t`a = \int_{\varphi_0-\varphi_1}^{\varphi_{c}} (l_{w2} - GZ)\,d\varphi,\qquad b = \int_{\varphi_{c}}^{\varphi_2} (GZ - l_{w2})\,d\varphi,\qquad \varphi_2 = \min(50^\circ,\ \varphi_f,\ \varphi_{c2})`}
-        substitution={[
-          t`\varphi_c = ${tn(w.phiC1, 2)}^\circ,\quad \varphi_{c2} = ${Number.isFinite(w.phiC2) ? `${tn(w.phiC2, 1)}^\\circ` : t`> 80^\circ`},\quad \varphi_f = ${tn(w.phiF, 0)}^\circ\Rightarrow \varphi_2 = ${tn(w.phi2, 1)}^\circ`,
-          t`a = ${tn(w.areaA, 4)}\,\mathrm{m\cdot rad},\quad b = ${tn(w.areaB, 4)}\,\mathrm{m\cdot rad}\;\Rightarrow\; b ${w.areaB >= w.areaA ? '\\ge' : '<'} a`,
-        ]}
-        tone={w.areaB >= w.areaA ? 'good' : 'bad'}
-      />
-    </div>
   );
 }
 

@@ -36,7 +36,7 @@ export default defineConfig({
     { name: 'mobile', testMatch: 'mobile.e2e.ts', use: { viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true } },
   ],
   webServer: process.env.E2E_URL ? undefined : {
-    // Không dùng `npm run build`: lệnh đó ghi vào ../docs, thư mục đang xuất bản lên GitHub Pages.
+    // Không dùng `npm run build`: lệnh đó kiểm tra kiểu trước, ở đây chỉ cần đóng gói.
     command: `npx vite build --outDir dist --emptyOutDir && npx vite preview --outDir dist --port ${PORT} --strictPort`,
     port: PORT,
     timeout: 180_000,

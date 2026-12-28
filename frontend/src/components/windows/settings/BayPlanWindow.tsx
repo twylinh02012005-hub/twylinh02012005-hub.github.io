@@ -123,7 +123,8 @@ export function BayPlanWindow() {
             step={0.5}
             value={stowage.newWeight}
             onChange={(value) => dispatch(setNewWeight(value))}
-            format={(value) => `${formatNumber(value, 1)} t`}
+            format={(value) => stowage.randomWeight ? 'Ngẫu nhiên 4–28 t' : `${formatNumber(value, 1)} t`}
+            disabled={stowage.randomWeight}
           />
         </div>
       )}

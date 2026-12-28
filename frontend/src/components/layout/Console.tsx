@@ -8,7 +8,7 @@ import { openWindow } from '../../features/windows/windowsSlice';
 import { removePlan, savePlan, selectSavedPlans, type SavedPlan } from '../../features/plans/plansSlice';
 import { toggleFold, useUi, type ControlsTab, type ReadingsTab } from '../../features/ui/uiSlice';
 import { bulkSeconds } from '../../services/cranePace';
-import { PORTS, ROUTE, BAY_CENTERS, rowsForBay, stackHeight, topContainer } from '../../services/stowage';
+import { PORTS, ROUTE, BAY_CENTERS, randomCargoWeight, rowsForBay, stackHeight, topContainer } from '../../services/stowage';
 import { LESSONS } from '../../services/lessons';
 import { EXTRA_SCENARIOS, lessonTitle, scenarioChoice } from '../../services/scenarioChoices';
 import { usePlannedAssessment, useSafetyAssessment } from '../../hooks/useSafetyAssessment';
@@ -109,7 +109,7 @@ export function Controls({ tab, className = '' }: { tab?: ControlsTab; className
       const score = (p:typeof slots[number]) => stackHeight(planned.containers,p.bay,p.row,area)*100 + Math.abs(p.row-4.5)*5 + Math.abs(p.bay-3.5);
       const slot = slots.sort((a,b)=>score(a)-score(b))[0];
       if(slot){
-        if(random) dispatch(plan.setNewWeight(4+Math.floor(Math.random()*25)));
+        if(random) dispatch(plan.setNewWeight(randomCargoWeight()));
         dispatch(plan.loadAt(slot));
         return;
       }
@@ -359,7 +359,7 @@ export function Readings({ tab, className = 'hidden lg:flex' }: { tab?: Readings
     </svg>
     <ShipProfile state={s} draftStern={o.draftStern} draftBow={o.draftBow} className="w-full shrink-0"/>
     {s.lift?.kind === 'load' && <small>Ô nét đứt là hàng chờ cẩu. Mũi tên cam chỉ bay đang làm.</small>}
-    <small><MathText>Mớn hiện tại (m)</MathText>　<span className="text-red-400">┄ Thiết kế <Num value={design} unit="m" fixed /></span></small>
+    <small><MathText>Mớn hiện tại (m)</MathText>{'\u3000'}<span className="text-red-400">┄ Thiết kế <Num value={design} unit="m" fixed /></span></small>
     <small className="text-[10px] tabular-nums text-slate-500 dark:text-slate-400">
       Lái <Num value={o.draftStern} unit="m" fixed /> · Giữa <Num value={mid} unit="m" fixed /> · Mũi <Num value={o.draftBow} unit="m" fixed />
     </small>

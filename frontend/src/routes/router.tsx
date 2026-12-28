@@ -1,5 +1,5 @@
 import { lazy } from 'react';
-import { createBrowserRouter, Navigate } from 'react-router-dom';
+import { createBrowserRouter, Navigate } from 'react-router';
 import { CrashPage } from '../components/layout/CrashPage';
 import { MainLayout } from '../layouts/MainLayout';
 

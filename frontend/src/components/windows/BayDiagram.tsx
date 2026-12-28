@@ -3,7 +3,7 @@ import { useAppDispatch } from '../../app/hooks';
 import { useCalmDossier, useCalmStowage } from '../../hooks/useCalmStowage';
 import {
   cargoAfterLoading, dischargeContainer, isContainerAccessible, loadAt, moveContainer, placementTier, selectContainer,
-  setCompactPlan, setFocusedBay, setNotice, type PlanMode,
+  setCompactPlan, setFocusedBay, setNewWeight, setNotice, type PlanMode,
   hatchClosed,
 } from '../../features/stowage/stowageSlice';
 import { bayCode, slotBay, overstowed, positionCode, positionCodeSpaced, rowCode, tierCapacity } from '../../services/autoStow';
@@ -11,7 +11,7 @@ import { buildFeederHull } from '../../services/containerShip';
 import type { SmoothHull } from '../../services/hull';
 import {
   cargoZ, planColor, HOLD_TANK_TOP_Y, LPP, occupies, PORTS, ROWS, ROW_PITCH, rowCenterX, STACK_LIMITS as limits,
-  holdSlotFits, rowsForTier, tierLabel, TIER_PITCH, type BayHalf, type CargoContainer, type CargoZone,
+  holdSlotFits, randomCargoWeight, rowsForTier, tierLabel, TIER_PITCH, type BayHalf, type CargoContainer, type CargoZone,
 } from '../../services/stowage';
 import { formatNumber } from '../../utils/math';
 import { validateBayPlan } from '../../services/bayValidation';
@@ -145,7 +145,7 @@ export function BayDiagram({bay, mode, labels = 'weight', compact, large}: Props
   const action = mode ?? state.mode;
   const selected = state.containers.find(c => c.id === state.selectedId);
   const onboard = state.containers.filter(c => c.bay === bay);
-  const planned = useMemo(() => cargoAfterLoading(state).filter(c => c.bay === bay),
+  const planned = useMemo(() => cargoAfterLoading({ containers: state.containers, lift: state.lift }).filter(c => c.bay === bay),
     [state.containers, state.lift, bay]);
   const blocked = useMemo(() => new Set(overstowed(planned).map(c => c.id)), [planned]);
   const hatchShut = hatchClosed(state, bay);
@@ -194,6 +194,7 @@ export function BayDiagram({bay, mode, labels = 'weight', compact, large}: Props
     if (placementTier(planned,bay,row,zone,state.feet,half) !== tier)
       return notify(state.feet === 40 ? 'Cần hai nửa bay trống cùng tầng và có đủ hàng đỡ bên dưới.' : 'Chọn tầng trống thấp nhất. Không đặt 20 ft lên 40 ft.');
     if (emptyBay) setFilling(bay);
+    if (state.randomWeight) dispatch(setNewWeight(randomCargoWeight()));
     dispatch(loadAt({bay,row,zone,tier,half}));
   }
 
