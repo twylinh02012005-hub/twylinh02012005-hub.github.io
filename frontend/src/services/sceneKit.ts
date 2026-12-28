@@ -1,4 +1,4 @@
-import { BoxGeometry, BufferGeometry, DoubleSide, Float32BufferAttribute, Mesh, MeshDepthMaterial, MeshStandardMaterial, RGBADepthPacking, type Object3D } from 'three';
+import { BoxGeometry, BufferGeometry, DoubleSide, Float32BufferAttribute, Mesh, MeshDepthMaterial, MeshStandardMaterial, type Object3D } from 'three';
 
 /** Các mảnh dựng hình dùng chung cho cảng, tàu lai và vùng đất quanh cảng. */
 
@@ -8,7 +8,7 @@ export const mat = (color: string, roughness = 0.85, metalness = 0.08): MeshStan
   new MeshStandardMaterial({ color, roughness, metalness });
 
 /** Vật liệu đổ bóng riêng cho lưới instanced. Dùng chung với lưới thường thì three.js phải đổi shader qua lại mỗi lần vẽ bóng. */
-export const INSTANCED_DEPTH = new MeshDepthMaterial({ depthPacking: RGBADepthPacking });
+export const INSTANCED_DEPTH = new MeshDepthMaterial();
 
 export function box(
   parent: Object3D,
