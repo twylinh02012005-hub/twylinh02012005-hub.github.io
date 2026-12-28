@@ -1,5 +1,5 @@
 import { useAppDispatch, useAppSelector } from '../../../app/hooks';
-import { selectSettings, updateSettings, type SettingsState } from '../../../features/settings/settingsSlice';
+import { pointCloudDefaults, selectSettings, updateSettings, type SettingsState } from '../../../features/settings/settingsSlice';
 import { formatCompact } from '../../../utils/math';
 import { Button, Slider, Switch } from '../../ui';
 
@@ -83,18 +83,7 @@ export function PointCloudWindow() {
         <Button
           variant="outline"
           size="sm"
-          onClick={() =>
-            update({
-              pointCount: 90_000,
-              samplingSeed: 7,
-              pointSize: 0.22,
-              colorMode: 'height',
-              showPoints: false,
-              showPort: true,
-              portAnimation: true,
-              showWaterline: true,
-            })
-          }
+          onClick={() => update(pointCloudDefaults)}
         >
           Khôi phục mặc định
         </Button>

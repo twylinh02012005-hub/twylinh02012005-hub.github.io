@@ -12,7 +12,8 @@ async function load() {
   const plans = await import('../features/plans/plansSlice');
   const ui = await import('../features/ui/uiSlice');
   const windows = await import('../features/windows/windowsSlice');
-  return { store, plans, ui, windows };
+  const settings = await import('../features/settings/settingsSlice');
+  return { store, plans, ui, windows, settings };
 }
 
 beforeEach(() => {
@@ -46,6 +47,19 @@ describe('phương án đã lưu', () => {
     const { store, plans } = await load();
     store.dispatch(plans.savePlan(plan('a')));
     await vi.waitFor(() => expect(store.getState().stowage.notice).toContain('không cho lưu'));
+  });
+});
+
+describe('khôi phục mặc định đám mây điểm', () => {
+  it('trả về đúng giá trị lúc mở trang, giữ nguyên các cài đặt khác', async () => {
+    const { store, settings } = await load();
+    const opened = settings.selectSettings(store.getState());
+    store.dispatch(settings.updateSettings({
+      pointCount: 20_000, samplingSeed: 3, pointSize: 1, colorMode: 'uniform', showPoints: true, showPort: false,
+      portAnimation: false, showWaterline: true, theme: 'dark', autoRotate: true,
+    }));
+    store.dispatch(settings.updateSettings(settings.pointCloudDefaults));
+    expect(settings.selectSettings(store.getState())).toEqual({ ...opened, theme: 'dark', autoRotate: true });
   });
 });
 
