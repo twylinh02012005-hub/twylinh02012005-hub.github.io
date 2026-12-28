@@ -7,6 +7,8 @@ export interface WindowInstance {
   open: boolean;
   /** Đã ghim vào panel phải (DockPanel) thay vì cửa sổ nổi. */
   docked: boolean;
+  /** Mốc zCounter lúc ghim, giữ thứ tự trong DockPanel cố định khi `z` đổi vì người dùng bấm vào. */
+  dockedAt: number;
   /** Phóng to toàn viewport. */
   maximized: boolean;
   x: number;
@@ -22,7 +24,7 @@ export interface WindowsState {
 const initialEntities = windowIds.reduce(
   (acc, id, index) => {
     const descriptor = windowCatalog[id];
-    acc[id] = { id, open: false, docked: false, maximized: false, x: descriptor.x, y: descriptor.y, z: index + 1 };
+    acc[id] = { id, open: false, docked: false, dockedAt: 0, maximized: false, x: descriptor.x, y: descriptor.y, z: index + 1 };
     return acc;
   },
   {} as Record<WindowId, WindowInstance>,
@@ -52,10 +54,11 @@ const windowsSlice = createSlice({
     dockWindow(state, action: PayloadAction<WindowId>) {
       const window = state.entities[action.payload];
       if (!window.open) return;
-      window.docked = true;
-      window.maximized = false;
       state.zCounter += 1;
       window.z = state.zCounter;
+      if (!window.docked) window.dockedAt = state.zCounter;
+      window.docked = true;
+      window.maximized = false;
     },
     undockWindow(state, action: PayloadAction<WindowId>) {
       const window = state.entities[action.payload];
@@ -137,13 +140,16 @@ export const selectFloatingWindows = createSelector(
       .filter((window) => window.open && !window.docked)
       .sort((a, b) => a.z - b.z),
 );
-/** Cửa sổ đã ghim vào panel phải để DockPanel render. */
+/**
+ * Cửa sổ đã ghim vào panel phải để DockPanel render, xếp theo lúc ghim.
+ * Không xếp theo `z`: nhấn chuột làm `z` tăng, cửa sổ nhảy chỗ trước khi nhả chuột thì mất cú bấm.
+ */
 export const selectDockedWindows = createSelector(
   [(state: RootState) => state.windows.entities],
   (entities): WindowInstance[] =>
     Object.values(entities)
       .filter((window) => window.open && window.docked)
-      .sort((a, b) => a.z - b.z),
+      .sort((a, b) => a.dockedAt - b.dockedAt),
 );
 
 export default windowsSlice.reducer;

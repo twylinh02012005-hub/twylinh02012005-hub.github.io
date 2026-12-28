@@ -38,6 +38,10 @@ const initialState: SettingsState = {
   autoRotate: false,
 };
 
+const { pointCount, samplingSeed, pointSize, colorMode, showPoints, showPort, portAnimation, showWaterline } = initialState;
+/** Các mục nút "Khôi phục mặc định" của cửa sổ đám mây điểm đặt lại, lấy từ giá trị lúc mở trang. */
+export const pointCloudDefaults = { pointCount, samplingSeed, pointSize, colorMode, showPoints, showPort, portAnimation, showWaterline };
+
 const settingsSlice = createSlice({
   name: 'settings',
   initialState,

@@ -19,6 +19,7 @@ import {
   ROWS,
 
   displayRowNumber,
+  randomCargoWeight,
   stackHeight,
   topContainer,
   type PortId,
@@ -150,7 +151,8 @@ export function StowagePlanWindow() {
           step={0.5}
           value={stowage.newWeight}
           onChange={(newWeight) => dispatch(setNewWeight(newWeight))}
-          format={(value) => `${formatNumber(value, 1)} t`}
+          format={(value) => stowage.randomWeight ? 'Ngẫu nhiên 4–28 t' : `${formatNumber(value, 1)} t`}
+          disabled={stowage.randomWeight}
           hint="Bấm ô trên sơ đồ để xếp."
         />
       )}
@@ -194,6 +196,7 @@ export function StowagePlanWindow() {
                   onClick={() => {
                     setSelectedBay(bay);
                     dispatch(setFocusedBay(bay));
+                    if (stowage.mode === 'add' && stowage.randomWeight) dispatch(setNewWeight(randomCargoWeight()));
                     dispatch(planClick({ bay, row }));
                   }}
                 />

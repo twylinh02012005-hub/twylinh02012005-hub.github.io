@@ -3,7 +3,7 @@ import { Maximize2, Minimize2 } from 'lucide-react';
 import { useAppDispatch } from '../../app/hooks';
 import { useCalmStowage } from '../../hooks/useCalmStowage';
 import { setCargoOptions, setFocusedBay, setPlanMode } from '../../features/stowage/stowageSlice';
-import { useUi, type DockTab } from '../../features/ui/uiSlice';
+import { followSelection, useUi, type DockTab } from '../../features/ui/uiSlice';
 import { BAY_CENTERS } from '../../services/stowage';
 import { bayCode } from '../../services/autoStow';
 import { BayDiagram } from './BayDiagram';
@@ -40,10 +40,12 @@ export const BottomDock = memo(function BottomDock({ floating = false, leading }
   const [expanded, setExpanded] = useUi('dockExpanded');
   const focused = stowage.containers.find(c => c.id === stowage.selectedId)
     ?? stowage.lift?.queue.find(c => c.id === stowage.selectedId);
+  const focusId = focused?.id;
   const focusBay = focused?.bay;
+  // Chạy cả khi bảng vừa hiện lại; reducer bỏ qua nếu vẫn là container cũ.
   useEffect(() => {
-    if (focusBay !== undefined) setSelectedBay(focusBay);
-  }, [stowage.selectedId, focusBay, setSelectedBay]);
+    dispatch(followSelection(focusId === undefined || focusBay === undefined ? null : { id: focusId, bay: focusBay }));
+  }, [focusId, focusBay, dispatch]);
 
   // Phóng to phủ cả cửa sổ; Esc để trở lại.
   const [full, setFull] = useUi('dockFull');
@@ -143,7 +145,8 @@ export const BottomDock = memo(function BottomDock({ floating = false, leading }
       </div>
       )}
       <div className="min-h-0 flex-1 overflow-auto p-3" style={tab === 'bay' && !floating ? {containerType: 'size'} : undefined}>
-        <LazyBoundary>
+        {/* Mỗi tab một vùng riêng: tab này lỗi thì các tab khác vẫn mở được. */}
+        <LazyBoundary key={tab}>
         {tab === 'bay' ? (
           <div className="space-y-2">
             <div className="flex flex-wrap items-center gap-1.5">

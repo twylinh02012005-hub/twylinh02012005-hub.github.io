@@ -155,6 +155,8 @@ export interface TankRow {
 }
 
 export interface WindItem {
+  /** Loại mặt hứng gió. Phép tính dựa vào mục này, `label` chỉ để hiển thị. */
+  kind: 'hull' | 'hatch' | 'deckCargo' | 'structure';
   label: string;
   area: number;
   centroid: number;

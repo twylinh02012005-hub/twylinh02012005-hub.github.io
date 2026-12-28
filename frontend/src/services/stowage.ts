@@ -336,6 +336,9 @@ export function cargoTotals(
   };
 }
 
+/** Khối lượng rút ngẫu nhiên cho container mới: số nguyên từ 4 đến 28 t. */
+export const randomCargoWeight = (): number => 4 + Math.floor(Math.random() * 25);
+
 export function nextContainerId(containers: CargoContainer[]): number {
   return containers.reduce((max, container) => Math.max(max, container.id), 0) + 1;
 }

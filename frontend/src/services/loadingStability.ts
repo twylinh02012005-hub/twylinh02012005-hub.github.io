@@ -189,8 +189,9 @@ export function windProfile(
 ): { items: WindItem[]; area: number; centroid: number } {
   const freeboard = Math.max(FEEDER_DEPTH - draft, 0);
   const items: WindItem[] = [
-    { label: 'Mạn khô thân tàu', area: FEEDER_LOA * freeboard, centroid: draft + freeboard / 2 },
+    { kind: 'hull', label: 'Mạn khô thân tàu', area: FEEDER_LOA * freeboard, centroid: draft + freeboard / 2 },
     {
+      kind: 'hatch',
       label: 'Thành & nắp miệng hầm',
       area: HATCH_TOTAL_LENGTH * HATCH_COAMING_H,
       centroid: FEEDER_DEPTH + HATCH_COAMING_H / 2,
@@ -208,9 +209,9 @@ export function windProfile(
     deckArea += area;
     deckMoment += area * (base + h / 2);
   }
-  if (deckArea > 0) items.push({ label: 'Chồng container trên boong', area: deckArea, centroid: deckMoment / deckArea });
+  if (deckArea > 0) items.push({ kind: 'deckCargo', label: 'Chồng container trên boong', area: deckArea, centroid: deckMoment / deckArea });
   for (const fixed of FIXED_WIND) {
-    items.push({ label: fixed.label, area: fixed.area, centroid: deckYAt(fixed.z) + fixed.aboveDeck });
+    items.push({ kind: 'structure', label: fixed.label, area: fixed.area, centroid: deckYAt(fixed.z) + fixed.aboveDeck });
   }
   const area = items.reduce((s, i) => s + i.area, 0);
   const centroid = items.reduce((s, i) => s + i.area * i.centroid, 0) / Math.max(area, 1e-9);
@@ -420,7 +421,7 @@ export function weatherCriterion(curve: GzCurve, ops: OpsResult): WeatherResult 
   // trên boong trong từng kịch bản. K_base vẫn là giá trị tra bảng hình học,
   // còn K_eff phản ánh phương án Bay Plan đang xét.
   const deckWindArea = ops.windItems
-    .filter(item => item.label.includes('container') || item.label.includes('Container'))
+    .filter(item => item.kind === 'deckCargo')
     .reduce((sum, item) => sum + item.area, 0);
   const kCargoFactor = Math.max(0.82, Math.min(1, 1 - deckWindArea / (FEEDER_LPP * FEEDER_BEAM * 1.35)));
   const k = kBase * kCargoFactor;

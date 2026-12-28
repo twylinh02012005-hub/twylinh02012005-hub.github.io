@@ -29,6 +29,8 @@ export interface UiState {
 
   dockTab: DockTab;
   dockBay: number;
+  /** Container đang chọn mà `dockBay` đã chuyển theo. Để ở đây vì bảng dưới bị gỡ khi khung 3D phóng to. */
+  dockFollowed: { id: number; bay: number } | null;
   /** Tab Sơ đồ bay: mặt cắt của một bay hoặc bảng trình tự xếp dỡ. */
   bayView: 'diagram' | 'work';
   dockExpanded: boolean;
@@ -74,6 +76,7 @@ const initialState: UiState = {
   readingsTab: 'draft',
   dockTab: 'bay',
   dockBay: BAY_CENTERS.length - 1,
+  dockFollowed: null,
   bayView: 'diagram',
   dockExpanded: true,
   dockHeight: null,
@@ -107,13 +110,20 @@ const uiSlice = createSlice({
     updateUi(state, action: PayloadAction<Partial<UiState>>) {
       Object.assign(state, action.payload);
     },
+    /** Đưa sơ đồ bay tới container đang chọn, chỉ khi lựa chọn đổi. Gọi lại với cùng container thì giữ bay người dùng đang xem. */
+    followSelection(state, action: PayloadAction<UiState['dockFollowed']>) {
+      const [before, next] = [state.dockFollowed, action.payload];
+      if (before?.id === next?.id && before?.bay === next?.bay) return;
+      state.dockFollowed = next;
+      if (next) state.dockBay = next.bay;
+    },
     toggleFold(state, action: PayloadAction<string>) {
       state.folded[action.payload] = !state.folded[action.payload];
     },
   },
 });
 
-export const { updateUi, toggleFold } = uiSlice.actions;
+export const { updateUi, followSelection, toggleFold } = uiSlice.actions;
 
 export const selectUi = (state: RootState): UiState => state.ui;
 

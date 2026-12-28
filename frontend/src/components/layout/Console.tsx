@@ -8,7 +8,7 @@ import { openWindow } from '../../features/windows/windowsSlice';
 import { removePlan, savePlan, selectSavedPlans, type SavedPlan } from '../../features/plans/plansSlice';
 import { toggleFold, useUi, type ControlsTab, type ReadingsTab } from '../../features/ui/uiSlice';
 import { bulkSeconds } from '../../services/cranePace';
-import { PORTS, ROUTE, BAY_CENTERS, rowsForBay, stackHeight, topContainer } from '../../services/stowage';
+import { PORTS, ROUTE, BAY_CENTERS, randomCargoWeight, rowsForBay, stackHeight, topContainer } from '../../services/stowage';
 import { LESSONS } from '../../services/lessons';
 import { EXTRA_SCENARIOS, lessonTitle, scenarioChoice } from '../../services/scenarioChoices';
 import { usePlannedAssessment, useSafetyAssessment } from '../../hooks/useSafetyAssessment';
@@ -109,7 +109,7 @@ export function Controls({ tab, className = '' }: { tab?: ControlsTab; className
       const score = (p:typeof slots[number]) => stackHeight(planned.containers,p.bay,p.row,area)*100 + Math.abs(p.row-4.5)*5 + Math.abs(p.bay-3.5);
       const slot = slots.sort((a,b)=>score(a)-score(b))[0];
       if(slot){
-        if(random) dispatch(plan.setNewWeight(4+Math.floor(Math.random()*25)));
+        if(random) dispatch(plan.setNewWeight(randomCargoWeight()));
         dispatch(plan.loadAt(slot));
         return;
       }
