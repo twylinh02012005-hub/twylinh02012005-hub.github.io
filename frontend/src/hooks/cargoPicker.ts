@@ -2,7 +2,7 @@ import { detailContainer, labelCargo, carrierName } from '../services/containerF
 import * as THREE from 'three';
 import { store } from '../app/store';
 import { canStack, cargoAfterLoading, dischargeContainer, loadAt, setNewWeight, type StowageState } from '../features/stowage/stowageSlice';
-import { BAY_CENTERS, nextContainerId, cargoZ, CONT_40, PORTS, ROWS, ROW_PITCH, containerCenterHeight, rowCenterX, topContainer, type CargoContainer } from '../services/stowage';
+import { BAY_CENTERS, nextContainerId, randomCargoWeight, cargoZ, CONT_40, PORTS, ROWS, ROW_PITCH, containerCenterHeight, rowCenterX, topContainer, type CargoContainer } from '../services/stowage';
 import { positionCode, positionCodeSpaced } from '../services/autoStow';
 import type { ViewerOptions } from './useShipViewer';
 
@@ -91,7 +91,7 @@ export function attachCargoPicker(canvas:HTMLCanvasElement, camera:THREE.Camera,
     const {cargo:c,blocked}=pick;
     const port=PORTS.find(p=>p.id===c.port)!;
     const adding=state.mode==='add';
-    if(!weight) weight=4+Math.floor(Math.random()*25);
+    if(!weight) weight=randomCargoWeight();
     const tonnes=adding && state.randomWeight ? weight : c.weight;
     if(ghost.parent!==ship) ship.add(ghost);
     ghost.position.set(rowCenterX(c.row),containerCenterHeight(c,deckYAt),cargoZ(c));
