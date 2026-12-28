@@ -5,7 +5,8 @@ test('bấm nút trong cửa sổ ghim phía trên ăn ngay lần đầu, thứ 
   const panel = page.locator('[data-window-dock-panel]');
   for (const title of ['Giới thiệu', 'Bố trí chung']) {
     await page.getByRole('banner').getByRole('button', { name: title, exact: true }).click();
-    await page.getByRole('dialog').getByRole('button', { name: /^Ghim .* vào panel$/ }).click();
+    // Dùng bàn phím: panel ghim có thể che nút của cửa sổ nổi vừa mở.
+    await page.getByRole('dialog').getByRole('button', { name: /^Ghim .* vào panel$/ }).press('Enter');
   }
   const docked = panel.getByRole('dialog');
   await expect(docked).toHaveCount(2);
