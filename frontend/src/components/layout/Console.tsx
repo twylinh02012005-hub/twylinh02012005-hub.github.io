@@ -359,7 +359,7 @@ export function Readings({ tab, className = 'hidden lg:flex' }: { tab?: Readings
     </svg>
     <ShipProfile state={s} draftStern={o.draftStern} draftBow={o.draftBow} className="w-full shrink-0"/>
     {s.lift?.kind === 'load' && <small>Ô nét đứt là hàng chờ cẩu. Mũi tên cam chỉ bay đang làm.</small>}
-    <small><MathText>Mớn hiện tại (m)</MathText>　<span className="text-red-400">┄ Thiết kế <Num value={design} unit="m" fixed /></span></small>
+    <small><MathText>Mớn hiện tại (m)</MathText>{'\u3000'}<span className="text-red-400">┄ Thiết kế <Num value={design} unit="m" fixed /></span></small>
     <small className="text-[10px] tabular-nums text-slate-500 dark:text-slate-400">
       Lái <Num value={o.draftStern} unit="m" fixed /> · Giữa <Num value={mid} unit="m" fixed /> · Mũi <Num value={o.draftBow} unit="m" fixed />
     </small>

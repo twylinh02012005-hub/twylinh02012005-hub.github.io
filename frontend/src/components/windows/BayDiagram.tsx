@@ -145,7 +145,7 @@ export function BayDiagram({bay, mode, labels = 'weight', compact, large}: Props
   const action = mode ?? state.mode;
   const selected = state.containers.find(c => c.id === state.selectedId);
   const onboard = state.containers.filter(c => c.bay === bay);
-  const planned = useMemo(() => cargoAfterLoading(state).filter(c => c.bay === bay),
+  const planned = useMemo(() => cargoAfterLoading({ containers: state.containers, lift: state.lift }).filter(c => c.bay === bay),
     [state.containers, state.lift, bay]);
   const blocked = useMemo(() => new Set(overstowed(planned).map(c => c.id)), [planned]);
   const hatchShut = hatchClosed(state, bay);

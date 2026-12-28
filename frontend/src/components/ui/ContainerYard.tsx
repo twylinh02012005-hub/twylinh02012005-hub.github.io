@@ -8,8 +8,7 @@ import { Button } from '../ui';
 import { Num } from '../math/Num';
 
 /** Bãi chứa container - hiển thị thông tin tổng quan */
-export const ContainerYard: FC = ({
-}) => {
+export const ContainerYard: FC = () => {
   const dispatch = useAppDispatch();
   const stowage = useCalmStowage();
 
@@ -44,7 +43,7 @@ export const ContainerYard: FC = ({
           <tbody>
             {stowage.containers
               .slice(0, 10)
-              .map((container, _i) => {
+              .map((container) => {
                 const portInfo = PORTS.find((p) => p.id === container.port) ?? PORTS[3];
                 return (
                   <tr key={container.id} className="text-slate-500 odd:bg-slate-100 dark:text-slate-300 dark:odd:bg-white/[0.02]">

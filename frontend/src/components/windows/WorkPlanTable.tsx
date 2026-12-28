@@ -11,9 +11,9 @@ const BOW_TO_STERN = BAY_CENTERS.map((_, bay) => bay).reverse();
 
 /** Trình tự xếp và dỡ của sơ đồ bay hiện tại. Bấm một ô để xem sơ đồ của bay đó. */
 export function WorkPlanTable({ onPickBay }: { onPickBay: (bay: number) => void }) {
-  const stowage = useCalmStowage();
-  const cargo = cargoAfterLoading(stowage);
-  const rows = useMemo(() => workPlan(cargo, HOME_PORT), [stowage.containers, stowage.lift]);
+  const { containers, lift } = useCalmStowage();
+  const cargo = useMemo(() => cargoAfterLoading({ containers, lift }), [containers, lift]);
+  const rows = useMemo(() => workPlan(cargo, HOME_PORT), [cargo]);
   const transit = cargo.filter((c) => c.origin && c.origin !== HOME_PORT).length;
   if (!rows.length) return <p className="text-xs text-slate-500 dark:text-slate-400">Tàu chưa có hàng. Nạp một kịch bản hoặc xếp hàng tự động để xem trình tự.</p>;
   return (

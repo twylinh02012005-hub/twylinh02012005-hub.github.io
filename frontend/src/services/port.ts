@@ -1144,7 +1144,7 @@ export function buildPortScene(): PortScene {
       return t*t*(3-2*t);
     };
     const high = 6;
-    let length = high;
+    let length: number;
     hanging.visible = false;
     /** Chạy dọc ray tới `z`: tăng tốc đều, chậm dần khi gần tới. Trả về quãng còn lại. */
     const travel = (z: number) => {
