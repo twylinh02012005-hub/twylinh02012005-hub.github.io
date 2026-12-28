@@ -139,6 +139,8 @@ export function BayDiagram({bay, mode, labels = 'weight', compact, large}: Props
   const ops = useCalmDossier().ops;
   const dispatch = useAppDispatch();
   const [hovered,setHovered] = useState<number>();
+  /** Bay trống mà người dùng vừa tự xếp vào: vẫn hiện ô để xếp tiếp. */
+  const [filling,setFilling] = useState<number>();
   const clipBase = useId().replace(/:/g, '');
   const action = mode ?? state.mode;
   const selected = state.containers.find(c => c.id === state.selectedId);
@@ -151,8 +153,9 @@ export function BayDiagram({bay, mode, labels = 'weight', compact, large}: Props
   // Hàng chờ xếp chưa có trên tàu; hàng chờ dỡ thì vẫn còn tính tải.
   const loading = state.lift?.kind === 'load';
   // Bỏ ô trống khi đã nạp phương án; tự hiện lại nơi cần chọn ô (vùng đang xếp, chỗ chuyển đến).
-  const emptyShip = !state.containers.length && !state.lift;
-  const showEmpty = emptyShip || !state.compactPlan;
+  // Bay chưa có hàng thì luôn hiện ô để thấy các chỗ còn xếp được.
+  const emptyBay = !planned.length;
+  const showEmpty = emptyBay || filling === bay || !state.compactPlan;
   const emptyIn = (zone: CargoZone) => {
     if (compact) return true;
     if (action === 'move' && selected) return selected.zone === zone;
@@ -181,6 +184,7 @@ export function BayDiagram({bay, mode, labels = 'weight', compact, large}: Props
       if (selected.zone !== zone) return notify('Chọn ô đích cùng vùng boong hoặc hầm.');
       if (placementTier(planned.filter(c => c.id !== selected.id),bay,row,zone,selected.feet ?? 40,half) !== tier)
         return notify('Chọn ô ngay trên đỉnh chồng có đủ diện tích đỡ.');
+      if (emptyBay) setFilling(bay);
       return dispatch(moveContainer({id:selected.id,bay,row,half,tier}));
     }
     if (state.placement !== 'auto' && state.placement !== zone)
@@ -188,6 +192,7 @@ export function BayDiagram({bay, mode, labels = 'weight', compact, large}: Props
     if (zone === 'hold' && planned.some(c => c.zone === 'deck')) return notify('Dỡ hàng trên nắp hầm của bay này trước.');
     if (placementTier(planned,bay,row,zone,state.feet,half) !== tier)
       return notify(state.feet === 40 ? 'Cần hai nửa bay trống cùng tầng và có đủ hàng đỡ bên dưới.' : 'Chọn tầng trống thấp nhất. Không đặt 20 ft lên 40 ft.');
+    if (emptyBay) setFilling(bay);
     dispatch(loadAt({bay,row,zone,tier,half}));
   }
 
@@ -289,7 +294,7 @@ export function BayDiagram({bay, mode, labels = 'weight', compact, large}: Props
       {selected?.bay === bay && <p className="text-cyan-700 dark:text-cyan-300">Đang chọn {positionCodeSpaced(selected)}, {selected.feet ?? 40} ft, <Num value={selected.weight} digits={1} unit="t" /></p>}
       <ul className="flex flex-wrap items-center gap-x-6 gap-y-1 whitespace-nowrap [@container_(max-height:340px)_and_(min-width:900px)]:flex-col [@container_(max-height:340px)_and_(min-width:900px)]:items-start">
         <li><label className="flex w-fit cursor-pointer items-center gap-1.5">
-          <input type="checkbox" checked={showEmpty} disabled={emptyShip} onChange={e => dispatch(setCompactPlan(!e.target.checked))}/>Hiện ô trống
+          <input type="checkbox" checked={showEmpty} disabled={emptyBay} onChange={e => { setFilling(undefined); dispatch(setCompactPlan(!e.target.checked)); }}/>Hiện ô trống
         </label></li>
         <Key label="40 ft: chiếm cả hai nửa bay."><Sample><Bar40/></Sample></Key>
         <Key label={pending.size > 0 && !loading ? 'Chờ dỡ, còn tính tải.' : 'Chờ cẩu, chưa cộng tải.'}>

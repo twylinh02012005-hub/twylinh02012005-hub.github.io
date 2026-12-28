@@ -10,6 +10,7 @@ import { toggleFold, useUi, type ControlsTab, type ReadingsTab } from '../../fea
 import { bulkSeconds } from '../../services/cranePace';
 import { PORTS, ROUTE, BAY_CENTERS, rowsForBay, stackHeight, topContainer } from '../../services/stowage';
 import { LESSONS } from '../../services/lessons';
+import { EXTRA_SCENARIOS, lessonTitle, scenarioChoice } from '../../services/scenarioChoices';
 import { usePlannedAssessment, useSafetyAssessment } from '../../hooks/useSafetyAssessment';
 import { validateBayPlan } from '../../services/bayValidation';
 import { buildScenario, SCENARIOS, scenarioWarning } from '../../services/scenarios';
@@ -21,11 +22,6 @@ import './console.css';
 import { Num } from '../math/Num';
 import { MathText } from '../math/MathText';
 import { SvgMath } from '../math/SvgMath';
-
-const LESSON_NUMBER = /^Bài\s+\d+\s+—\s*/;
-const EXTRA_SCENARIOS = LESSONS
-  .filter(l => ['fresh-water', 'voyage', 'bay-plan', 'practical-plan'].includes(l.id))
-  .map(l => ({ ...l, title: l.title.replace(LESSON_NUMBER, '') }));
 
 /** Thẻ có tiêu đề bấm để xổ/thu nội dung. `bare`: chỉ hiện khung thẻ, không có tiêu đề (dùng trong bảng nổi theo tab). */
 function Fold({ title, bare = false, children }: { title: string; bare?: boolean; children: React.ReactNode }) {
@@ -48,17 +44,17 @@ export function Controls({ tab, className = '' }: { tab?: ControlsTab; className
   const safety = useSafetyAssessment();
   const planned = usePlannedAssessment();
   const {randomWeight:random, placement:zone, observing:observe} = s;
-  const [scenarioChoice, select] = useUi('scenarioChoice');
-  const scenarioId = scenarioChoice ?? s.scenarioId ?? s.lessonId ?? 'ballast';
+  const [chosenId, select] = useUi('scenarioChoice');
+  const scenarioId = chosenId ?? s.scenarioId ?? s.lessonId ?? 'ballast';
   const [animateScenario, setAnimateScenario] = useUi('animateScenario');
-  const preset = SCENARIOS.find(item => item.id === scenarioId);
-  const lessonScenario = EXTRA_SCENARIOS.find(item => item.id === scenarioId);
-  const scenario = preset ?? lessonScenario ?? SCENARIOS[0];
-  const selectedScenarioId = preset?.id ?? lessonScenario?.id ?? SCENARIOS[0].id;
+  const { preset, lesson: lessonScenario } = useMemo(() => scenarioChoice(scenarioId), [scenarioId]);
+  const scenario = preset ?? lessonScenario!;
+  // Bài học mở từ cửa sổ Bài học có thể không nằm sẵn trong danh sách.
+  const lessonOptions = !lessonScenario || EXTRA_SCENARIOS.includes(lessonScenario) ? EXTRA_SCENARIOS : [...EXTRA_SCENARIOS, lessonScenario];
   const activeScenario = SCENARIOS.find(item => item.id === s.scenarioId);
   const activeLesson = LESSONS.find(item => item.id === s.lessonId);
   const active = activeScenario ?? activeLesson;
-  const activeTitle = active?.title.replace(LESSON_NUMBER, '');
+  const activeTitle = active && lessonTitle(active.title);
   const activeSetup = useMemo(() => activeScenario ? buildScenario(activeScenario.id) : activeLesson?.build(), [activeScenario, activeLesson]);
   const wrong = scenarioWarning(preset?.id);
   // So với kịch bản gốc để biết hàng, két hoặc tỷ trọng đã được chỉnh, hoặc chỉ nạp một vùng.
@@ -137,7 +133,7 @@ export function Controls({ tab, className = '' }: { tab?: ControlsTab; className
     dispatch(plan.setNotice(`Đã lưu phương án "${name}" trong chương trình.` + (failed ? `\n⚠ Cảnh báo: ${failed.message}` : '')));
     dispatch(savePlan(item));
   }
-  return <aside className={'console '+className}>
+  return <aside aria-label="Bảng điều khiển" className={'console '+className}>
     {show('ops') && <Fold title="Thao tác" bare={!!tab}>
     <div className="strip"><button onClick={()=>dispatch(plan.undo())} disabled={!s.history.length} className="disabled:opacity-45" title="Hoàn tác thao tác trước">↶ Hoàn tác</button></div>
     <div className="strip">{(['add','remove','view'] as const).map((mode,i)=>
@@ -171,8 +167,8 @@ export function Controls({ tab, className = '' }: { tab?: ControlsTab; className
     </>}
     </Fold>}
     {show('scenario') && <Fold title="Kịch bản" bare={!!tab}>
-    <select aria-label="Kịch bản" value={selectedScenarioId} onChange={e=>select(e.target.value)}>
-      <optgroup label="Phương án xếp dỡ">{SCENARIOS.filter(item=>!scenarioWarning(item.id)).map(item=><option key={item.id} value={item.id}>{item.title}</option>)}{EXTRA_SCENARIOS.map(item=><option key={item.id} value={item.id}>{item.title}</option>)}</optgroup>
+    <select aria-label="Kịch bản" value={scenario.id} onChange={e=>select(e.target.value)}>
+      <optgroup label="Phương án xếp dỡ">{SCENARIOS.filter(item=>!scenarioWarning(item.id)).map(item=><option key={item.id} value={item.id}>{item.title}</option>)}{lessonOptions.map(item=><option key={item.id} value={item.id}>{item.title}</option>)}</optgroup>
       <optgroup label="Phương án sai, có cảnh báo">{SCENARIOS.filter(item=>scenarioWarning(item.id)).map(item=><option key={item.id} value={item.id}>{item.title}</option>)}</optgroup>
     </select>
     <div className="rounded-md border border-cyan-600/25 bg-cyan-500/5 px-2.5 py-2 leading-relaxed">
@@ -347,7 +343,7 @@ export function Readings({ tab, className = 'hidden lg:flex' }: { tab?: Readings
     );
   };
 
-  return <aside className={'console readings '+className}>
+  return <aside aria-label="Trạng thái tải" className={'console readings '+className}>
     {show('draft') && <Fold title="Mớn nước" bare={!!tab}>
     {statusCard()}
     {stale && <small role="status">Đang tính lại theo hàng mới…</small>}

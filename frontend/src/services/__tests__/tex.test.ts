@@ -1,6 +1,7 @@
 import katex from 'katex';
 import { describe, expect, it } from 'vitest';
 import { signed, splitMath, texNumber, texUnit } from '../../components/math/tex';
+import { FORMULAS } from '../../components/math/formulas';
 import { LESSONS } from '../lessons';
 import { SCENARIOS, scenarioWarning } from '../scenarios';
 import { shipParticulars } from '../shipParticulars';
@@ -48,6 +49,13 @@ describe('tách ký hiệu trong câu', () => {
   it('công thức đánh dấu bằng $…$', () => {
     expect(splitMath('Hệ số $K$ thời tiết')).toEqual([{ text: 'Hệ số ' }, { tex: 'K', label: 'K' }, { text: ' thời tiết' }]);
   });
+});
+
+it('mọi công thức và ghi chú nguồn trong cửa sổ Thuật toán dựng được, không trùng tên', () => {
+  const items = FORMULAS.flatMap((group) => group.items);
+  for (const { name, tex, table = '', ship = '', note = '' } of items)
+    for (const line of [...tex, ...[name, table, ship, note].flatMap(math)]) expect(() => render(line), `${name}: ${line}`).not.toThrow();
+  expect(new Set(items.map((item) => item.name)).size).toBe(items.length);
 });
 
 it('mọi chuỗi hiện trên giao diện lấy từ services đều dựng được bằng KaTeX', () => {
