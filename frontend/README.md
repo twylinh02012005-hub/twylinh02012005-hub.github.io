@@ -13,16 +13,28 @@
 
 ## Chạy
 
+Cần Node 26 (xem `.nvmrc`; Node 22.22 trở lên và 24 cũng dùng được).
+
 ```bash
-npm install
+npm ci
 npm run dev
 ```
 
-Build kiểm tra kiểu và đóng gói:
+- `npm ci` cài đúng phiên bản trong `package-lock.json`. Chỉ dùng `npm install <gói>` khi thêm hoặc nâng thư viện,
+  rồi commit cả `package.json` và `package-lock.json`.
+- Giữ TypeScript ở 6.0.x cho tới khi `typescript-eslint` hỗ trợ bản 7.
 
-```bash
-npm run build
-```
+| Lệnh | Việc |
+|------|------|
+| `npm run check` | Kiểm tra kiểu, ESLint và unit test. Chạy trước khi commit |
+| `npm run test:e2e` | Kiểm thử trên trình duyệt (Playwright) |
+| `npm run build` | Kiểm tra kiểu và đóng gói vào `dist/` |
+| `npm run preview` | Xem thử bản đóng gói |
+
+## Triển khai
+
+Mỗi lần push lên `main`, `.github/workflows/deploy.yml` kiểm tra, đóng gói và đăng lên GitHub Pages. Không commit bản đóng gói.
+Kho phải đặt Settings → Pages → Source là **GitHub Actions**.
 
 ## Cấu trúc
 
