@@ -83,6 +83,31 @@ describe('cửa sổ đã ghim', () => {
   });
 });
 
+describe('sơ đồ bay theo container đang chọn', () => {
+  it('chỉ chuyển bay khi lựa chọn đổi, không phải mỗi lần bảng hiện lại', async () => {
+    const { store, ui } = await load();
+    const bay = () => ui.selectUi(store.getState()).dockBay;
+    const follow = (next: { id: number; bay: number } | null) => store.dispatch(ui.followSelection(next));
+    follow({ id: 7, bay: 3 });
+    expect(bay()).toBe(3);
+    // Người dùng xem bay khác, rồi phóng to và thu nhỏ khung 3D.
+    store.dispatch(ui.updateUi({ dockBay: 5 }));
+    follow({ id: 7, bay: 3 });
+    expect(bay()).toBe(5);
+    // Chọn container khác trong lúc bảng đang ẩn, hoặc container đang chọn chuyển sang bay khác.
+    follow({ id: 8, bay: 3 });
+    expect(bay()).toBe(3);
+    follow({ id: 8, bay: 1 });
+    expect(bay()).toBe(1);
+    // Bỏ chọn thì đứng yên, chọn lại đúng container đó thì chuyển tới.
+    store.dispatch(ui.updateUi({ dockBay: 6 }));
+    follow(null);
+    expect(bay()).toBe(6);
+    follow({ id: 8, bay: 1 });
+    expect(bay()).toBe(1);
+  });
+});
+
 describe('khung 3D bị che', () => {
   it('chỉ khi có cửa sổ hoặc bảng dưới phủ kín màn hình', async () => {
     const { store, ui, windows } = await load();

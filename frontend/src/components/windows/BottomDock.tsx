@@ -3,7 +3,7 @@ import { Maximize2, Minimize2 } from 'lucide-react';
 import { useAppDispatch } from '../../app/hooks';
 import { useCalmStowage } from '../../hooks/useCalmStowage';
 import { setCargoOptions, setFocusedBay, setPlanMode } from '../../features/stowage/stowageSlice';
-import { useUi, type DockTab } from '../../features/ui/uiSlice';
+import { followSelection, useUi, type DockTab } from '../../features/ui/uiSlice';
 import { BAY_CENTERS } from '../../services/stowage';
 import { bayCode } from '../../services/autoStow';
 import { BayDiagram } from './BayDiagram';
@@ -40,10 +40,12 @@ export const BottomDock = memo(function BottomDock({ floating = false, leading }
   const [expanded, setExpanded] = useUi('dockExpanded');
   const focused = stowage.containers.find(c => c.id === stowage.selectedId)
     ?? stowage.lift?.queue.find(c => c.id === stowage.selectedId);
+  const focusId = focused?.id;
   const focusBay = focused?.bay;
+  // Chạy cả khi bảng vừa hiện lại; reducer bỏ qua nếu vẫn là container cũ.
   useEffect(() => {
-    if (focusBay !== undefined) setSelectedBay(focusBay);
-  }, [stowage.selectedId, focusBay, setSelectedBay]);
+    dispatch(followSelection(focusId === undefined || focusBay === undefined ? null : { id: focusId, bay: focusBay }));
+  }, [focusId, focusBay, dispatch]);
 
   // Phóng to phủ cả cửa sổ; Esc để trở lại.
   const [full, setFull] = useUi('dockFull');
