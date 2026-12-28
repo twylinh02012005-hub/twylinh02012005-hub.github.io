@@ -49,6 +49,26 @@ describe('phương án đã lưu', () => {
   });
 });
 
+describe('cửa sổ đã ghim', () => {
+  it('xếp theo lúc ghim, bấm vào không làm đổi chỗ', async () => {
+    const { store, windows } = await load();
+    const order = () => windows.selectDockedWindows(store.getState()).map((w) => w.id);
+    for (const id of ['report', 'about', 'tankTable'] as const) {
+      store.dispatch(windows.openWindow(id));
+      store.dispatch(windows.dockWindow(id));
+    }
+    expect(order()).toEqual(['report', 'about', 'tankTable']);
+    store.dispatch(windows.focusWindow('report'));
+    store.dispatch(windows.openWindow('about'));
+    store.dispatch(windows.dockWindow('report'));
+    expect(order()).toEqual(['report', 'about', 'tankTable']);
+    // Tách ra rồi ghim lại thì xuống cuối.
+    store.dispatch(windows.undockWindow('report'));
+    store.dispatch(windows.dockWindow('report'));
+    expect(order()).toEqual(['about', 'tankTable', 'report']);
+  });
+});
+
 describe('khung 3D bị che', () => {
   it('chỉ khi có cửa sổ hoặc bảng dưới phủ kín màn hình', async () => {
     const { store, ui, windows } = await load();
