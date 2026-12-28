@@ -1,6 +1,6 @@
 import { useEffect } from 'react';
 import { Provider } from 'react-redux';
-import { RouterProvider } from 'react-router-dom';
+import { RouterProvider } from 'react-router/dom';
 import { useAppSelector } from './app/hooks';
 import { store } from './app/store';
 import { selectTheme } from './features/settings/settingsSlice';

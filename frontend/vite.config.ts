@@ -21,7 +21,7 @@ export default defineConfig({
           groups: [
             {
               name: 'react-vendor',
-              test: /node_modules[\\/](react|react-dom|react-redux|react-router|react-router-dom|scheduler|@reduxjs|redux|redux-thunk|immer|reselect|use-sync-external-store)[\\/]/,
+              test: /node_modules[\\/](react|react-dom|react-redux|react-router|scheduler|@reduxjs|redux|redux-thunk|immer|reselect|use-sync-external-store)[\\/]/,
               priority: 40,
             },
             { name: 'three', test: /node_modules[\\/]three[\\/]/, priority: 30 },

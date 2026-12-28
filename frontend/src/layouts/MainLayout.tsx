@@ -1,4 +1,4 @@
-import { Outlet } from 'react-router-dom';
+import { Outlet } from 'react-router';
 import { useAppSelector } from '../app/hooks';
 import { Controls, Readings } from '../components/layout/Console';
 import { QuickPanels } from '../components/layout/QuickControls';
