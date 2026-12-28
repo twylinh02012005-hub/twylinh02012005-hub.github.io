@@ -2,7 +2,7 @@ import { expect, test } from './support/app';
 
 test.describe('trình duyệt không có WebGL', () => {
   test.use({ allowedErrors: /WebGL/i });
-  test('chỉ khung 3D báo lỗi, thanh công cụ và cửa sổ vẫn dùng được', async ({ app, page }) => {
+  test('chỉ khung 3D báo lỗi, thanh công cụ, cửa sổ và bảng dưới vẫn dùng được', async ({ app, page }) => {
     await page.addInitScript(() => {
       const original = HTMLCanvasElement.prototype.getContext;
       HTMLCanvasElement.prototype.getContext = function (this: HTMLCanvasElement, type: string, ...rest: unknown[]) {
@@ -10,7 +10,8 @@ test.describe('trình duyệt không có WebGL', () => {
       } as typeof original;
     });
     await page.goto('/');
-    await expect(page.locator('main').getByRole('alert')).toContainText('Không hiển thị được phần này.');
+    await expect(page.locator('main').getByRole('alert')).toContainText('không có hình 3D');
+    await expect(app.dock).toBeVisible();
     await expect(app.controls).toBeVisible();
     await page.getByRole('banner').getByRole('button', { name: 'Giới thiệu', exact: true }).click();
     await expect(app.window('Giới thiệu')).toBeVisible();
