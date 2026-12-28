@@ -51,13 +51,13 @@ export interface StowageState {
   cargoSeed: number;
   /** Trạng thái trước từng thao tác, để hoàn tác. Chỉnh nước dằn hoặc tỷ trọng thì chỉ lưu két và nước. */
   history: (Pick<StowageState, 'ballastFill'|'tankFills'|'density'>
-    & Partial<Pick<StowageState, 'containers'|'scenarioId'|'lessonId'|'hatchOpen'|'selectedId'|'bookings'|'cargoSeed'|'compactPlan'>>)[];
+    & Partial<Pick<StowageState, 'containers'|'scenarioId'|'lessonId'|'hatchOpen'|'selectedId'|'bookings'|'cargoSeed'>>)[];
   /** Lần chỉnh nước gần nhất. Kéo thanh trượt sinh nhiều bước nhỏ, gộp thành một lần hoàn tác. */
   lastEdit: 'ballast' | 'density' | null;
   berthDepth: number;
   colorBy: 'port' | 'weight';
   notice: string | null;
-  /** Sơ đồ bay chỉ vẽ ô có hàng. Tự bật khi nạp cả phương án. */
+  /** Sơ đồ bay chỉ vẽ ô có hàng. Chỉ người dùng bật hoặc tắt; xếp, dỡ và nạp phương án không đổi mục này. */
   compactPlan: boolean;
   /** Bay đang được ghim để xem trực tiếp trên mô hình 3D. */
   focusedBay: number | null;

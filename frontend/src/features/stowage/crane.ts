@@ -5,10 +5,7 @@ import type { StowageState } from './state';
 
 /** `aboard`: hàng quá cảnh đã có trên tàu, cẩu không phải xếp. */
 export function stageCargo(state: StowageState, cargo: CargoContainer[], append = false, animate = true, aboard: CargoContainer[] = []) {
-  if (!append) {
-    state.containers = [...aboard];
-    state.compactPlan = cargo.length + aboard.length > 0;
-  }
+  if (!append) state.containers = [...aboard];
   if (!cargo.length || !animate || !state.speed) {
     state.containers.push(...cargo);
     return;

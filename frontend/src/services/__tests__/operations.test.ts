@@ -125,12 +125,16 @@ describe('nạp cả phương án bằng cẩu', () => {
     }
     expect(left).toBe(others);
   }, 30_000);
-  it('sơ đồ bay bỏ ô trống sau khi nạp phương án, hiện lại khi tàu hết hàng', () => {
-    const loaded = run(init(), plan.applyScenario({ id: 'good', animate: false }));
-    expect(init().compactPlan).toBe(false);
-    expect(loaded.compactPlan).toBe(true);
-    expect(run(loaded, plan.clearCargo()).compactPlan).toBe(false);
-    expect(run(init(), plan.loadAt({ bay: 3, row: 4, zone: 'hold' })).compactPlan).toBe(false);
+  it('sơ đồ bay luôn hiện ô trống khi xếp và dỡ, chỉ ẩn khi người dùng bỏ chọn', () => {
+    const steps = (s: ReturnType<typeof init>) => {
+      const seen = [s = run(s, plan.applyScenario({ id: 'good', animate: true }))];
+      seen.push(s = run(s, plan.landCargo()), s = run(s, plan.completeCrane()));
+      seen.push(s = run(s, plan.dischargePort('danang')), s = run(s, plan.landCargo()), s = run(s, plan.completeCrane()));
+      seen.push(s = run(s, plan.undo()), run(s, plan.clearCargo()));
+      return new Set(seen.map(({ compactPlan }) => compactPlan));
+    };
+    expect(steps(init())).toEqual(new Set([false]));
+    expect(steps(run(init(), plan.setCompactPlan(true)))).toEqual(new Set([true]));
   });
   it('xếp tay thì mỗi lượt vẫn một container', () => {
     let s = run(init(), plan.loadAt({ bay: 3, row: 4, zone: 'hold' }), plan.loadAt({ bay: 3, row: 5, zone: 'hold' }));

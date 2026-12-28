@@ -31,7 +31,7 @@ export class App {
 
   /** Cảnh 3D đã dựng và đã có kết quả tính. Khởi động nặng hơn mọi thao tác khác nên được chờ lâu hơn. */
   async ready() {
-    await expect(this.canvas).toBeVisible({ timeout: 30_000 });
+    await expect(this.canvas).toBeVisible({ timeout: 60_000 });
     await expect(this.status).toHaveText(/Đạt các tiêu chí|điểm cần lưu ý|Chưa đạt/, { timeout: 30_000 });
   }
 

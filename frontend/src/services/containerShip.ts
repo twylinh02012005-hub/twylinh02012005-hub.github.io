@@ -387,7 +387,8 @@ function buildSuperstructure(parent: Group, hull: SmoothHull): void {
   box(parent, glass, 15, 0.9, 0.18, 0, hull.deckYAt(-52) + 1.9, -48.05);
 
   const funnelMat = mat('#33475e', 0.6, 0.2);
-  box(parent, funnelMat, 6, 6, 4, 0, sternDeck + 11.5, -65);
+  // Vỏ ống khói đứng từ boong lái lên, nửa trước ăn vào lầu.
+  box(parent, funnelMat, 6, 14.5, 4, 0, sternDeck + 7.25, -65);
   box(parent, mat('#e8e6df', 0.6, 0.1), 6.2, 1.1, 4.2, 0, sternDeck + 13.6, -65);
   box(parent, mat('#14181d', 0.7, 0.2), 6.2, 1.0, 4.2, 0, sternDeck + 14.6, -65);
 }

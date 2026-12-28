@@ -94,7 +94,6 @@ export const planReducers = {
   },
   resetStow(state: StowageState) {
     record(state, 'reset', 'Về trạng thái ban đầu: tàu chạy dằn, chưa có hàng');
-    state.compactPlan = false;
     state.containers = [];
     state.tankFills = { ...defaultBallast.tankFills };
     state.scenarioId = undefined;
@@ -108,7 +107,6 @@ export const planReducers = {
   loadPlan(state: StowageState, action: PayloadAction<{ containers: CargoContainer[]; ballastFill?: number; tankFills?: Record<string, number>; density?: number }>) {
     record(state, 'reset', 'Mở phương án đã lưu');
     state.containers = action.payload.containers;
-    state.compactPlan = action.payload.containers.length > 0;
     state.tankFills = action.payload.tankFills;
     state.scenarioId = undefined;
     if (typeof action.payload.ballastFill === 'number') state.ballastFill = Math.min(Math.max(action.payload.ballastFill, 0), 1);
@@ -123,7 +121,6 @@ export const planReducers = {
   restoreSession(state: StowageState, action: PayloadAction<SessionWork>) {
     const { containers, ballastFill, tankFills, density, berthDepth, scenarioId, lessonId, bookings, cargoSeed } = action.payload;
     state.containers = containers;
-    state.compactPlan = containers.length > 0;
     state.ballastFill = Math.min(Math.max(ballastFill, 0), 1);
     state.tankFills = tankFills;
     state.density = density;

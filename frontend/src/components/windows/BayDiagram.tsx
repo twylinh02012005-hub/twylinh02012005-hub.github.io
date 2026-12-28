@@ -152,7 +152,8 @@ export function BayDiagram({bay, mode, labels = 'weight', compact, large}: Props
   const pending = new Set(state.lift?.queue.map(c => c.id));
   // Hàng chờ xếp chưa có trên tàu; hàng chờ dỡ thì vẫn còn tính tải.
   const loading = state.lift?.kind === 'load';
-  // Bỏ ô trống khi đã nạp phương án; tự hiện lại nơi cần chọn ô (vùng đang xếp, chỗ chuyển đến).
+  // Ô trống luôn hiện, kể cả lúc cẩu xếp dỡ, trừ khi người dùng bỏ chọn «Hiện ô trống»;
+  // khi đó vẫn hiện lại ở nơi cần chọn ô (chỗ chuyển đến).
   // Bay chưa có hàng thì luôn hiện ô để thấy các chỗ còn xếp được.
   const emptyBay = !planned.length;
   const showEmpty = emptyBay || filling === bay || !state.compactPlan;

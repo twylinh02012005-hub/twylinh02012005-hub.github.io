@@ -1,4 +1,4 @@
-import { expect, test } from './support/app';
+import { expect, test, toNumber } from './support/app';
 
 test.beforeEach(({ app }) => app.open());
 
@@ -25,16 +25,20 @@ test('tăng nước dằn làm tàu nặng và chìm thêm, hoàn tác trả l�
 
 test('độ sâu bến: nhận dấu phẩy, ép về giới hạn, cạn quá thì báo chạm đáy', async ({ app }) => {
   const depth = app.controls.getByRole('textbox', { name: /Độ sâu cầu bến/ });
+  // Khoảng nước dưới ki trừ độ sâu bến không đổi khi chỉ đổi bến.
+  const offset = await app.readNumber('Khoảng nước dưới ki') - toNumber(await depth.inputValue());
+  const expectClearance = (berth: number) =>
+    expect.poll(() => app.readNumber('Khoảng nước dưới ki')).toBeCloseTo(berth + offset, 1);
   await depth.fill('12,5');
   await depth.press('Enter');
   await expect(depth).toHaveValue('12,5');
   await expect(app.readings.getByText(/đáy bến sâu 12,5 m/)).toBeVisible();
-  const clearance = await app.readNumber('Khoảng nước dưới ki');
+  await expectClearance(12.5);
 
   await depth.fill('99');
   await depth.press('Enter');
   await expect(depth).toHaveValue('30');
-  await expect.poll(() => app.readNumber('Khoảng nước dưới ki')).toBeCloseTo(clearance + 17.5, 1);
+  await expectClearance(30);
 
   await depth.fill('abc');
   await depth.press('Enter');

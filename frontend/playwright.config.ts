@@ -15,7 +15,8 @@ export default defineConfig({
   // Mỗi trang dựng tàu và tính KN mất vài giây CPU. Ở máy cá nhân chỉ mở một trang mỗi lúc để không làm treo máy;
   // máy khỏe thì thêm --workers=4.
   workers: CI ? 2 : 1,
-  timeout: 60_000,
+  // Rộng hơn nhiều so với bình thường (4–10 s) vì máy bận có lúc khựng nửa phút khi mở trang.
+  timeout: 120_000,
   expect: { timeout: 15_000 },
   reporter: CI ? [['github'], ['html', { open: 'never' }]] : [['list'], ['html', { open: 'never' }]],
   use: {
