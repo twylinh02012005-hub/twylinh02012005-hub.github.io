@@ -28,10 +28,6 @@ export const FORECASTLE = {
 export const PROPELLER_AXIS = 3.1;
 export const PROPELLER_TOP = 5.75;
 
-/** Mớn nước tối đa trên thanh trượt (theo boong giữa tàu của SV Feeder 1200). */
-export const HULL_DRAFT_MAX = 13.5;
-export const HULL_KG_MAX = 13.5;
-
 export const QUAY_EDGE_X = 14.2;
 export const QUAY_TOP_Y = 6.9;
 export const QUAY_BASE_Y = -3;

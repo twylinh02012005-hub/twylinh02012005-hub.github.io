@@ -7,7 +7,6 @@ export const windowRegistry: Record<WindowId, ComponentType> = {
   pointCloud: lazy(() => import('./settings/PointCloudWindow').then((m) => ({ default: m.PointCloudWindow }))),
   algorithm: lazy(() => import('./settings/AlgorithmWindow').then((m) => ({ default: m.AlgorithmWindow }))),
   model: lazy(() => import('./settings/ModelWindow').then((m) => ({ default: m.ModelWindow }))),
-  parameters: lazy(() => import('./settings/ParametersWindow').then((m) => ({ default: m.ParametersWindow }))),
   about: lazy(() => import('./settings/AboutWindow').then((m) => ({ default: m.AboutWindow }))),
   hydroTable: lazy(() => import('./settings/HydroTableWindow').then((m) => ({ default: m.HydroTableWindow }))),
   knCurve: lazy(() => import('./settings/KnCurveWindow').then((m) => ({ default: m.KnCurveWindow }))),
@@ -23,7 +22,6 @@ export const windowRegistry: Record<WindowId, ComponentType> = {
   autoStow: lazy(() => import('./settings/AutoStowWindow').then((m) => ({ default: m.AutoStowWindow }))),
   stabilityCalc: lazy(() => import('./settings/StabilityCalcWindow').then((m) => ({ default: m.StabilityCalcWindow }))),
   operationImpact: lazy(() => import('./settings/OperationImpactWindow').then((m) => ({ default: m.OperationImpactWindow }))),
-  settingsHub: lazy(() => import('./settings/SettingsHubWindow').then((m) => ({ default: m.SettingsHubWindow }))),
-  dossierHub: lazy(() => import('./settings/SettingsHubWindow').then((m) => ({ default: m.DossierHubWindow }))),
+  dossierHub: lazy(() => import('./settings/DossierHubWindow').then((m) => ({ default: m.DossierHubWindow }))),
   report: lazy(() => import('./settings/ReportWindow').then((m) => ({ default: m.ReportWindow }))),
 };

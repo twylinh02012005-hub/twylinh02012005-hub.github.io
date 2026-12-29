@@ -1,7 +1,6 @@
 import { combineReducers, configureStore, createListenerMiddleware, isAnyOf } from '@reduxjs/toolkit';
 import settingsReducer from '../features/settings/settingsSlice';
 import shipReducer from '../features/ship/shipSlice';
-import hydroReducer from '../features/hydro/hydroSlice';
 import windowsReducer from '../features/windows/windowsSlice';
 import dossierReducer from '../features/dossier/dossierSlice';
 import stowageReducer, { restoreSession, setNotice } from '../features/stowage/stowageSlice';
@@ -12,7 +11,6 @@ import plansReducer, { removePlan, savePlan, writePlans } from '../features/plan
 const rootReducer = combineReducers({
   settings: settingsReducer,
   ship: shipReducer,
-  hydro: hydroReducer,
   windows: windowsReducer,
   dossier: dossierReducer,
   stowage: stowageReducer,

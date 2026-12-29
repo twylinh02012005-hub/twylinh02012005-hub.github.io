@@ -3,7 +3,6 @@ export type WindowId =
   | 'pointCloud'
   | 'algorithm'
   | 'model'
-  | 'parameters'
   | 'about'
   | 'hydroTable'
   | 'knCurve'
@@ -19,7 +18,6 @@ export type WindowId =
   | 'autoStow'
   | 'stabilityCalc'
   | 'operationImpact'
-  | 'settingsHub'
   | 'dossierHub'
   | 'report';
 
@@ -64,14 +62,6 @@ export const windowCatalog: Record<WindowId, WindowDescriptor> = {
     width: 420,
     x: 520,
     y: 120,
-  },
-  parameters: {
-    id: 'parameters',
-    title: 'Tham số',
-    subtitle: 'Thuỷ tĩnh & đám mây điểm',
-    width: 360,
-    x: 300,
-    y: 110,
   },
   about: {
     id: 'about',
@@ -192,14 +182,6 @@ export const windowCatalog: Record<WindowId, WindowDescriptor> = {
     width: 720,
     x: 260,
     y: 110,
-  },
-  settingsHub: {
-    id: 'settingsHub',
-    title: 'Cài đặt',
-    subtitle: 'Mở thành cửa sổ riêng',
-    width: 340,
-    x: 320,
-    y: 120,
   },
   dossierHub: {
     id: 'dossierHub',
