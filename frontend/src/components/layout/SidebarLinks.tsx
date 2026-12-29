@@ -55,8 +55,8 @@ function LinkGrid({ items }: { items: LinkItem[] }) {
   return (
     <>
       {items.map(([id, label, Icon]) => (
-        <Button key={id} variant="outline" size="sm" onClick={() => dispatch(openWindow(id))}>
-          <Icon className="size-3.5" />
+        <Button key={id} variant="outline" size="sm" className="!h-auto min-h-8 py-1 leading-tight" onClick={() => dispatch(openWindow(id))}>
+          <Icon className="size-3.5 shrink-0" />
           {label}
         </Button>
       ))}

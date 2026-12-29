@@ -4,7 +4,7 @@ import { FormulaStep } from '../../../math/FormulaStep';
 import { MathText } from '../../../math/MathText';
 import { Num } from '../../../math/Num';
 import { tn } from '../../../math/tex';
-import { td, th } from './tableStyles';
+import { td, th } from '../../../ui/tableStyles';
 
 const t = String.raw;
 

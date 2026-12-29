@@ -1,4 +1,4 @@
-import { useCallback, useMemo, useRef, useState } from 'react';
+import { useCallback, useMemo, useState } from 'react';
 import { useAppDispatch } from '../app/hooks';
 import { pressBaySlot, type BayAction, type BaySlot } from '../features/stowage/bayClick';
 import {
@@ -10,6 +10,7 @@ import { verticalScale } from '../services/bayGeometry';
 import { validateBayPlan } from '../services/bayValidation';
 import type { CargoContainer, CargoZone } from '../services/stowage';
 import { useCalmStowage } from './useCalmStowage';
+import { useLatest } from './useLatest';
 
 const NONE_LANDED: ReadonlySet<number> = new Set();
 /** Nhiều container cùng xuất hiện là nạp phương án, không phải cẩu vừa hạ. */
@@ -81,9 +82,8 @@ export function useBayDiagram(bay: number, mode?: BayAction, compact = false) {
     }
   }
   // Hàm giữ nguyên giữa các lần vẽ để ô không đổi khỏi vẽ lại; khi bấm vẫn dùng trạng thái mới nhất.
-  const pressRef = useRef(press);
-  pressRef.current = press;
-  const onPress = useCallback((slot: Omit<BaySlot, 'bay'>, item?: CargoContainer) => { pressRef.current(slot, item); }, []);
+  const pressRef = useLatest(press);
+  const onPress = useCallback((slot: Omit<BaySlot, 'bay'>, item?: CargoContainer) => { pressRef.current(slot, item); }, [pressRef]);
 
   return {
     planned,

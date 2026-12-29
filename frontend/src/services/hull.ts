@@ -380,6 +380,18 @@ export function buildSmoothHull(input: {
   for (let j = 0; j < loopSize - 1; j += 1) {
     indices.push(bowCenterIndex, bowStart + j, bowStart + j + 1);
   }
+  // Phần cuối nối hai mép boong theo đúng mép cong của boong. `part` = 0: chỉ để vẽ, không lấy điểm tính thủy tĩnh.
+  const lastRow = deckStart + (rows.length - 1) * DECK_ACROSS;
+  const rim = [bowStart + loopSize - 1, ...Array.from({ length: DECK_ACROSS - 2 }, (_, k) => lastRow + DECK_ACROSS - 2 - k), bowStart];
+  const capStart = positions.length / 3;
+  for (const source of [bowCenterIndex, ...rim]) {
+    const y = positions[source * 3 + 1];
+    const c = sideColor(y);
+    positions.push(positions[source * 3], y, positions[source * 3 + 2]);
+    colors.push(c.r, c.g, c.b);
+    parts.push(0);
+  }
+  for (let k = 1; k < rim.length; k += 1) indices.push(capStart, capStart + k, capStart + k + 1);
 
   const geometry = new BufferGeometry();
   geometry.setAttribute('position', new BufferAttribute(new Float32Array(positions), 3));

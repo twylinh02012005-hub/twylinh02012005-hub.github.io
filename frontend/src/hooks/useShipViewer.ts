@@ -11,6 +11,7 @@ import { drawPoints, drawWaterline } from '../viewer/overlays';
 import { createShipScene } from '../viewer/scene';
 import type { SceneBundle, ShipView, ViewerOptions } from '../viewer/types';
 import { useAnimationFrame } from './useAnimationFrame';
+import { useLatest } from './useLatest';
 
 /**
  * Vòng đời Three.js cho cảnh cảng: giữ tàu và cảng ở mét thật,
@@ -22,8 +23,7 @@ export function useShipViewer(
 ): { setView: (view: ShipView) => void } {
   const store = useAppStore();
   const bundleRef = useRef<SceneBundle | null>(null);
-  const optionsRef = useRef(options);
-  optionsRef.current = options;
+  const optionsRef = useLatest(options);
   const timeRef = useRef(0);
   const focusedBayRef = useRef<number | null>(null);
   /** Tư thế đang vẽ; null khi chưa có kết quả tính nào. */
@@ -41,7 +41,7 @@ export function useShipViewer(
       dispose();
       bundleRef.current = null;
     };
-  }, [containerRef, store]);
+  }, [containerRef, store, optionsRef]);
 
   const { ship, cloud, showPoints, pointSize, colorMode, showWaterline, waterlineDraft, showPort, draft, autoRotate } = options;
 

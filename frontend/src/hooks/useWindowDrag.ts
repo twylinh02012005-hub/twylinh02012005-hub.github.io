@@ -1,6 +1,7 @@
 import { useCallback, useRef, type PointerEvent as ReactPointerEvent } from 'react';
 import { useAppDispatch } from '../app/hooks';
 import { dockWindow, focusWindow, moveWindow } from '../features/windows/windowsSlice';
+import { useLatest } from './useLatest';
 import { WINDOW_DOCK_EDGE_PX, WINDOW_DOCK_ZONE_ID, type WindowId } from '../features/windows/windowCatalog';
 
 /** Kéo cửa sổ bằng pointer events, gộp cập nhật theo requestAnimationFrame. */
@@ -8,8 +9,7 @@ export function useWindowDrag(id: WindowId, position: { x: number; y: number }) 
   const dispatch = useAppDispatch();
   const frame = useRef<number | null>(null);
   const next = useRef(position);
-  const positionRef = useRef(position);
-  positionRef.current = position;
+  const positionRef = useLatest(position);
 
   const onPointerDown = useCallback(
     (event: ReactPointerEvent<HTMLElement>) => {
@@ -25,6 +25,7 @@ export function useWindowDrag(id: WindowId, position: { x: number; y: number }) 
       const shown = event.currentTarget.closest('[role="dialog"]')?.getBoundingClientRect();
       const originX = shown?.left ?? positionRef.current.x;
       const originY = shown?.top ?? positionRef.current.y;
+      next.current = { x: originX, y: originY };
       // Mép phải khu vực 3D là vùng thả để dock cửa sổ vào panel.
       const mainRect = document.querySelector('main')?.getBoundingClientRect() ?? null;
       const overDock = { current: false };
@@ -58,15 +59,17 @@ export function useWindowDrag(id: WindowId, position: { x: number; y: number }) 
         });
       };
 
-      const handleUp = () => {
+      const handleUp = (upEvent: PointerEvent) => {
         window.removeEventListener('pointermove', handleMove);
         window.removeEventListener('pointerup', handleUp);
+        window.removeEventListener('pointercancel', handleUp);
         paintDockZone(false);
         if (frame.current !== null) {
           cancelAnimationFrame(frame.current);
           frame.current = null;
         }
-        if (overDock.current) {
+        // Trình duyệt cắt ngang cú kéo (cuộc gọi tới, cử chỉ hệ thống): để cửa sổ ở chỗ đang đứng, không ghim.
+        if (overDock.current && upEvent.type !== 'pointercancel') {
           dispatch(dockWindow(id));
         } else {
           dispatch(moveWindow({ id, x: next.current.x, y: next.current.y }));
@@ -74,9 +77,10 @@ export function useWindowDrag(id: WindowId, position: { x: number; y: number }) 
       };
 
       window.addEventListener('pointermove', handleMove);
-      window.addEventListener('pointerup', handleUp, { once: true });
+      window.addEventListener('pointerup', handleUp);
+      window.addEventListener('pointercancel', handleUp);
     },
-    [dispatch, id],
+    [dispatch, id, positionRef],
   );
 
   return { onPointerDown };

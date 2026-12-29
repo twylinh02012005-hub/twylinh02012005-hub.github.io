@@ -1,10 +1,13 @@
 import { useMemo } from 'react';
 import { useAppSelector } from '../../../app/hooks';
 import { useUi } from '../../../hooks/useUi';
-import { TANKS, tankConditions, soundingTable, totalCapacity, type TankGroup } from '../../../services/tanks';
+import { TANKS, tankConditions, totalCapacity, type TankGroup } from '../../../services/tanks';
 import { formatNumber } from '../../../utils/math';
 import { Select } from '../../ui';
-import { TankDiagram, tankCode } from './TankDiagram';
+import { tankCode } from '../../../services/tankLayout';
+import { SoundingTable } from './tank/SoundingTable';
+import { TankDiagram } from './tank/TankDiagram';
+import { TankList } from './tank/TankList';
 import { Num } from '../../math/Num';
 import { MathText } from '../../math/MathText';
 
@@ -16,13 +19,12 @@ export function TankTableWindow() {
   const [tankId, setTankId] = useUi('tankId');
   const tank = TANKS.find((item) => item.id === tankId) ?? TANKS[0];
   const fill = fills.get(tank.id);
-  const rows = useMemo(() => soundingTable(tank), [tank]);
 
   return (
     <div className="space-y-3">
       <TankDiagram fills={fills} selected={tankId} onSelect={setTankId} />
       <p aria-live="polite" className="rounded border border-cyan-500/40 p-2 text-xs">
-        <b>{tankCode(tank.id)}</b> · {tank.name} · {tank.position} · <Num value={tank.capacity} digits={0} unit="m³" /> · Thước đầy <Num value={tank.soundingFull} digits={1} unit="m" />
+        <b>{tankCode(tank.id)}</b> · {tank.name} · {tank.position} · <Num value={tank.capacity} digits={0} unit="m³" /> · Thước đầy <Num value={tank.soundingFull} digits={1} unit="m" fixed />
         {fill !== undefined && <> · Đang chứa <Num value={fill * 100} digits={0} unit="%" />, <Num value={fill * tank.capacity} digits={0} unit="m³" /></>}
       </p>
       <ul className="flex flex-wrap gap-x-4 gap-y-1 text-[11px] text-slate-600 dark:text-slate-300">
@@ -45,37 +47,7 @@ export function TankTableWindow() {
         ))}
       </div>
 
-      <div className="max-h-[240px] overflow-auto rounded-lg group-data-[maximized]/window:max-h-none border border-slate-200 dark:border-white/10">
-        <table className="w-full border-collapse text-[11px] tabular-nums">
-          <thead className="sticky top-0 bg-slate-100 dark:bg-slate-800">
-            <tr>
-              <th className="px-2 py-1.5 text-left font-semibold text-slate-600 dark:text-slate-300">Két</th>
-              <th className="px-2 py-1.5 text-left font-semibold text-slate-600 dark:text-slate-300">Vị trí</th>
-              <th className="px-2 py-1.5 text-right font-semibold text-slate-600 dark:text-slate-300"><MathText>Dung tích (m³)</MathText></th>
-              <th className="px-2 py-1.5 text-right font-semibold text-slate-600 dark:text-slate-300"><MathText>Thước đầy (m)</MathText></th>
-              <th className="px-2 py-1.5 text-right font-semibold text-slate-600 dark:text-slate-300"><MathText>ρ</MathText></th>
-            </tr>
-          </thead>
-          <tbody>
-            {TANKS.map((item) => (
-              <tr
-                key={item.id}
-                className={
-                  item.id === tank.id
-                    ? 'bg-cyan-500/15 font-medium text-cyan-700 dark:text-cyan-300'
-                    : 'text-slate-600 odd:bg-slate-50 dark:text-slate-300 dark:odd:bg-white/[0.02]'
-                }
-              >
-                <td className="px-2 py-1"><b>{tankCode(item.id)}</b> · {item.name}</td>
-                <td className="px-2 py-1">{item.position}</td>
-                <td className="px-2 py-1 text-right"><Num value={item.capacity} digits={0} fixed /></td>
-                <td className="px-2 py-1 text-right"><Num value={item.soundingFull} digits={1} fixed /></td>
-                <td className="px-2 py-1 text-right"><Num value={item.specificGravity} digits={3} fixed /></td>
-              </tr>
-            ))}
-          </tbody>
-        </table>
-      </div>
+      <TankList selected={tank.id} onSelect={setTankId} />
 
       <div>
         <label className="mb-1.5 block text-xs font-medium text-slate-600 dark:text-slate-300">
@@ -92,28 +64,7 @@ export function TankTableWindow() {
         </p>
       </div>
 
-      <div className="max-h-[220px] overflow-auto rounded-lg group-data-[maximized]/window:max-h-none border border-slate-200 dark:border-white/10">
-        <table className="w-full border-collapse text-[11px] tabular-nums">
-          <thead className="sticky top-0 bg-slate-100 dark:bg-slate-800">
-            <tr>
-              <th className="px-2 py-1.5 text-right font-semibold text-slate-600 dark:text-slate-300"><MathText>Mực đo (%)</MathText></th>
-              <th className="px-2 py-1.5 text-right font-semibold text-slate-600 dark:text-slate-300"><MathText>Thước đo (m)</MathText></th>
-              <th className="px-2 py-1.5 text-right font-semibold text-slate-600 dark:text-slate-300"><MathText>Thể tích (m³)</MathText></th>
-              <th className="px-2 py-1.5 text-right font-semibold text-slate-600 dark:text-slate-300"><MathText>Đầy (%)</MathText></th>
-            </tr>
-          </thead>
-          <tbody>
-            {rows.map((row) => (
-              <tr key={row.percent} className="text-slate-600 odd:bg-slate-50 dark:text-slate-300 dark:odd:bg-white/[0.02]">
-                <td className="px-2 py-1 text-right">{row.percent}</td>
-                <td className="px-2 py-1 text-right"><Num value={row.sounding} fixed /></td>
-                <td className="px-2 py-1 text-right"><Num value={row.volume} digits={1} fixed /></td>
-                <td className="px-2 py-1 text-right"><Num value={row.fillPercent} digits={1} fixed /></td>
-              </tr>
-            ))}
-          </tbody>
-        </table>
-      </div>
+      <SoundingTable tank={tank} />
 
       <p className="text-[11px] leading-relaxed text-slate-500 dark:text-slate-400">
         Tổng dung tích nước dằn <Num value={totalCapacity('Nước dằn')} digits={0} unit="m³" />, nhiên liệu{' '}

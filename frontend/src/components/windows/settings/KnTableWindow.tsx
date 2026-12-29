@@ -1,5 +1,6 @@
 import { useCalmDossier } from '../../../hooks/useCalmStowage';
 import { useGzCurve } from '../../../hooks/useGzCurve';
+import { useRevealActive } from '../../../hooks/useRevealActive';
 import { KN_TABLE_ANGLES } from '../../../services/knTable';
 import type { KnRow } from '../../../types/ship';
 import { Katex } from '../../math/Katex';
@@ -11,6 +12,7 @@ const cell = 'whitespace-nowrap px-2 py-1 text-right first:text-left';
 export function KnTableWindow() {
   const { ops, knRows } = useCalmDossier();
   const curve = useGzCurve();
+  const boxRef = useRevealActive<HTMLDivElement>(!!curve && knRows.length > 0);
   if (!ops || !curve || knRows.length === 0) return <p className="text-xs text-slate-500 dark:text-slate-400"><MathText>Đang tính bảng KN…</MathText></p>;
 
   const current: KnRow = { displacement: ops.displacement, draft: ops.draftMid, kn: KN_TABLE_ANGLES.map(curve.kn) };
@@ -22,9 +24,9 @@ export function KnTableWindow() {
         <MathText>KN (m) của tàu đang mô phỏng theo lượng chiếm nước và góc nghiêng, tính khi tàu cân bằng, ρ</MathText> <Num value={ops.density} digits={3} unit="t/m³" fixed /><MathText>.
         Dòng tô xanh là trạng thái tải hiện tại; dòng cuối là GZ của trạng thái đó.</MathText>
       </p>
-      <div className="max-h-[400px] overflow-auto rounded-lg border border-slate-200 group-data-[maximized]/window:max-h-none dark:border-white/10">
+      <div ref={boxRef} className="max-h-[400px] overflow-auto rounded-lg border border-slate-200 group-data-[maximized]/window:max-h-none dark:border-white/10">
         <table className="w-full border-collapse text-[11px] tabular-nums">
-          <thead className="sticky top-0 bg-slate-100 font-semibold text-slate-600 dark:bg-slate-800 dark:text-slate-300">
+          <thead className="sticky top-0 z-[1] bg-slate-100 font-semibold text-slate-600 dark:bg-slate-800 dark:text-slate-300">
             <tr>
               <th className={cell}><MathText>Δ (t)</MathText></th>
               <th className={cell}><MathText>T (m)</MathText></th>
@@ -35,6 +37,7 @@ export function KnTableWindow() {
             {rows.map((row) => (
               <tr
                 key={row === current ? 'current' : row.displacement}
+                data-active={row === current || undefined}
                 className={row === current
                   ? 'bg-cyan-500/15 font-semibold text-cyan-700 dark:text-cyan-300'
                   : 'text-slate-600 odd:bg-slate-50 dark:text-slate-300 dark:odd:bg-white/[0.02]'}

@@ -17,13 +17,8 @@ export default defineConfig([
     rules: {
       // Tham số bắt đầu bằng "_" là cố ý không dùng.
       '@typescript-eslint/no-unused-vars': ['error', { argsIgnorePattern: '^_' }],
-      // Khung 3D cố ý đọc/ghi ref và đo giờ khi vẽ để khỏi vẽ lại trang.
-      // Chỉ cảnh báo; phải sửa hết trước khi bật React Compiler.
-      'react-hooks/refs': 'warn',
-      'react-hooks/set-state-in-effect': 'warn',
-      'react-hooks/purity': 'warn',
       // Chỉ làm trang tải lại cả trang khi sửa tệp lúc phát triển, không ảnh hưởng bản build.
-      'react-refresh/only-export-components': ['warn', { allowConstantExport: true, allowCompoundComponents: true }],
+      'react-refresh/only-export-components': ['error', { allowConstantExport: true, allowCompoundComponents: true }],
     },
   },
   {

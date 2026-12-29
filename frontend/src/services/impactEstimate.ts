@@ -1,7 +1,11 @@
 import type { ImpactResult } from '../types/ship';
+import { isUnstable } from './loadingStability';
 import { FEEDER_LPP as L } from './shipConstants';
 
 const DEG = Math.PI / 180;
+
+/** Góc nghiêng và chu kỳ lắc không xác định khi GM ≤ 0: trả NaN để giao diện ghi "—". */
+export const whenUpright = (state: { gm: number }, value: number): number => (isUnstable(state.gm) ? Number.NaN : value);
 
 /** Kết quả tính gần đúng theo các công thức "xếp/dỡ/di chuyển vật nhỏ" dựa trên trạng thái trước. */
 export function approximateImpact(impact: ImpactResult) {

@@ -103,9 +103,8 @@ it.each([[60, 8, 24], [120, 8, 24], [200, 8, 24], [235, 8, 24], [300, 8, 14]])('
 
 describe('phương án sai: tên có chữ Sai và có cảnh báo', () => {
   it.each([
-    ['topheavy', ['imo', 'weather', 'heel']], ['list', ['imo', 'weather', 'heel', 'trim']],
-    ['head', ['imo', 'weather', 'heel', 'trim', 'design-draft', 'propeller']], ['hog', ['imo', 'weather', 'heel', 'visibility', 'bending']], ['vis', ['imo', 'weather', 'heel', 'visibility']],
-    ['fsm', ['imo', 'weather', 'heel']],
+    ['topheavy', ['imo', 'weather', 'heel']], ['list', ['heel']], ['head', ['trim', 'design-draft', 'propeller']],
+    ['hog', ['bending']], ['vis', ['visibility']], ['fsm', ['imo']],
   ] as const)('%s → chỉ %s', (id, checks) => {
     expect(results[id].safety.level).toBe('fail');
     expect(results[id].safety.checks.filter((c) => c.level !== 'pass').map((c) => c.id)).toEqual([...checks]);
@@ -113,13 +112,23 @@ describe('phương án sai: tên có chữ Sai và có cảnh báo', () => {
     // Cảnh báo nằm ở khung Kịch bản và bảng bên phải, không hiện thêm thông báo ở đáy màn hình.
     expect(reducer(undefined, applyScenario({ id, animate: false })).notice).toBeNull();
   });
-  it.each(SCENARIOS.filter((s) => scenarioWarning(s.id)).map((s) => s.id))('%s: trượt từng tiêu chí IMO 2.2, GZ lớn nhất, phạm vi ổn định và thời tiết', (id) => {
-    const { criteria, gzCriteria, weather } = results[id];
+  it('chỉ phương án trọng tâm cao có GM âm và trượt mọi tiêu chí ổn định', () => {
+    for (const { id } of SCENARIOS) expect([id, results[id].ops.gm < 0]).toEqual([id, id === 'topheavy']);
+    const { criteria, gzCriteria, weather } = results.topheavy;
     expect([...criteria, ...gzCriteria].filter((c) => c.pass).map((c) => c.id)).toEqual([]);
     expect(weather.pass).toBe(false);
   });
+  it.each(['list', 'head', 'hog', 'vis'] as const)('%s: ổn định vẫn đạt, chỉ sai ở lỗi của mình', (id) => {
+    expect(results[id].criteria.every((c) => c.pass) && results[id].weather.pass).toBe(true);
+  });
+  it('két lưng chừng: GM dương nhưng dưới 0,15 m, chỉ trượt vì mặt thoáng', () => {
+    const { gm, fsc } = results.fsm.ops;
+    expect(gm).toBeGreaterThan(0);
+    expect(gm).toBeLessThan(0.15);
+    expect(gm + fsc).toBeGreaterThan(0.5);
+  });
   it('hai phương án sai về tư thế giữ đúng lỗi của mình', () => {
-    expect(results.list.ops.tcg).toBeGreaterThan(0.3);
+    expect(results.list.ops.heelDeg).toBeGreaterThan(3);
     expect(results.head.ops.draftBow - results.head.ops.draftStern).toBeGreaterThan(3);
   });
   it('danh sách bài học và danh sách kịch bản có cùng các phương án sai', () => {
@@ -160,16 +169,32 @@ describe('trạng thái sai bị báo đúng lý do', () => {
     expect(change((c) => ({ ...c, weight: c.weight * 1.6 })).level('design-draft')).toBe('fail'));
 });
 
-describe('bài học Sai trượt hết tiêu chí, dỡ hàng Đà Nẵng thì đạt lại như phần nhiệm vụ nêu', () => {
-  it.each(LESSONS.filter((l) => l.wrong).map((l) => [l.id, l] as const))('bài %s', (_id, l) => {
-    const setup = l.build();
-    const wrong = evaluate(setup);
-    expect([...wrong.criteria, ...wrong.gzCriteria].filter((c) => c.pass).map((c) => c.id)).toEqual([]);
-    expect(wrong.weather.pass).toBe(false);
-    expect(wrong.ops.kg).toBeGreaterThan(lesson('standard').ops.kg);
-    const fixed = evaluate({ ...setup, containers: setup.containers.filter((c) => c.port !== 'danang') });
-    expect(fixed.criteria.every((c) => c.pass) && fixed.weather.pass).toBe(true);
-    expect(Math.abs(fixed.ops.tcg)).toBeLessThan(0.01);
+describe('bài học Sai: làm theo phần nhiệm vụ thì hết lỗi', () => {
+  const setup = (id: string) => LESSONS.find((l) => l.id === id)!.build();
+  const afterDanang = (id: string) => {
+    const s = setup(id);
+    return evaluate({ ...s, containers: s.containers.filter((c) => c.port !== 'danang') });
+  };
+  const withTanks = (id: string, fills: Record<string, number>) => {
+    const s = setup(id);
+    return evaluate({ ...s, tankFills: { ...s.tankFills, ...fills } });
+  };
+  it.each(['heavy-top', 'list', 'vis'])('%s: dỡ hàng Đà Nẵng thì không còn mục không đạt', (id) => {
+    const { safety, ops } = afterDanang(id);
+    expect(safety.checks.filter((c) => c.level === 'fail')).toEqual([]);
+    expect(Math.abs(ops.tcg)).toBeLessThan(0.01);
+  });
+  it('trim: rút két mũi thì mớn mũi hết vượt; đổi thêm két đáy hầm 1 sang hầm 4 thì giảm chúi tiếp', () => {
+    const drained = withTanks('trim', { forepeak: 0 });
+    expect(drained.level('design-draft')).toBe('pass');
+    expect(drained.level('trim')).toBe('warn');
+    const shifted = withTanks('trim', { forepeak: 0, db1: 0, db4: 1 });
+    expect(shifted.ops.trimByStern).toBeGreaterThan(drained.ops.trimByStern + 1.5);
+    expect(shifted.level('trim')).toBe('warn');
+  });
+  it('hog: rút két mũi và két lái thì mômen về dưới giới hạn, dỡ Đà Nẵng thì không', () => {
+    expect(withTanks('hog', { forepeak: 0, aftpeak: 0 }).level('bending')).toBe('pass');
+    expect(afterDanang('hog').level('bending')).toBe('fail');
   });
 });
 
@@ -334,5 +359,5 @@ describe('sức bền dọc', () => {
 it('số tiêu chí đạt viết theo một chiều cho cả phương án đúng và sai', () => {
   const imo = (id: ScenarioId) => results[id].safety.checks.find((c) => c.id === 'imo')!.message;
   expect(imo('good')).toContain('Đạt 6/6');
-  expect(imo('list')).toContain('Đạt 0/6');
+  expect(imo('topheavy')).toContain('Đạt 0/6');
 });

@@ -1,0 +1,81 @@
+import { useId } from 'react';
+import type { CargoBox } from '../../../../services/arrangementCargo';
+import { BAY_CENTERS, BAY_TIER_CAPS, FEEDER_DEPTH, FEEDER_DESIGN_DRAFT, FEEDER_LOA, FEEDER_LPP, HULL_PAINT } from '../../../../services/containerShip';
+import { CONT_40, HOLD_TANK_TOP_Y, TIER_PITCH } from '../../../../services/stowage';
+import { formatFixed } from '../../../../utils/math';
+import { SvgMath } from '../../../math/SvgMath';
+import { BULKHEADS, HULL_LINE, INK } from '../drawing/shipDrawing';
+import { SternGear, Superstructure } from '../drawing/ShipParts';
+import { EMPTY, H, HATCH_TOP, outline, S, SCALE, span, VIEW_W, X } from './layout';
+import { BayLabel, CargoRect, DimensionArrow, HeightLine, WidthLine } from './marks';
+
+/** Một tầng hàng của một bay; tầng càng đầy màu càng đậm. */
+function SideBox({ box }: { box: CargoBox }) {
+  const base = box.zone === 'deck' ? outline().deckAt(BAY_CENTERS[box.bay]) + HATCH_TOP : HOLD_TANK_TOP_Y;
+  return <CargoRect box={box} y={H(base + box.line * TIER_PITCH + CONT_40.h)} height={CONT_40.h * S} opacity={0.4 + 0.6 * box.fill} />;
+}
+
+/** Hình nhìn bên từ mạn phải. `aboard`: câu đếm hàng, đọc kèm tên hình. `working`: các bay cẩu đang làm. */
+export function SideView({ cargo, draft, working, aboard }: { cargo: CargoBox[]; draft: number; working: number[]; aboard: string }) {
+  const hull = outline();
+  const clip = useId().replace(/:/g, '');
+  const arrow = `${clip}-arrow`;
+  const summerY = H(FEEDER_DESIGN_DRAFT);
+  const draftY = H(draft);
+  // Hai mớn gần nhau thì đẩy nhãn mớn hiện tại ra để chữ không chồng.
+  const draftLabelY = draftY >= summerY ? Math.max(draftY, summerY + 13) : Math.min(draftY, summerY - 13);
+
+  return (
+    <svg viewBox={'0 0 ' + VIEW_W + ' 284'} className="block w-full" role="img" aria-label={`Bản bố trí chung nhìn bên, trên tàu có ${aboard}`}>
+      <defs>
+        <clipPath id={clip}><path d={hull.profile} /></clipPath>
+        <DimensionArrow id={arrow} />
+      </defs>
+      {/* Mặt nước ở mớn hiện tại, vẽ sau thân tàu */}
+      <rect x="0" y={draftY} width="958" height={284 - draftY} fill="#38a3c7" fillOpacity=".16" />
+
+      <SternGear scale={SCALE} />
+      <Superstructure scale={SCALE} />
+
+      {/* Nắp hầm và các ô container trên boong */}
+      {BAY_CENTERS.map((z, bay) => {
+        const hatch = hull.deckAt(z) + HATCH_TOP;
+        const top = hatch + BAY_TIER_CAPS[bay] * TIER_PITCH;
+        return <g key={z}>
+          <rect x={X(z - 6.5)} y={H(hatch)} width={13 * S} height={HATCH_TOP * S} fill="#4c5a55" />
+          <rect x={X(z - 6.5)} y={H(hatch)} width={13 * S} height="3" fill="#335e78" />
+          {Array.from({ length: BAY_TIER_CAPS[bay] }, (_, tier) =>
+            <rect key={tier} {...span({ bay })} y={H(hatch + tier * TIER_PITCH + CONT_40.h)} height={CONT_40.h * S} {...EMPTY} />)}
+          <BayLabel z={z} bay={bay} y={H(top) - 6} working={working.includes(bay)} />
+        </g>;
+      })}
+      {cargo.filter((box) => box.zone === 'deck').map((box) => <SideBox key={box.key} box={box} />)}
+
+      {/* Thân tàu sơn ba dải như mô hình 3D */}
+      <g clipPath={'url(#' + clip + ')'}>
+        <rect x="0" y="0" width={VIEW_W} height="284" fill={HULL_PAINT.topside} />
+        <rect x="0" y={H(FEEDER_DESIGN_DRAFT + 0.35)} width={VIEW_W} height="284" fill={HULL_PAINT.boottop} />
+        <rect x="0" y={H(FEEDER_DESIGN_DRAFT - 0.3)} width={VIEW_W} height="284" fill={HULL_PAINT.bottom} />
+        {/* Vách ngăn giữa các hầm và đáy hầm */}
+        {BULKHEADS.map((z) => <line key={z} x1={X(z)} x2={X(z)} y1={H(2)} y2={H(15)} stroke="#fff" strokeOpacity=".5" strokeDasharray="5 4" />)}
+        <line x1={X(-45.7)} x2={X(61.5)} y1={H(2)} y2={H(2)} stroke="#fff" strokeOpacity=".5" strokeDasharray="5 4" />
+        <rect x="0" y={draftY} width={VIEW_W} height="284" fill="#38a3c7" fillOpacity=".2" />
+        {/* Hàng trong hầm, nhìn xuyên qua vỏ */}
+        {cargo.filter((box) => box.zone === 'hold').map((box) => <SideBox key={box.key} box={box} />)}
+        {[4, 3, 2, 1].map((hold, i) => <text key={hold} x={X(-32.3 + i * 26.8)} y={H(11.2)} textAnchor="middle" fontSize="12" fontWeight="600"
+          fill="#fff" stroke={INK} strokeOpacity=".75" strokeWidth="3" strokeLinejoin="round" paintOrder="stroke">Hầm {hold}</text>)}
+      </g>
+      <path d={hull.profile} {...HULL_LINE} />
+
+      {/* Mớn nước */}
+      <line x1="6" x2="958" y1={summerY} y2={summerY} stroke="#f59e0b" strokeWidth="1.4" strokeDasharray="7 5" />
+      <line x1="6" x2="958" y1={draftY} y2={draftY} stroke="#0891b2" strokeWidth="1.6" />
+      <SvgMath x={0} y={summerY - 4} fontSize={11.5} bold className="text-amber-700 dark:text-amber-400">{`Thiết kế ${formatFixed(FEEDER_DESIGN_DRAFT, 2)} m`}</SvgMath>
+      <SvgMath x={0} y={draftLabelY + (draftY >= summerY ? 12 : -4)} fontSize={11.5} bold className="text-cyan-700 dark:text-cyan-300">{`Giữa tàu ${formatFixed(draft, 2)} m`}</SvgMath>
+
+      <WidthLine z={[-75, 75]} y={12} arrow={arrow}>{`LOA ${formatFixed(FEEDER_LOA, 0)} m`}</WidthLine>
+      <WidthLine z={[-70, 70]} y={34} arrow={arrow}>{`Lpp ${formatFixed(FEEDER_LPP, 0)} m`}</WidthLine>
+      <HeightLine y={[H(FEEDER_DEPTH), H(0)]} arrow={arrow}>{`$D$ ${formatFixed(FEEDER_DEPTH, 0)} m`}</HeightLine>
+    </svg>
+  );
+}

@@ -1,0 +1,3 @@
+/** Nút vuông nổi trên khung 3D. Nền đặc vì làm mờ canvas đang chạy vừa nặng vừa để lộ chữ phía sau. */
+export const floatButton =
+  'pointer-events-auto grid size-10 shrink-0 place-items-center rounded-xl border border-slate-300/60 bg-white text-slate-700 shadow-sm hover:bg-cyan-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-cyan-500 aria-pressed:border-cyan-600 aria-pressed:bg-cyan-50 aria-pressed:text-cyan-700 dark:border-white/10 dark:bg-slate-900 dark:text-slate-200 dark:hover:bg-slate-800 dark:aria-pressed:border-cyan-400 dark:aria-pressed:bg-cyan-950 dark:aria-pressed:text-cyan-300';

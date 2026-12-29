@@ -5,7 +5,7 @@ import { CraneCrew } from '../services/craneCrew';
 import { buildPortScene } from '../services/port';
 import { BERTH_BED_Y } from '../services/shipConstants';
 import { buildBayFocus } from './bayFocus';
-import { attachWheelZoom, INITIAL_CAMERA, INITIAL_TARGET } from './camera';
+import { attachWheelZoom, clearYard, INITIAL_CAMERA, INITIAL_TARGET } from './camera';
 import { attachCargoPicker } from './cargoPicker';
 import { clearPoints } from './overlays';
 import type { SceneBundle, ViewerOptions } from './types';
@@ -35,6 +35,8 @@ function addLights(scene: THREE.Scene) {
   sun.shadow.camera.near = 10;
   sun.shadow.camera.far = 200;
   sun.shadow.bias = -0.0004;
+  // Mạn tàu gần song song với tia nắng: không lùi theo pháp tuyến thì bóng in thành vân sọc lên chính vỏ.
+  sun.shadow.normalBias = 0.2;
 
   // Đèn hắt từ mạn trái (phía camera mặc định) và từ dưới đáy để quan sát chân vịt.
   const fillLight = new THREE.DirectionalLight(0xbfd9ff, 0.85);
@@ -90,8 +92,10 @@ export function createShipScene(
 
   const air = new THREE.Color();
   const sea = new THREE.Color('#064459');
+  const portShown = () => !!store.getState().stowage.lift || (options().showPort && !bundle.inspection);
   const render = () => {
     const { theme, draft, showPort } = options();
+    if (portShown()) clearYard(bundle);
     camera.position.y = Math.max(camera.position.y, BERTH_BED_Y + 0.45);
     const depth = THREE.MathUtils.smoothstep(draft - camera.position.y, -0.4, 2);
     air.set(theme === 'dark' ? '#0b1220' : '#eef3f7').lerp(sea, depth);
@@ -107,7 +111,7 @@ export function createShipScene(
     underLight.intensity = 0.65 + depth * 1.7;
     hemisphere.intensity = 1.2 + depth * 0.65;
     port.setNight(theme === 'dark');
-    const portVisible = !!store.getState().stowage.lift || (showPort && !bundle.inspection);
+    const portVisible = portShown();
     if (port.group.visible !== portVisible) {
       port.group.visible = portVisible;
       bundle.shadowDirty = true;
@@ -129,6 +133,7 @@ export function createShipScene(
     shadowDirty: true,
     onScreen: true,
     inspection: false,
+    portShown,
   };
   const invalidate = () => { bundle.dirty = true; };
   const detachWheel = attachWheelZoom(renderer.domElement, container, bundle);

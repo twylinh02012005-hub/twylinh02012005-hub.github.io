@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { Box3, type BufferGeometry, type Group, type Material, type Mesh, type Texture } from 'three';
 import { useAppStore } from '../app/hooks';
 import { hatchClosed, type StowageState } from '../features/stowage/stowageSlice';
@@ -58,17 +58,23 @@ function buildMeta(assets: ContainerShipAssets): ShipModelMeta {
   };
 }
 
+/** Rải điểm trên vỏ trơn (chỉ phần thân) và đo thời gian rải. */
+function sampleHull(hull: BufferGeometry, pointCount: number, seed: number) {
+  const started = performance.now();
+  const positions = sampleSurfacePoints(hull, pointCount, {
+    seed,
+    triangleFilter: (_centroidY, _normalY, part) => part === 1,
+  });
+  return { cloud: buildPointCloud(positions), sampleMs: performance.now() - started };
+}
+
 /**
  * Dựng tàu mẫu SV Feeder 1200 một lần, lấy mẫu đám mây điểm đều trên vỏ trơn
  * mỗi khi mật độ/seed thay đổi (cho phân tích thuỷ tĩnh và lớp phủ điểm).
  */
 export function useShipPointCloud({ pointCount, seed }: ShipPointCloudParams): ShipSceneState {
   const store = useAppStore();
-  const assetsRef = useRef<ContainerShipAssets | null>(null);
-  if (!assetsRef.current) {
-    assetsRef.current = buildContainerShip();
-  }
-  const assets = assetsRef.current;
+  const [assets] = useState(buildContainerShip);
 
   // Hàng và nắp hầm đi thẳng từ store vào cảnh 3D: cẩu hạ một container không phải vẽ lại trang.
   useEffect(() => {
@@ -95,15 +101,7 @@ export function useShipPointCloud({ pointCount, seed }: ShipPointCloudParams): S
 
   const meta = useMemo(() => buildMeta(assets), [assets]);
 
-  const sampled = useMemo(() => {
-    const started = performance.now();
-    const positions = sampleSurfacePoints(assets.hullGeometry, pointCount, {
-      seed,
-      triangleFilter: (_centroidY, _normalY, part) => part === 1,
-    });
-    const cloud = buildPointCloud(positions);
-    return { cloud, sampleMs: performance.now() - started };
-  }, [assets, pointCount, seed]);
+  const sampled = useMemo(() => sampleHull(assets.hullGeometry, pointCount, seed), [assets, pointCount, seed]);
 
   return {
     status: 'ready',

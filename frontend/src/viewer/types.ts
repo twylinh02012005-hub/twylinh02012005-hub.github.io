@@ -47,6 +47,9 @@ export interface SceneBundle {
   shadowDirty: boolean;
   /** Khung 3D đang nằm trong vùng nhìn thấy của trang. */
   onScreen: boolean;
+  /** Đang ở góc nhìn kiểm tra tàu: cảnh cảng ẩn đi, trừ lúc cẩu làm hàng. */
   inspection: boolean;
+  /** Cảng có đang được vẽ không, tính cho khung hình sắp tới. */
+  portShown: () => boolean;
   render: () => void;
 }

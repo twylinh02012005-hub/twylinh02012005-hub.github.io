@@ -2,6 +2,7 @@ import { evaluateHydrostatics, type SectionTable } from './hydrostatics';
 import { lcfAt } from './stabilityCurves';
 import { FEEDER_BEAM, FEEDER_DEPTH, FEEDER_LPP } from './shipConstants';
 import {
+  countTeu,
   BAY_CENTERS, cargoZ,
   LPP,
   containerCenterHeight,
@@ -240,7 +241,7 @@ export function computeLoadingStability(
     lcgFromAP,
     lcfFromAP,
     cargoWeight,
-    cargoTeu: containers.reduce((n,c) => n + (c.feet === 20 ? 1 : 2), 0),
+    cargoTeu: countTeu(containers),
     ballastWeight: items.find((i) => i.id === 'ballast')?.weight ?? 0,
     rollPeriod,
     items,

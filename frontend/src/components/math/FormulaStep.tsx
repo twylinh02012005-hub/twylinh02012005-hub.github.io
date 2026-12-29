@@ -63,8 +63,8 @@ export function PassBadge({ pass, labels = ['Đạt', 'Không đạt'] }: { pass
 
 export function SectionTitle({ children, aside }: { children: ReactNode; aside?: ReactNode }) {
   return (
-    <div className="mb-2 flex items-center justify-between gap-2">
-      <h3 className="whitespace-nowrap text-xs font-semibold uppercase tracking-wide text-slate-600 dark:text-slate-300"><MathText>{children}</MathText></h3>
+    <div className="mb-2 flex flex-wrap items-center justify-between gap-x-2 gap-y-1">
+      <h3 className="min-w-0 text-xs font-semibold uppercase tracking-wide text-slate-600 dark:text-slate-300"><MathText>{children}</MathText></h3>
       {aside}
     </div>
   );

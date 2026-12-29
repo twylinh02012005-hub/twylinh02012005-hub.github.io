@@ -303,6 +303,10 @@ export function containerCenterHeight(container: CargoContainer, deckYAt: (z: nu
   return deckYAt(bayZ) + 1.65 + CONT_40.h / 2 + container.tier * TIER_PITCH;
 }
 
+/** Số TEU của một container: 20 ft là 1, 40 ft là 2. */
+export const teuOf = (c: Pick<CargoContainer, 'feet'>): number => (c.feet === 20 ? 1 : 2);
+export const countTeu = (containers: readonly Pick<CargoContainer, 'feet'>[]): number => containers.reduce((sum, c) => sum + teuOf(c), 0);
+
 export interface CargoTotals {
   weight: number;
   teu: number;
@@ -329,7 +333,7 @@ export function cargoTotals(
 
   return {
     weight,
-    teu: containers.reduce((n,c) => n + (c.feet === 20 ? 1 : 2), 0),
+    teu: countTeu(containers),
     momentVertical,
     momentLongFromAP,
     momentTransverse,

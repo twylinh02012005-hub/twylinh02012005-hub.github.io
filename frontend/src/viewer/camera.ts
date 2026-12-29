@@ -5,6 +5,22 @@ import type { SceneBundle, ShipView } from './types';
 export const INITIAL_CAMERA = new THREE.Vector3(-96, 52, 106);
 export const INITIAL_TARGET = new THREE.Vector3(10, 8, 0);
 
+/** Bãi container nằm từ mép này (m, về phía mạn phải) trở ra; camera ở đó phải cao hơn các chồng hàng mới thấy tàu. */
+const YARD_X = 40;
+const YARD_ANGLE = THREE.MathUtils.degToRad(28);
+
+/** Camera nằm sau bãi hàng thì nâng lên cho tới khi nhìn qua được các chồng container; khoảng cách tới tàu giữ nguyên. */
+export function clearYard({ camera, controls, inspection }: Pick<SceneBundle, 'camera' | 'controls' | 'inspection'>): void {
+  if (!inspection || camera.position.x < YARD_X) return;
+  const offset = camera.position.clone().sub(controls.target);
+  const distance = offset.length();
+  const flat = Math.hypot(offset.x, offset.z);
+  if (Math.atan2(offset.y, flat) >= YARD_ANGLE - 1e-3) return;
+  const scale = (distance * Math.cos(YARD_ANGLE)) / flat;
+  camera.position.set(offset.x * scale, distance * Math.sin(YARD_ANGLE), offset.z * scale).add(controls.target);
+  camera.lookAt(controls.target);
+}
+
 /** Đưa camera tới một góc nhìn có sẵn. `sinkY`: độ nâng của tàu, để góc dưới nước nhìn đúng khoảng đáy tàu–đáy bến. */
 export function applyView(bundle: SceneBundle, view: ShipView, sinkY: number): void {
   const { camera, controls } = bundle;
@@ -31,8 +47,9 @@ export function applyView(bundle: SceneBundle, view: ShipView, sinkY: number): v
       camera.position.set(0, 10, view === 'bow' ? end : -end);
       break;
     case 'underwater':
-      controls.target.set(0, (BERTH_BED_Y + sinkY) / 2, 0);
-      camera.position.set(-32, BERTH_BED_Y + 1.25, -12);
+      // Chếch từ phía lái, đủ xa để thấy chân vịt, đáy tàu và khoảng nước tới đáy bến trong cùng một khung.
+      controls.target.set(0, (BERTH_BED_Y + sinkY) / 2 + 2, -18);
+      camera.position.set(-52 * Math.max(1, 1.4 / camera.aspect), BERTH_BED_Y + 2.5, -104 * Math.max(1, 1.4 / camera.aspect));
       break;
     default:
       controls.target.copy(INITIAL_TARGET);

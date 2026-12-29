@@ -89,3 +89,14 @@ export function planCargo(containers: CargoContainer[], waiting: CargoContainer[
     (c, other) => height(c) > height(other));
   return toBoxes(cells, colorBy, () => 1);
 }
+
+/** Container nhìn từ mạn phải: mỗi ô bay và tầng lấy container ngoài cùng phía mạn phải. */
+export function outermostCargo(containers: CargoContainer[]) {
+  const seen = new Map<string, CargoContainer>();
+  for (const c of containers) {
+    const key = [c.bay, c.zone, c.tier, c.feet === 20 ? c.half : 'full'].join();
+    const other = seen.get(key);
+    if (!other || c.row > other.row) seen.set(key, c);
+  }
+  return [...seen.values()];
+}

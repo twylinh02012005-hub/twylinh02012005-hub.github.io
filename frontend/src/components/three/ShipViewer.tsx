@@ -1,4 +1,4 @@
-import { Box, FileText, Loader2, Maximize2, Minimize2, Waves, TriangleAlert, Video, X } from 'lucide-react';
+import { FileText, Maximize2, Minimize2 } from 'lucide-react';
 import { useRef } from 'react';
 import type { Object3D } from 'three';
 import { useAppDispatch, useAppSelector } from '../../app/hooks';
@@ -8,12 +8,10 @@ import { toggleWindow } from '../../features/windows/windowsSlice';
 import { usePlayerShown } from '../../hooks/useLiftPlayer';
 import { useShipViewer } from '../../hooks/useShipViewer';
 import type { PointCloudData } from '../../types/ship';
+import { floatButton } from '../ui/floatStyles';
 import { LiftPlayer } from './LiftPlayer';
-
-const views = [
-  ['perspective', 'Phối cảnh'], ['top', 'Trên'], ['left', 'Trái'], ['right', 'Phải'],
-  ['bow', 'Mũi'], ['stern', 'Lái'], ['underwater', 'Dưới nước'],
-] as const;
+import { LoadOverlay } from './LoadOverlay';
+import { ViewBar } from './ViewBar';
 
 export interface ShipViewerProps {
   deckYAt: (z:number)=>number;
@@ -29,7 +27,6 @@ export function ShipViewer({ deckYAt, setLifted, ship, cloud, loading, error }: 
   const settings = useAppSelector(selectSettings);
   // Chỉ theo dõi mớn khi đường nước đang bật; tư thế tàu do cảnh 3D tự đọc store.
   const waterlineDraft = useAppSelector((state) => (state.settings.showWaterline ? state.dossier.ops?.draftMid : undefined) ?? state.settings.draft);
-  const [viewsOpen, setViewsOpen] = useUi('viewsOpen');
   const [maximized, setMaximized] = useUi('viewerMaximized');
   const playerShown = usePlayerShown();
 
@@ -56,51 +53,16 @@ export function ShipViewer({ deckYAt, setLifted, ship, cloud, loading, error }: 
       <div ref={containerRef} className="absolute inset-0" />
 
       <div className="pointer-events-none absolute inset-x-0 top-0 flex flex-col items-end gap-2.5 p-3">
-        {!viewsOpen ? (
-          <button
-            type="button"
-            onClick={() => setViewsOpen(true)}
-            aria-label="Hiện thanh góc nhìn"
-            title="Góc nhìn"
-            className="pointer-events-auto grid size-10 place-items-center rounded-xl border border-slate-300/60 bg-white/90 text-slate-700 shadow-sm backdrop-blur hover:bg-cyan-500/15 focus-visible:ring-2 focus-visible:ring-cyan-500 dark:border-white/10 dark:bg-slate-950/80 dark:text-slate-200"
-          >
-            <Video className="size-5" />
-          </button>
-        ) : (
-        <div role="group" aria-label="Góc nhìn tàu" className="pointer-events-auto flex flex-wrap rounded-xl border border-slate-300/60 bg-white/90 p-1 text-slate-700 shadow-sm backdrop-blur dark:border-white/10 dark:bg-slate-950/80 dark:text-slate-200">
-          {views.map(([id, label]) => (
-            <button
-              key={id}
-              type="button"
-              title={id === 'perspective' ? 'Phối cảnh · Đặt lại góc nhìn' : label}
-              className="flex items-center gap-1.5 rounded-lg px-2.5 py-2 text-xs font-medium hover:bg-cyan-500/15 focus-visible:ring-2 focus-visible:ring-cyan-500 active:bg-cyan-500/25"
-              onClick={() => {
-                if (settings.autoRotate) dispatch(updateSettings({ autoRotate: false }));
-                setView(id);
-              }}
-            >
-              {id === 'perspective' && <Box className="size-4" />}
-              {id === 'underwater' && <Waves className="size-4 text-cyan-500" />}
-              {label}
-            </button>
-          ))}
-          <button
-            type="button"
-            onClick={() => setViewsOpen(false)}
-            aria-label="Ẩn thanh góc nhìn"
-            title="Ẩn thanh góc nhìn"
-            className="ml-1 grid place-items-center rounded-lg border-l border-slate-300/60 px-2 py-2 text-slate-500 hover:bg-cyan-500/15 hover:text-slate-800 focus-visible:ring-2 focus-visible:ring-cyan-500 dark:border-white/10 dark:hover:text-white"
-          >
-            <X className="size-4" />
-          </button>
-        </div>
-        )}
+        <ViewBar onView={(view) => {
+          if (settings.autoRotate) dispatch(updateSettings({ autoRotate: false }));
+          setView(view);
+        }} />
         <button
           type="button"
           onClick={() => dispatch(toggleWindow('report'))}
           aria-label="Xem và xuất báo cáo"
           title="Xem và xuất báo cáo"
-          className="pointer-events-auto grid size-10 place-items-center rounded-xl border border-slate-300/60 bg-white/90 text-slate-700 shadow-sm backdrop-blur hover:bg-cyan-500/15 focus-visible:ring-2 focus-visible:ring-cyan-500 dark:border-white/10 dark:bg-slate-950/80 dark:text-slate-200"
+          className={floatButton}
         >
           <FileText className="size-5" />
         </button>
@@ -108,7 +70,7 @@ export function ShipViewer({ deckYAt, setLifted, ship, cloud, loading, error }: 
 
       <div className="pointer-events-none absolute inset-x-0 bottom-0 flex items-end gap-3 p-3 text-[11px] text-slate-400">
         {playerShown ? <div className="min-w-0 flex-1 pr-7"><LiftPlayer /></div> : (
-          <span className="rounded-md bg-white/70 px-2 py-1 text-slate-600 backdrop-blur dark:bg-slate-950/45 dark:text-slate-400">
+          <span className="rounded-md bg-white/90 px-2 py-1 text-slate-600 dark:bg-slate-900/90 dark:text-slate-300">
             Rê chuột để xem ô · Bấm để xếp/dỡ · Kéo để xoay · Cuộn để zoom
           </span>
         )}
@@ -125,22 +87,7 @@ export function ShipViewer({ deckYAt, setLifted, ship, cloud, loading, error }: 
         {maximized ? <Minimize2 className="size-4" /> : <Maximize2 className="size-4" />}
       </button>
 
-      {(loading || error) && (
-        <div className="absolute inset-0 grid place-items-center bg-slate-950/35 backdrop-blur-[2px]">
-          {error ? (
-            <div className="max-w-sm rounded-xl border border-rose-500/30 bg-rose-950/70 p-4 text-center text-xs text-rose-100">
-              <TriangleAlert className="mx-auto mb-2 size-5 text-rose-400" />
-              <p className="font-semibold">Không nạp được mô hình</p>
-              <p className="mt-1 break-words opacity-80">{error}</p>
-            </div>
-          ) : (
-            <div className="flex items-center gap-2 rounded-full bg-slate-950/70 px-4 py-2 text-xs text-slate-200">
-              <Loader2 className="size-4 animate-spin text-cyan-400" />
-              Đang nạp mô hình và dựng vỏ tàu…
-            </div>
-          )}
-        </div>
-      )}
+      {(loading || error) && <LoadOverlay error={error} />}
     </div>
   );
 }

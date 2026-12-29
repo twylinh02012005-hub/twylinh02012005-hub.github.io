@@ -28,7 +28,7 @@ export function Toast() {
   return (
     <div
       role="status"
-      className={`pointer-events-none absolute ${raised ? 'bottom-28' : 'bottom-4'} left-1/2 z-40 w-max max-w-[min(92vw,460px)] -translate-x-1/2 whitespace-pre-line rounded-lg border bg-white/95 px-4 py-2 text-xs shadow-lg backdrop-blur dark:bg-slate-900/95 ${shown.leaving ? 'fx-toast-out' : 'fx-toast-in'} ${
+      className={`pointer-events-none absolute ${raised ? 'bottom-28' : 'bottom-4'} left-1/2 z-40 w-max max-w-[min(92vw,460px)] -translate-x-1/2 whitespace-pre-line rounded-lg border bg-white px-4 py-2 text-xs shadow-lg dark:bg-slate-900 ${shown.leaving ? 'fx-toast-out' : 'fx-toast-in'} ${
         detail ? 'border-rose-500/60 text-rose-700 dark:text-rose-300' : 'border-slate-300 text-slate-700 dark:border-white/10 dark:text-slate-100'}`}
     >
       {/* Câu mới thay câu cũ thì hiện dần lại, để biết là vừa có thông báo khác. */}

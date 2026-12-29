@@ -1,10 +1,7 @@
-import { lazy } from 'react';
 import { createBrowserRouter, Navigate } from 'react-router';
 import { CrashPage } from '../components/layout/CrashPage';
 import { MainLayout } from '../layouts/MainLayout';
-
-// Kéo theo three.js và phần dựng tàu, nên tải sau khi khung trang đã hiện.
-const WorkspacePage = lazy(() => import('../pages/WorkspacePage').then((m) => ({ default: m.WorkspacePage })));
+import { WorkspaceRoute } from './WorkspaceRoute';
 
 export const router = createBrowserRouter([
   {
@@ -12,7 +9,7 @@ export const router = createBrowserRouter([
     element: <MainLayout />,
     errorElement: <CrashPage />,
     children: [
-      { index: true, element: <WorkspacePage /> },
+      { index: true, element: <WorkspaceRoute /> },
       { path: '*', element: <Navigate to="/" replace /> },
     ],
   },

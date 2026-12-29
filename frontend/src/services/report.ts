@@ -3,7 +3,7 @@ import { bayCode, positionCodeSpaced } from './autoStow';
 import { FEEDER_BEAM, FEEDER_DEPTH, FEEDER_DESIGN_DRAFT, FEEDER_LPP } from './shipConstants';
 import { isUnstable, UNSTABLE_LABEL } from './loadingStability';
 import type { CheckLevel, SafetyAssessment } from './safetyAssessment';
-import { BAY_CENTERS, PORTS, type CargoContainer } from './stowage';
+import { BAY_CENTERS, countTeu, PORTS, type CargoContainer } from './stowage';
 
 export const REPORT_SECTIONS = [
   { id: 'condition', label: 'Mớn nước và ổn định' },
@@ -46,7 +46,6 @@ const num = (value: number, digits = 2) => {
   return rounded.toLocaleString('vi-VN', { minimumFractionDigits: digits, maximumFractionDigits: digits });
 };
 const portName = (id: CargoContainer['port']) => PORTS.find((p) => p.id === id)?.name ?? id;
-const teu = (c: CargoContainer) => (c.feet === 20 ? 1 : 2);
 const LEVEL: Record<CheckLevel, string> = { pass: 'Đạt', warn: 'Lưu ý', fail: 'Không đạt', unknown: 'Chưa có dữ liệu' };
 const badge = (level: CheckLevel) => `<b class="${level}">${LEVEL[level]}</b>`;
 
@@ -87,7 +86,7 @@ function sectionHtml(id: ReportSection, d: ReportInput): string {
         ['Độ chúi', trim], ['Góc nghiêng', heel], ['Mớn thiết kế', `${num(FEEDER_DESIGN_DRAFT)} m`],
         ['Tỷ trọng nước', `${num(d.density, 3)} t/m³`],
       ])}${table(['Ổn định', 'Giá trị'], [
-        ['Lượng giãn nước', `${num(ops.displacement, 0)} t`], ['Trọng lượng hàng', `${num(ops.cargoWeight, 0)} t`],
+        ['Lượng chiếm nước', `${num(ops.displacement, 0)} t`], ['Trọng lượng hàng', `${num(ops.cargoWeight, 0)} t`],
         ['Nước dằn', `${num(ops.ballastWeight, 0)} t`], ['KG', `${num(ops.kg)} m`],
         ['Hiệu chỉnh mặt thoáng', `${num(ops.fsc)} m`], ['GM đã hiệu chỉnh', `${num(ops.gm)} m`],
         ['Vùng khuất trước mũi', d.blind === null ? '—' : Number.isFinite(d.blind) ? `${num(d.blind, 0)} m` : 'Che hết tầm nhìn'],
@@ -117,7 +116,7 @@ function sectionHtml(id: ReportSection, d: ReportInput): string {
       ])}<p class="note">Giới hạn mômen tham chiếu theo IACS UR S11, không thay Loading Manual của tàu.</p>`;
     }
     case 'cargo': {
-      const total = (items: CargoContainer[]) => [String(items.length), num(items.reduce((n, c) => n + teu(c), 0), 0),
+      const total = (items: CargoContainer[]) => [String(items.length), num(countTeu(items), 0),
         num(items.reduce((n, c) => n + c.weight, 0), 1)];
       const ports = PORTS.map((p) => [p, containers.filter((c) => c.port === p.id)] as const).filter(([, items]) => items.length);
       const bays = BAY_CENTERS.map((_, bay) => bay).reverse().map((bay) => {
@@ -134,7 +133,7 @@ function sectionHtml(id: ReportSection, d: ReportInput): string {
     case 'weights':
       return table(['Hạng mục', 'Trọng lượng (t)', 'VCG (m)', 'LCG từ AP (m)', 'TCG (m)'],
         ops.items.filter((i) => i.weight > 0).map((i) => [esc(i.label), num(i.weight, 1), num(i.vcg), num(i.lcgFromAP), num(i.tcg)]),
-        ['Lượng giãn nước', num(ops.displacement, 1), num(ops.kg), num(ops.lcgFromAP), num(ops.tcg)]);
+        ['Lượng chiếm nước', num(ops.displacement, 1), num(ops.kg), num(ops.lcgFromAP), num(ops.tcg)]);
     case 'list':
       if (!containers.length) return '<p>Tàu chưa có hàng.</p>';
       return table(['Vị trí (Bay Row Tier)', 'Cỡ', 'Vùng', 'Cảng dỡ', 'Tấn'], byPosition(containers).map((c) => [
@@ -161,6 +160,7 @@ th,td{padding:4px 8px;border-bottom:1px solid #dbe2e8;text-align:right}th:first-
 th{background:#f1f5f9;font-weight:600}tr.total td{font-weight:600;border-top:1px solid #64748b}tr{break-inside:avoid}
 .two{display:grid;grid-template-columns:1fr 1fr;gap:16px}.pass{color:#047857}.warn{color:#b45309}.fail{color:#be123c}.unknown{color:#64748b}
 .note{color:#475569;font-size:12px}svg{width:100%;break-inside:avoid}svg text{font-size:11px;fill:#475569}
+@media (max-width:640px){body{padding:12px}.two{grid-template-columns:1fr}}
 @media print{body{padding:0}th{print-color-adjust:exact;-webkit-print-color-adjust:exact}}`;
 
 /** Trang báo cáo hoàn chỉnh. Bản xem trước và bản in dùng chung nội dung này. */

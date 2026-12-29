@@ -1,0 +1,53 @@
+import { niceStep } from '../utils/math';
+
+export interface Range { from: number; to: number }
+export interface Axis extends Range { step: number; ticks: number[] }
+export interface Padding { left: number; right: number; top: number; bottom: number }
+
+/** Bỏ sai số cộng dồn của số thực, vd. 0,30000000000000004. */
+const snap = (value: number, step: number) => { const n = Math.round(value / step) * step; return Object.is(n, -0) ? 0 : Number(n.toPrecision(12)); };
+
+/** Phần vượt vạch nhỏ hơn chừng này của một bước thì bỏ qua, vd. GZ(0°) = −0,001 m không kéo trục xuống −2. */
+const SLACK = 0.02;
+
+/** Trục chia vạch tròn số, luôn có vạch 0 khi khoảng giá trị chứa 0. */
+export function niceAxis(from: number, to: number): Axis {
+  const span = Math.max(to - from, 1e-6);
+  const step = niceStep(span);
+  const first = Math.floor(from / step + SLACK);
+  const last = Math.max(Math.ceil(to / step - SLACK), first + 1);
+  const ticks = Array.from({ length: last - first + 1 }, (_, i) => snap((first + i) * step, step));
+  return { from: ticks[0], to: ticks[ticks.length - 1], step, ticks };
+}
+
+/** Vạch của trục góc: bước 5°, 10° hoặc 20°, thưa dần khi hình hẹp để số không chạm nhau. */
+export function angleTicks({ from, to }: Range, widthPx: number, minGapPx = 34): number[] {
+  const step = [5, 10, 20].find((s) => (s / (to - from)) * widthPx >= minGapPx && (to - from) / s <= 12) ?? 20;
+  const ticks: number[] = [];
+  for (let a = Math.ceil(from / step) * step; a <= to; a += step) ticks.push(a === 0 ? 0 : a);
+  return ticks;
+}
+
+/** Khung vẽ: đổi giá trị trên hai trục sang px. */
+export interface ChartFrame {
+  width: number;
+  height: number;
+  pad: Padding;
+  x: (value: number) => number;
+  y: (value: number) => number;
+}
+
+export function chartFrame(width: number, height: number, pad: Padding, xRange: Range, yRange: Range): ChartFrame {
+  const w = width - pad.left - pad.right;
+  const h = height - pad.top - pad.bottom;
+  return {
+    width, height, pad,
+    x: (v) => pad.left + ((v - xRange.from) / (xRange.to - xRange.from)) * w,
+    y: (v) => pad.top + ((yRange.to - v) / (yRange.to - yRange.from)) * h,
+  };
+}
+
+/** Thuộc tính `d` của đường gấp khúc qua các điểm; điểm không có trị số thì bỏ qua. */
+export function linePath({ x, y }: ChartFrame, points: readonly (readonly [number, number])[]): string {
+  return points.filter(([, v]) => Number.isFinite(v)).map(([a, v], i) => `${i ? 'L' : 'M'}${x(a).toFixed(1)},${y(v).toFixed(1)}`).join('');
+}

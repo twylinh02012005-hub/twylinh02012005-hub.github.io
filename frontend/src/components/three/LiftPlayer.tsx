@@ -37,7 +37,7 @@ export function LiftPlayer() {
 
   return (
     <div role="group" aria-label="Thanh xem xếp dỡ"
-      className="@container fx-window-in pointer-events-auto mx-auto w-full max-w-[720px] rounded-xl border border-slate-300/60 bg-white/95 px-3 pb-2 pt-1.5 text-xs text-slate-700 shadow-lg backdrop-blur dark:border-white/10 dark:bg-slate-900/95 dark:text-slate-200">
+      className="@container fx-window-in pointer-events-auto mx-auto w-full max-w-[720px] rounded-xl border border-slate-300/60 bg-white px-3 pb-2 pt-1.5 text-xs text-slate-700 shadow-lg dark:border-white/10 dark:bg-slate-900 dark:text-slate-200">
       <div className="lift-track relative h-6">
         {/* Nền thanh thụt vào nửa nút kéo, để màu và vạch trùng với tâm nút. */}
         <div aria-hidden className="absolute inset-x-2 top-1/2 h-1.5 -translate-y-1/2 overflow-hidden rounded-full bg-slate-300 dark:bg-slate-600">

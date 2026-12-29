@@ -32,7 +32,7 @@ export function HydroTableInterpWindow() {
       <p className="text-[11px] leading-relaxed text-slate-500 dark:text-slate-400">
         <MathText>Bảng thủy tĩnh của tàu đang mô phỏng, ρ</MathText> <Num value={ops.density} digits={3} unit="t/m³" fixed />. Dòng tô xanh là mớn đang tra; mặc định là mớn hiện tại của tàu.
       </p>
-      <HydroRowsTable rows={rows} current={row} maxHeight="max-h-[260px]" />
+      <HydroRowsTable rows={rows} current={row} maxHeight="max-h-[260px]" follow={chosen} />
 
       <section className="space-y-3 rounded-lg border border-slate-200 p-3 dark:border-white/10">
         <Slider
