@@ -20,6 +20,6 @@ export function approximateImpact(impact: ImpactResult) {
   const dTF = sink - (dTrim * (L - lcf)) / L;
   const gm = a.kmt - kg - a.fsc;
   const tcg = (b.displacement * b.tcg + wl * loaded.tcg - wd * discharged.tcg + ws * shifted.dy) / disp;
-  const heel = Math.atan(tcg / Math.max(gm, 0.05)) / DEG;
+  const heel = gm > 0 ? Math.atan(tcg / gm) / DEG : Number.NaN;
   return { wl, wd, ws, dW, disp, sink, kg, lcf, trimMoment, dTrim, dTA, dTF, gm, tcg, heel };
 }

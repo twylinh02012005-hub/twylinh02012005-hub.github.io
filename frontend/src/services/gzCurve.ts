@@ -115,7 +115,9 @@ export function firstRoot(f: (angleDeg: number) => number, fromDeg: number, toDe
   let a = fromDeg;
   let fa = f(a);
   if (Math.abs(fa) < 1e-9) return a;
-  for (let b = fromDeg + step; b <= toDeg + 1e-9; b += step) {
+  // Bước cuối cắt đúng tại toDeg, vì khoảng quét thường không chia hết cho 0,25°.
+  while (a < toDeg - 1e-9) {
+    const b = Math.min(a + step, toDeg);
     const fb = f(b);
     if (fa * fb <= 0) {
       let lo = a;
@@ -142,7 +144,8 @@ export function firstRoot(f: (angleDeg: number) => number, fromDeg: number, toDe
 /** Điểm GZ lớn nhất (quét 0,25°). */
 export function maxOf(f: (angleDeg: number) => number, fromDeg: number, toDeg: number): { angle: number; value: number } {
   let best = { angle: fromDeg, value: f(fromDeg) };
-  for (let a = fromDeg; a <= toDeg + 1e-9; a += 0.25) {
+  for (let a = fromDeg; a < toDeg - 1e-9;) {
+    a = Math.min(a + 0.25, toDeg);
     const v = f(a);
     if (v > best.value) best = { angle: a, value: v };
   }
