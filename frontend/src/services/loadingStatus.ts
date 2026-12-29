@@ -9,6 +9,8 @@ export interface LoadingStatus {
   /** Các mục cần kể ra dưới tiêu đề. */
   checks: SafetyCheck[];
   note?: string;
+  /** Tàu đang đạt mọi mục; `checks` chỉ là việc phải làm trước khi rời bến. */
+  berthed?: boolean;
 }
 
 /** `viewing`: đang tua để xem, số liệu là của đúng lúc đang xem. */
@@ -17,6 +19,10 @@ export interface CraneWork { kind: 'load' | 'discharge'; total: number; viewing?
 /** Các mục chưa đạt. Điều kiện rời bến chỉ xét khi đã làm hàng xong nên bỏ qua trong lúc cẩu chạy. */
 export const notableChecks = (checks: SafetyCheck[], lifting: boolean): SafetyCheck[] =>
   checks.filter((c) => c.level !== 'pass' && !(lifting && c.group === 'departure'));
+
+/** Mọi mục đều đạt trừ điều kiện rời bến: tàu nằm cầu vẫn ổn định, các mục đó chỉ là việc phải làm trước khi chạy. */
+export const onlyDeparture = ({ level, checks }: SafetyAssessment): boolean =>
+  level === 'warn' && checks.every((c) => c.level === 'pass' || c.group === 'departure');
 
 /** Phương án đang xếp mà kết quả cuối không đạt: báo ngay từ đầu, không đợi cẩu xếp xong. Đang tua thì xét lúc đang xem. */
 export const doomedPlan = (lift: CraneWork | null, planned: SafetyAssessment | null): SafetyAssessment | null =>
@@ -41,6 +47,9 @@ export function loadingStatus(safety: SafetyAssessment | null, planned: SafetyAs
     return { tone: 'busy', title: `Đang ${working} hàng`, checks: notable, note };
   }
   // Đang cẩu một container mà chỉ còn lưu ý lúc rời bến thì chưa có gì để kể ra.
+  if (safety && notable.length && onlyDeparture(safety)) {
+    return { tone: 'pass', title: 'Tàu ổn định khi nằm cầu', checks: notable, note: 'Cần làm trước khi rời bến:', berthed: true };
+  }
   if (safety?.level === 'warn' && notable.length) return { tone: 'warn', title: `Có ${notable.length} điểm cần lưu ý`, checks: notable };
   if (safety?.level === 'pass' || safety?.level === 'warn') return { tone: 'pass', title: 'Đạt các tiêu chí của mô hình', checks: [], note: 'Kết quả mô phỏng, không thay kiểm tra của sĩ quan trên tàu.' };
   if (safety?.level === 'fail') {

@@ -1,13 +1,8 @@
 import { mulberry32 } from '../utils/math';
 import { tierCapacity } from './autoStow';
+import { HOME_PORT } from './route';
 import { BAY_CENTERS, holdColumn, holdSlotFits, ROWS, rowsForBay, STACK_LIMITS, type CargoContainer, type CargoZone, type PortId } from './stowage';
 import { TANKS, totalCapacity } from './tanks';
-
-/** Cảng xếp hàng của mô hình. Hàng có cảng xếp khác là hàng quá cảnh, đã nằm trên tàu khi cập cầu. */
-export const HOME_PORT = 'Cát Lái';
-
-/** Cảng xếp chọn được, đều nằm trước Đà Nẵng trên tuyến nên hợp với mọi cảng dỡ. */
-export const LOAD_PORTS = [HOME_PORT, 'Hiệp Phước', 'Cái Mép', 'Quy Nhơn', 'Singapore', 'Port Klang', 'Laem Chabang', 'Sihanoukville'] as const;
 
 export interface ScenarioInfo {
   id: string;

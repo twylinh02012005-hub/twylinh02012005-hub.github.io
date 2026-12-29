@@ -18,7 +18,7 @@ test('nạp kịch bản và xem kết quả bằng hai nút nổi', async ({ ap
   await page.getByRole('tab', { name: 'Trọng lượng' }).tap();
   await expect(app.reading('Container')).toHaveText(new RegExp(`^${short} × 20′, ${long} × 40′`));
   await page.getByRole('tab', { name: 'Kiểm tra an toàn' }).tap();
-  await expect(app.status).toHaveText(/Đạt các tiêu chí|điểm cần lưu ý/);
+  await expect(app.status).toHaveText(/Đạt các tiêu chí|ổn định khi nằm cầu|điểm cần lưu ý/);
   await page.getByRole('button', { name: 'Ẩn bảng trạng thái tải' }).tap();
   await expect(app.readings).toHaveCount(0);
 });

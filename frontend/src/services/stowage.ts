@@ -51,9 +51,6 @@ export const PORTS: PortInfo[] = [
 export const planColor = (container: Pick<CargoContainer, 'port' | 'shade' | 'weight'>, mode: 'port' | 'weight' = 'port'): string =>
   mode === 'port' ? (PORTS.find((p) => p.id === container.port) ?? PORTS[3]).color : containerColor(container, mode);
 
-/** Thứ tự dỡ theo tuyến: cảng ghé trước xếp ở trên, cảng ghé sau xếp ở dưới. */
-export const ROUTE = PORTS.filter((p) => p.id !== 'other').sort((a, b) => a.dischargeOrder - b.dischargeOrder).map((p) => p.name).join(' → ');
-
 /** Màu container theo cảng dỡ hoặc theo khối lượng (xanh nhạt → đỏ đậm). */
 export function containerColor(
   container: Pick<CargoContainer, 'port' | 'shade' | 'weight'>,

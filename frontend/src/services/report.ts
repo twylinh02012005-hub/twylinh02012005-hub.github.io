@@ -1,6 +1,7 @@
 import type { ImoCriterion, OpsResult, StrengthResult, WeatherResult } from '../types/ship';
 import { bayCode, positionCodeSpaced } from './autoStow';
 import { FEEDER_BEAM, FEEDER_DEPTH, FEEDER_DESIGN_DRAFT, FEEDER_LPP } from './shipConstants';
+import { onlyDeparture } from './loadingStatus';
 import { isUnstable, UNSTABLE_LABEL } from './loadingStability';
 import type { CheckLevel, SafetyAssessment } from './safetyAssessment';
 import { BAY_CENTERS, countTeu, PORTS, type CargoContainer } from './stowage';
@@ -166,6 +167,7 @@ th{background:#f1f5f9;font-weight:600}tr.total td{font-weight:600;border-top:1px
 /** Trang báo cáo hoàn chỉnh. Bản xem trước và bản in dùng chung nội dung này. */
 export function buildReport(d: ReportInput): string {
   const notable = d.safety.checks.filter((c) => c.level !== 'pass');
+  const berthed = onlyDeparture(d.safety);
   const sections = REPORT_SECTIONS.filter((s) => d.sections.includes(s.id));
   const meta = [
     `Tàu ${d.shipName}, Lpp ${num(FEEDER_LPP, 0)} m, B ${num(FEEDER_BEAM, 0)} m, D ${num(FEEDER_DEPTH, 0)} m`,
@@ -176,8 +178,8 @@ export function buildReport(d: ReportInput): string {
   ].filter((line): line is string => !!line);
   return `<!DOCTYPE html><html lang="vi"><head><meta charset="utf-8"><title>Báo cáo xếp hàng và ổn định - ${esc(d.shipName)}</title><style>${STYLE}</style></head><body><main>
 <h1>Báo cáo xếp hàng và ổn định tàu</h1>${meta.map((line) => `<p class="meta">${esc(line)}</p>`).join('')}
-<div class="verdict"><b class="${d.safety.level}">${VERDICT[d.safety.level]}</b>${
-    notable.length ? `<ul>${notable.map((c) => `<li>${badge(c.level)}: ${esc(c.message)}</li>`).join('')}</ul>` : ''}${
+<div class="verdict"><b class="${berthed ? 'pass' : d.safety.level}">${berthed ? 'Tàu ổn định khi nằm cầu, còn việc cần làm trước khi rời bến' : VERDICT[d.safety.level]}</b>${
+    notable.length ? `<ul>${notable.map((c) => `<li>${berthed ? 'Trước khi rời bến' : badge(c.level)}: ${esc(c.message)}</li>`).join('')}</ul>` : ''}${
     d.waiting ? `<p>Còn ${d.waiting} container đang chờ cẩu, chưa phản ánh đúng trạng thái cuối.</p>` : ''}</div>
 ${sections.map((s, i) => `<section><h2>${i + 1}. ${s.label}</h2>${sectionHtml(s.id, d)}</section>`).join('\n')}
 <p class="note">Kết quả của chương trình mô phỏng dùng để học tập, không thay kiểm tra của sĩ quan và hồ sơ ổn định của tàu.</p>

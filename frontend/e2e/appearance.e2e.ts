@@ -24,7 +24,7 @@ test('đổi số điểm đám mây: giữ giá trị mới, trang vẫn có k�
   await window.getByRole('button', { name: 'Đóng Đám mây điểm' }).click();
   await page.getByRole('banner').getByRole('button', { name: 'Đám mây điểm' }).click();
   await expect(points).toHaveValue('20000');
-  await expect(app.status).toHaveText(/Đạt các tiêu chí|điểm cần lưu ý/);
+  await expect(app.status).toHaveText(/Đạt các tiêu chí|ổn định khi nằm cầu|điểm cần lưu ý/);
 });
 
 test('phím H đóng mở nắp hầm, không ăn khi đang chọn cảng xếp', async ({ app, page }) => {
@@ -37,8 +37,9 @@ test('phím H đóng mở nắp hầm, không ăn khi đang chọn cảng xếp'
   const origin = app.controls.getByRole('combobox', { name: 'Cảng xếp' });
   await origin.focus();
   // Trong danh sách, gõ chữ là nhảy tới cảng bắt đầu bằng chữ đó.
+  await page.keyboard.press('s');
+  await expect(origin).toHaveValue('Singapore');
   await page.keyboard.press('h');
-  await expect(origin).toHaveValue('Hiệp Phước');
   await expect(hatch).toHaveAttribute('aria-checked', 'false');
   await origin.blur();
   await page.keyboard.press('h');

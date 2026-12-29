@@ -49,5 +49,5 @@ test('đổi số lát cắt thủy tĩnh thì trang vẫn tính ra kết quả'
   await window.getByRole('button', { name: 'Đóng Thuật toán' }).click();
   await app.instantCrane();
   await app.loadScenario('Xếp cân bằng theo cảng dỡ');
-  await expect(app.status).toHaveText(/Đạt các tiêu chí|điểm cần lưu ý/);
+  await expect(app.status).toHaveText(/Đạt các tiêu chí|ổn định khi nằm cầu|điểm cần lưu ý/);
 });

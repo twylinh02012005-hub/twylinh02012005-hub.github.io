@@ -6,7 +6,7 @@ import { dropStaleRefs, emptyShipBallast, say, type StowageState } from './state
 
 /** Nói rõ vừa bơm tới mức nào. */
 export const EMPTY_NOTE = {
-  berth: 'Đã bơm ít nước dằn, đủ để nằm cầu. Trước khi rời bến, chọn mức Ra biển ở mục Vùng nước tại cảng.',
+  berth: 'Đã bơm ít nước dằn, tàu vẫn ổn định khi nằm cầu. Trước khi rời bến, chọn mức Ra biển ở mục Vùng nước tại cảng.',
   sea: 'Đã bơm mức nước dằn ít nhất để tàu đủ mớn và chân vịt ngập hết.',
 } as const;
 

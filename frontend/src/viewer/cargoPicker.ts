@@ -4,6 +4,7 @@ import type { AppStore } from '../app/store';
 import { addingPicks, canStack, cargoAfterLoading, dischargeContainer, loadAt, pickableCargo, setNewWeight, type StowageState } from '../features/stowage/stowageSlice';
 import { BAY_CENTERS, nextContainerId, randomCargoWeight, cargoZ, CONT_40, PORTS, ROWS, ROW_PITCH, containerCenterHeight, rowCenterX, topContainer, type CargoContainer } from '../services/stowage';
 import { positionCode, positionCodeSpaced } from '../services/autoStow';
+import { choosePort } from '../services/portOrder';
 import type { ViewerOptions } from './types';
 
 // Intersect the tops of the stacks in ship coordinates, including trim and heel.
@@ -32,7 +33,7 @@ export function pickStack(ray: THREE.Ray, state: StowageState, deckYAt: ViewerOp
       const blocked = adding && (!canStack(state,bay,row,zone,half) || (zone==='hold' && !!deck));
       const cargo: CargoContainer = adding ? {
         bay,row,zone,half,tier:top ? top.tier+1 : 0, id:0, shade:0,
-        weight:state.newWeight, feet:state.feet, port:state.selectedPort,
+        weight:state.newWeight, feet:state.feet, port:'danang',
       } : top!;
       // Use the hatch opening for deep holds, so the hull does not hide the pick surface.
       const high = top ? containerCenterHeight(top,deckYAt)+CONT_40.h/2 : deckY;
@@ -47,6 +48,8 @@ export function pickStack(ray: THREE.Ray, state: StowageState, deckYAt: ViewerOp
       }
     }
   }
+  // Chọn cảng dỡ sau cùng, chỉ cho ô đang trỏ, vì phải duyệt cả danh sách hàng.
+  if (adding && result) result.cargo.port = choosePort(state.containers,result.cargo,state.selectedPort);
   return result;
 }
 

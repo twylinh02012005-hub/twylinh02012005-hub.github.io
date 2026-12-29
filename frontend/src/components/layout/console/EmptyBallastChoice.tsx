@@ -18,6 +18,6 @@ export function EmptyBallastChoice() {
   return <>
     <label>Nước dằn khi tàu hết hàng</label>
     <Choices value={empty ? pumped : emptyBallast} options={MODES} onChange={(mode) => dispatch(setEmptyBallast(mode))} />
-    <small>Ra biển <Num value={sea} digits={0} unit="t" />: ít nhất mà chân vịt vẫn ngập hết. Nằm cầu <Num value={berth} digits={0} unit="t" />: chỉ đủ để tàu cân bằng, phải bơm thêm trước khi rời bến.</small>
+    <small>Ra biển <Num value={sea} digits={0} unit="t" />: ít nhất mà chân vịt vẫn ngập hết, rời bến được ngay. Nằm cầu <Num value={berth} digits={0} unit="t" />: tàu vẫn ổn định tại bến, phải bơm thêm trước khi chạy.</small>
   </>;
 }

@@ -2,7 +2,7 @@ import { useMemo } from 'react';
 import { useCalmStowage } from '../../hooks/useCalmStowage';
 import { cargoAfterLoading } from '../../features/stowage/stowageSlice';
 import { bayCode } from '../../services/autoStow';
-import { HOME_PORT } from '../../services/scenarios';
+import { HOME_PORT } from '../../services/route';
 import { BAY_CENTERS } from '../../services/stowage';
 import { workPlan } from '../../services/workPlan';
 import { formatNumber } from '../../utils/math';

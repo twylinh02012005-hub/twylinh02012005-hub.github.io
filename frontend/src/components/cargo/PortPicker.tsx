@@ -11,6 +11,7 @@ export function PortPicker() {
   return (
     <Field label="Cảng dỡ của container mới">
       <div className="flex flex-wrap gap-1.5">
+        <Button variant="outline" size="sm" active={selected === 'auto'} onClick={() => dispatch(setSelectedPort('auto'))}>Theo tuyến</Button>
         {PORTS.filter((port) => port.id !== 'other').map((port) => (
           <Button key={port.id} variant="outline" size="sm" active={selected === port.id} onClick={() => dispatch(setSelectedPort(port.id))}>
             <PortDot color={port.color} />

@@ -38,7 +38,7 @@ test('mọi phương án đúng: nạp đủ hàng, không trượt mục nào',
       expect(cargo.short + cargo.long > 0).toBe(title !== RIGHT[0]);
       await expect(app.controls.getByText(`Kịch bản gốc · ${title}`, { exact: true })).toBeVisible();
       await expect(app.controls.getByRole('alert')).toHaveCount(0);
-      await expect(app.status).toHaveText(/Đạt các tiêu chí|điểm cần lưu ý/);
+      await expect(app.status).toHaveText(/Đạt các tiêu chí|ổn định khi nằm cầu|điểm cần lưu ý/);
     });
   }
 });

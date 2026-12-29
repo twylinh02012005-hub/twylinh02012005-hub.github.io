@@ -1,5 +1,5 @@
 import clsx from 'clsx';
-import { ArrowLeft, ArrowRight, ChevronRight, CircleCheck, CircleQuestionMark, CircleX, TriangleAlert, type LucideIcon } from 'lucide-react';
+import { ArrowLeft, ArrowRight, ChevronRight, CircleCheck, CircleDashed, CircleQuestionMark, CircleX, TriangleAlert, type LucideIcon } from 'lucide-react';
 import type { ReactNode } from 'react';
 import type { CheckLevel } from '../../services/safetyAssessment';
 
@@ -26,6 +26,10 @@ export function LevelIcon({ level, className }: { level: CheckLevel; className?:
   const [Icon, color] = LEVELS[level];
   return <Icon aria-hidden className={clsx('size-3.5 shrink-0', color, className)} />;
 }
+
+/** Việc phải làm trước khi rời bến; tàu đang nằm cầu nên chưa phải cảnh báo. */
+export const TodoIcon = ({ className }: { className?: string }) =>
+  <CircleDashed aria-hidden className={clsx('size-3.5 shrink-0 text-cyan-700 dark:text-cyan-300', className)} />;
 
 /** Nút mở hoặc gập một phần nội dung. */
 export function Disclosure({ open, onToggle, children }: { open: boolean; onToggle: () => void; children: ReactNode }) {

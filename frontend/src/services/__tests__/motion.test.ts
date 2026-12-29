@@ -33,12 +33,26 @@ describe('hai cẩu làm hàng', () => {
     let frames = 0;
     let most = 0;
     let together = 0;
+    // Mỗi cẩu đã thả bao nhiêu, và bao nhiêu khung hình container treo đứng yên vì chờ xe.
+    const drops = [0, 0];
+    let ahead = 0;
+    let stuck = 0;
+    const spots = hanging.map(() => new Vector3());
     for (; queue.length && frames < 400_000; frames += 1) {
+      const carrying = crew.lifted.length === 2;
+      const shown = hanging.map((item) => item.visible);
       const { landed } = crew.advance(seconds, seconds, {
         queue, kind, running: true,
         place: (c) => new Vector3(rowCenterX(c.row), containerCenterHeight(c, deckYAt), cargoZ(c)),
         look: (c) => ({ color: '#ffffff', short: c.feet === 20, id: c.id }),
       });
+      hanging.forEach((item, i) => {
+        const spot = item.getWorldPosition(new Vector3());
+        if (item.visible && shown[i] && spot.distanceTo(spots[i]) < 1e-9) stuck += 1;
+        if (shown[i] && !item.visible) drops[i] += 1;
+        spots[i] = spot;
+      });
+      if (carrying && landed.length === 1) ahead += 1;
       most = Math.max(most, crew.lifted.length, hanging.filter((item) => item.visible).length);
       together = Math.max(together, landed.length);
       for (const c of landed) if (kind === 'load') aboard.add(c); else aboard.delete(c);
@@ -46,7 +60,7 @@ describe('hai cẩu làm hàng', () => {
       queue = queue.filter((c) => !landed.includes(c));
       for (const c of aboard) for (const d of below.get(c)!) if (!aboard.has(d)) throw new Error('container ' + c.id + ' nằm trên chỗ trống');
     }
-    return { left: queue.length, aboard: aboard.size, hooks: hanging.length, most, together, seconds: frames / 60 };
+    return { left: queue.length, aboard: aboard.size, hooks: hanging.length, most, together, seconds: frames / 60, drops, ahead, stuck: stuck / (2 * frames) };
   };
   const { containers } = buildScenario('good');
   const some = containers.filter((c) => c.bay >= 3 && c.bay <= 5);
@@ -57,6 +71,16 @@ describe('hai cẩu làm hàng', () => {
     expect(most).toBe(2);
     // Mỗi cẩu nhiều nhất một container trong một khung hình.
     expect(together).toBeLessThanOrEqual(2);
+  });
+
+  it.each(['load', 'discharge'] as const)('%s: hai cẩu gắp thả cùng lúc, số lượt gần bằng nhau, container không treo chờ xe', (kind) => {
+    const { left, drops, ahead, stuck } = play(kind, containers, 4);
+    expect(left).toBe(0);
+    expect(drops[0] + drops[1]).toBe(containers.length);
+    expect(Math.abs(drops[0] - drops[1])).toBeLessThan(containers.length * 0.05);
+    // Hai container thả lệch nhau quá một khung hình.
+    expect(ahead).toBeLessThan(5);
+    expect(stuck).toBeLessThan(0.06);
   });
 
   it('thời gian ghi trên bảng khớp với lúc cẩu chạy thật', () => {

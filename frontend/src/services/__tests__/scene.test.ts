@@ -104,6 +104,8 @@ describe('cẩu bờ', () => {
   const work = (port: ReturnType<typeof buildPortScene>, cranes: Object3D[]) => {
     const progress = [0, 0];
     const targets = [new Vector3(0, 20, -12.2), new Vector3(0, 20, 1.2)];
+    // Hai bay kề nhau: hai xe phải đỗ cách nhau đủ một thân xe.
+    const stops = [-15, 4].map((z) => ({ now: z, next: z }));
     let gap = Infinity;
     let jump = 0;
     let frames = 0;
@@ -112,7 +114,7 @@ describe('cẩu bờ', () => {
       targets.forEach((target, i) => {
         const before = cranes[i].position.z;
         const done = progress[i] >= 1;
-        const next = port.drive(i, step, done ? null : target, Math.min(1, progress[i] + step / 8), box(1));
+        const next = port.drive(i, step, done ? null : target, Math.min(1, progress[i] + step / 8), box(1), 'load', undefined, stops[i]);
         progress[i] = done ? 1 : next;
         if (progress[i] < 1) jump = Math.max(jump, Math.abs(cranes[i].position.z - before));
       });

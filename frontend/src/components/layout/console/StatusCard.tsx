@@ -11,7 +11,7 @@ const TONES: Record<StatusTone, [Icon: typeof CircleAlert, colors: string]> = {
 };
 
 /** Thẻ tóm tắt trạng thái tải. `listed`: các mục đã liệt kê ngay bên dưới thẻ nên không nhắc lại. */
-export function StatusCard({ status: { tone, title, checks, note }, listed = false }: { status: LoadingStatus; listed?: boolean }) {
+export function StatusCard({ status: { tone, title, checks, note, berthed }, listed = false }: { status: LoadingStatus; listed?: boolean }) {
   const [Icon, colors] = TONES[tone];
   const line = 'text-[12px] opacity-90';
   return (
@@ -19,9 +19,10 @@ export function StatusCard({ status: { tone, title, checks, note }, listed = fal
       <Icon className="mt-0.5 size-4 shrink-0" />
       <div>
         <p className="text-xs font-semibold">{title}</p>
+        {berthed && <p className={line}>{note}</p>}
         {checks.length > 0 && (listed ? <p className={line}>Xem danh sách bên dưới.</p>
-          : checks.map((c) => <p key={c.id} className={line}><MathText>{c.message}</MathText></p>))}
-        {note && <p className={tone === 'fail' ? `mt-1 ${line}` : line}>{note}</p>}
+          : checks.map((c) => <p key={c.id} className={berthed ? `mt-1 ${line}` : line}><MathText>{c.message}</MathText></p>))}
+        {note && !berthed && <p className={tone === 'fail' ? `mt-1 ${line}` : line}>{note}</p>}
       </div>
     </div>
   );

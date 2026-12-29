@@ -1,8 +1,10 @@
-import type { CargoContainer, CargoZone, PortId } from '../../services/stowage';
+import type { CargoContainer, CargoZone } from '../../services/stowage';
 import type { Booking } from '../../services/autoStow';
 import type { LastOperation, LogKind, OperationRecord } from '../../services/operations';
 import { STANDARD_BOOKINGS } from '../../services/lessons';
-import { buildScenario, HOME_PORT, type ScenarioId } from '../../services/scenarios';
+import { HOME_PORT } from '../../services/route';
+import type { PortChoice } from '../../services/portOrder';
+import { buildScenario, type ScenarioId } from '../../services/scenarios';
 import { ballastFraction, CONSUMABLE_FILL, TANKS, type TankLoading } from '../../services/tanks';
 import type { CRANE_SPEEDS } from '../../services/cranePace';
 import { BERTH_DEPTH } from '../../services/shipConstants';
@@ -73,7 +75,7 @@ export interface StowageState {
   placement: CargoZone | 'auto';
   randomWeight: boolean;
   observing: boolean;
-  selectedPort: PortId;
+  selectedPort: PortChoice;
   newWeight: number;
   feet: 20 | 40;
   origin: string;
@@ -170,7 +172,7 @@ export const initialState: StowageState = {
   containers: defaultBallast.containers,
   speed: 1, lift: null, lastRun: null,
   mode: 'add', placement: 'auto', randomWeight: false, observing: false,
-  selectedPort: 'danang',
+  selectedPort: 'auto',
   newWeight: 14,
   feet: 40,
   origin: HOME_PORT,

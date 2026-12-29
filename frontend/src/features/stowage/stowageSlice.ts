@@ -1,6 +1,6 @@
 import { createSlice, type PayloadAction } from '@reduxjs/toolkit';
 import type { RootState } from '../../app/store';
-import type { PortId } from '../../services/stowage';
+import type { PortChoice } from '../../services/portOrder';
 import { adjustBallast } from '../../services/tanks';
 import { BOOKING_WEIGHT } from '../../services/autoStow';
 import { BERTH_RANGE, DENSITY_RANGE } from '../../services/shipConstants';
@@ -25,7 +25,7 @@ const stowageSlice = createSlice({
       state.observing = false;
       state.moveSource = null;
     },
-    setSelectedPort(state, action: PayloadAction<PortId>) {
+    setSelectedPort(state, action: PayloadAction<PortChoice>) {
       state.selectedPort = action.payload;
     },
     setCargoOptions(state, action: PayloadAction<Partial<Pick<StowageState, "feet" | "origin" | "placement" | "randomWeight" | "observing">>>) { Object.assign(state, action.payload); },
@@ -108,6 +108,7 @@ export const {
   runAutoStow,
   applyLesson, applyScenario,
   clearCargo,
+  restowCargo,
   cancelMove,
   resetStow,
   undo,

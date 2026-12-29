@@ -1,10 +1,12 @@
 import type { Vector3 } from 'three';
 import { nextToMove } from './cranePace';
-import { PICKED, type CraneCargo, type PortScene } from './port';
+import { PICKED, TRUCK_GAP, type CraneCargo, type PortScene } from './port';
 import { BAY_CENTERS, type CargoContainer } from './stowage';
 
-/** Một lượt cẩu ở nhịp 1 dài chừng này (s), chưa kể lúc chờ xe. */
-const CYCLE_SECONDS = 8;
+/** Một lượt cẩu ở nhịp 1 (s): vừa đủ cho xe trước chạy đi và xe sau vào chỗ, nên cẩu gần như không phải chờ. */
+const CYCLE_SECONDS = 10;
+/** Chừa thêm giữa hai xe đỗ (m). */
+const PARKING_SLACK = 0.5;
 /** Bước mô phỏng dài nhất (s). Chạy nhanh thì chia nhỏ khung hình, để cẩu và xe vẫn đi qua đủ các chặng. */
 const STEP = 0.15;
 
@@ -27,7 +29,10 @@ interface CraneCycle {
   progress: number;
 }
 
-/** Hai cẩu bờ chia nhau hàng đợi. Mỗi cẩu gắp một container, đặt xong mới gắp container kế tiếp. */
+/**
+ * Hai cẩu bờ chia nhau hàng đợi và làm theo cặp: cùng bắt đầu, cùng gắp, cùng thả rồi mới sang container kế tiếp.
+ * Nhờ vậy hai xe dưới cẩu tới và đi cùng lúc, không xe nào đỗ lại chắn xe của cẩu kia.
+ */
 export class CraneCrew {
   private epoch: number | undefined;
   private readonly cycles: CraneCycle[] = [0, 1].map(() => ({ item: null, next: null, progress: 0 }));
@@ -61,7 +66,13 @@ export class CraneCrew {
     this.dropCancelled(queue);
     if (work?.running && queue.length) this.assign(queue, work.kind);
     let moving = false;
-    for (const [i, cycle] of this.cycles.entries()) {
+    // Cẩu đang chạy dọc ray hoặc chờ xe thì cẩu kia cũng chờ, không ai vượt trước.
+    const pace = Math.min(...this.cycles.map(({ item, progress }) => (item ? progress : 1)));
+    const parked = this.parking(work, this.cycles.map(({ item }) => item));
+    const parkedNext = this.parking(work, this.cycles.map(({ next }) => next));
+    // Làn xe một chiều: cẩu 1 đứng xa hơn nên phải nhận xe đi đầu.
+    for (const i of [1, 0]) {
+      const cycle = this.cycles[i];
       const { item } = cycle;
       if (!item || !work) {
         // Cẩu rảnh tự chạy về vị trí chờ.
@@ -71,14 +82,22 @@ export class CraneCrew {
       moving = true;
       const dt = work.running ? seconds : 0;
       cycle.next ??= this.pick(queue, work.kind, item.bay, item.zone, item) ?? null;
-      cycle.progress = this.port.drive(i, dt, work.place(item), Math.min(1, cycle.progress + dt / CYCLE_SECONDS),
-        work.look(item), work.kind, cycle.next ? work.look(cycle.next) : undefined);
+      cycle.progress = this.port.drive(i, dt, work.place(item), Math.min(1, Math.max(cycle.progress, pace + dt / CYCLE_SECONDS)),
+        work.look(item), work.kind, cycle.next ? work.look(cycle.next) : undefined, { now: parked[i]!, next: parkedNext[i] ?? parked[i]! });
       if (cycle.progress < 1) continue;
       landed.push(item);
       cycle.item = null;
       cycle.progress = 0;
     }
     return moving;
+  }
+
+  /** Chỗ xe đỗ cho hai cẩu: ngay dưới cẩu, trừ khi hai cẩu làm gần nhau thì tách ra vừa đủ cho hai xe nối đuôi. */
+  private parking(work: CraneWork | null, items: (CargoContainer | null)[]): (number | undefined)[] {
+    const [near, far] = items.map((item) => (item && work ? work.place(item).z : undefined));
+    if (near === undefined || far === undefined) return [near, far];
+    const shift = Math.max(0, TRUCK_GAP + PARKING_SLACK - (far - near)) / 2;
+    return [near - shift, far + shift];
   }
 
   /** Hoàn tác, xếp xong ngay hoặc đổi phương án: cẩu buông container không còn trong hàng đợi. */
@@ -101,30 +120,26 @@ export class CraneCrew {
     return nextToMove(queue, { bay, zone, kind, finishing, held: this.cycles.flatMap(({ item, next }) => [item, next]) });
   }
 
-  /** Hai cẩu chung đường ray nên luôn giữ thứ tự bay, và làm xong vùng đang làm (hầm hoặc boong) mới sang vùng kia. */
+  /**
+   * Chia việc khi cả hai cẩu đã rảnh. Hai cẩu chung đường ray nên luôn giữ thứ tự bay, và làm xong vùng đang làm
+   * (hầm hoặc boong) mới sang vùng kia. Bay đang làm dở được làm tiếp trước.
+   */
   private assign(queue: CargoContainer[], kind: CraneWork['kind']): void {
+    if (this.cycles.some(({ item }) => item)) return;
     const [left, right] = this.cycles;
     const { zone } = queue[0];
-    const bays = queue.filter((c) => c.zone === zone).map((c) => c.bay);
-    const start = (cycle: CraneCycle, bay: number | undefined) => {
-      if (bay === undefined) return;
-      cycle.item = cycle.next?.bay === bay ? cycle.next : this.pick(queue, kind, bay, zone) ?? null;
-      cycle.next = null;
+    const open = queue.filter((c) => c.zone === zone).map((c) => c.bay);
+    const working = this.cycles.flatMap(({ next }) => (next?.zone === zone ? [next.bay] : []));
+    const [first, second] = new Set([...working, ...open]);
+    const start = (cycle: CraneCycle, bay: number) => {
+      const ready = this.cycles.map(({ next }) => next).find((next) => next?.zone === zone && next.bay === bay);
+      cycle.item = ready ?? this.pick(queue, kind, bay, zone) ?? null;
       cycle.progress = 0;
     };
-    if (!left.item && !right.item) {
-      const first = left.next?.bay ?? right.next?.bay ?? bays[0];
-      const second = bays.find((bay) => bay !== first);
-      if (second !== undefined) {
-        start(left, Math.min(first, second));
-        start(right, Math.max(first, second));
-      } else start(first < BAY_CENTERS.length / 2 ? left : right, first);
-    } else if (!left.item && right.item) {
-      const { bay: limit } = right.item;
-      start(left, left.next?.bay ?? bays.find((bay) => bay < limit));
-    } else if (!right.item && left.item) {
-      const { bay: limit } = left.item;
-      start(right, right.next?.bay ?? bays.find((bay) => bay > limit));
-    }
+    if (second !== undefined) {
+      start(left, Math.min(first, second));
+      start(right, Math.max(first, second));
+    } else start(first < BAY_CENTERS.length / 2 ? left : right, first);
+    for (const cycle of this.cycles) cycle.next = null;
   }
 }

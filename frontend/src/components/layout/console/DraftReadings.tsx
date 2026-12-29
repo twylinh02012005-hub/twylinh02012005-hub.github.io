@@ -1,3 +1,5 @@
+import { useAppDispatch } from '../../../app/hooks';
+import { setEmptyBallast } from '../../../features/stowage/stowageSlice';
 import { useCalmDossier, useCalmStowage } from '../../../hooks/useCalmStowage';
 import { useReadings } from '../../../hooks/useReadings';
 import { FEEDER_DEPTH, FEEDER_DESIGN_DRAFT } from '../../../services/shipConstants';
@@ -14,9 +16,11 @@ import { StatusCard } from './StatusCard';
 
 /** Thẻ Mớn nước: kết luận, tư thế tàu và các mớn. */
 export function DraftReadings({ ops }: { ops: OpsResult }) {
+  const dispatch = useAppDispatch();
   const state = useCalmStowage();
   const { clearance } = useCalmDossier();
   const { status, stale } = useReadings();
+  const empty = !state.containers.length && !state.lift;
   const { draftStern, draftBow, trimByStern } = ops;
   const mid = (draftStern + draftBow) / 2;
   const aground = clearance !== null && clearance <= 0;
@@ -24,6 +28,7 @@ export function DraftReadings({ ops }: { ops: OpsResult }) {
   const drafts: [string, number][] = [['Mớn lái', draftStern], ['Mớn giữa', mid], ['Mớn mũi', draftBow]];
   return <>
     <StatusCard status={status} />
+    {empty && status.checks.length > 0 && <button className="primary" onClick={() => dispatch(setEmptyBallast('sea'))}>Bơm nước dằn để ra biển</button>}
     {stale && <small role="status">Đang tính lại theo hàng mới…</small>}
     <HeelGauge ops={ops} />
     <ShipProfile state={state} draftStern={draftStern} draftBow={draftBow} className="w-full shrink-0" />

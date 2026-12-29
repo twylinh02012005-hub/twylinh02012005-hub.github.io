@@ -144,3 +144,34 @@ test('chế độ Quan sát ẩn nút xếp và mở được trạng thái tả
   await app.button('Cảng dỡ').click();
   await expect(app.controls.getByText(/^Thứ tự dỡ:/)).toBeVisible();
 });
+
+test('cảng dỡ: mặc định theo tuyến, chọn cảng khiến hàng bị đè thì sắp xếp lại và hoàn tác được', async ({ app }) => {
+  await expect(app.controls.getByRole('button', { name: 'Theo tuyến (tự chọn cảng)' })).toHaveAttribute('aria-pressed', 'true');
+  await expect(app.controls.getByText(/^Tuyến: Port Klang/)).toBeVisible();
+  await app.loadScenario('Xếp cân bằng theo cảng dỡ');
+  await app.button('Xếp một container').click();
+  const restow = app.button('Sắp xếp lại theo cảng dỡ');
+  await expect(restow).toHaveCount(0);
+
+  await app.controls.getByRole('button', { name: 'Hồng Kông', exact: true }).click();
+  await app.button('Xếp một container').click();
+  await expect(app.toast(/Hồng Kông đang nằm trên \d+ container dỡ trước/)).toBeVisible();
+  const cargo = await app.cargo();
+  await restow.click();
+  await expect(app.toast(/Sắp xếp lại theo cảng dỡ: đổi chỗ \d+ container/)).toBeVisible();
+  await app.expectCargo(cargo);
+  await app.button('Hoàn tác').click();
+  await expect(restow).toBeVisible();
+});
+
+test('dỡ lần lượt theo tuyến; nằm cầu thì báo tàu ổn định, không báo cảnh báo', async ({ app }) => {
+  await app.loadScenario('Xếp cân bằng theo cảng dỡ');
+  await app.button('Nằm cầu').click();
+  await app.button('Dỡ').click();
+  for (const port of ['Đà Nẵng', 'Hải Phòng', 'Hồng Kông']) await app.button(`Dỡ cảng kế tiếp: ${port}`).click();
+  await app.expectCargo({ short: 0, long: 0 });
+  await expect(app.status).toContainText('Tàu ổn định khi nằm cầu');
+  await expect(app.status).toContainText('Cần làm trước khi rời bến');
+  await app.readings.getByRole('button', { name: 'Bơm nước dằn để ra biển' }).click();
+  await expect(app.status).toContainText(/Đạt các tiêu chí/);
+});

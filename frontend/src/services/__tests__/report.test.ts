@@ -51,3 +51,11 @@ it('danh sách Excel: mỗi container một dòng, số thập phân dùng dấu
   expect(csv).toContain('"12,5"');
   expect(csv).toContain(`"'=1+1"`);
 });
+
+it('chỉ còn việc trước khi rời bến thì ghi tàu ổn định khi nằm cầu, có mục khác thì vẫn là lưu ý', () => {
+  const at = (...groups: ('departure' | 'attitude')[]) => buildReport(input('good', { safety: { level: 'warn',
+    checks: groups.map((group, i) => ({ id: `c${i}`, group, level: 'warn' as const, message: 'Chân vịt chưa ngập hết' })) } as ReportInput['safety'] }));
+  expect(at('departure')).toContain('<b class="pass">Tàu ổn định khi nằm cầu');
+  expect(at('departure')).toContain('Trước khi rời bến: Chân vịt chưa ngập hết');
+  expect(at('departure', 'attitude')).toContain('có điểm cần lưu ý');
+});

@@ -6,13 +6,14 @@ import type { ImoCriterion } from '../../../types/ship';
 import { formatFixed as fmt } from '../../../utils/math';
 import { MathText } from '../../math/MathText';
 import { Num } from '../../math/Num';
-import { Details, LevelIcon } from '../../ui/icons';
+import { Details, LevelIcon, TodoIcon } from '../../ui/icons';
 import { Fold } from './Fold';
 import { Reading, Verdict } from './Reading';
 import { StatusCard } from './StatusCard';
 
 const CheckItem = ({ check }: { check: SafetyCheck }) => (
-  <li className="flex gap-1.5 text-slate-900 dark:text-slate-100"><LevelIcon level={check.level} className="mt-px" /><span><MathText>{check.message}</MathText></span></li>
+  <li className="flex gap-1.5 text-slate-900 dark:text-slate-100">{check.group === 'departure' && check.level === 'warn'
+    ? <TodoIcon className="mt-px" /> : <LevelIcon level={check.level} className="mt-px" />}<span><MathText>{check.message}</MathText></span></li>
 );
 
 function Criterion({ criterion: { label, value, required, unit, pass } }: { criterion: ImoCriterion }) {

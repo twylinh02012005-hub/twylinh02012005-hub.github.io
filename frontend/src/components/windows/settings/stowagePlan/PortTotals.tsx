@@ -1,6 +1,7 @@
 import { useMemo } from 'react';
 import { cargoByPort } from '../../../../services/cargoByPort';
-import { ROUTE, type CargoContainer } from '../../../../services/stowage';
+import { ROUTE } from '../../../../services/route';
+import type { CargoContainer } from '../../../../services/stowage';
 import { MathText } from '../../../math/MathText';
 import { Num } from '../../../math/Num';
 import { PortDot } from '../../../ui/PortDot';

@@ -6,9 +6,10 @@ import {
   type CargoZone,
   type PortId,
 } from '../../services/stowage';
-import { positionCodeSpaced } from '../../services/autoStow';
+import { overstowed, positionCodeSpaced } from '../../services/autoStow';
+import { buriedBy, choosePort, restowByPort } from '../../services/portOrder';
 import { formatNumber } from '../../utils/math';
-import { EMPTY_NOTE, stageCargo, stageDischarge } from './crane';
+import { EMPTY_NOTE, raw, stageCargo, stageDischarge } from './crane';
 import { ballastChange, record } from './history';
 import { portName } from './labels';
 import { leaveReplay } from './player';
@@ -16,6 +17,7 @@ import {
   addingPicks,
   cargoAfterLoading,
   hatchClosed,
+  landingPlace,
   isContainerAccessible,
   pickableCargo,
   placementTier,
@@ -35,11 +37,8 @@ function loadContainer(state: StowageState, bay: number, row: number, zone: Carg
     return;
   }
   const planned = cargoAfterLoading(state);
-  const bow = placementTier(planned, bay, row, zone, state.feet, 'bow');
-  const stern = placementTier(planned, bay, row, zone, state.feet, 'stern');
-  const half = requestedHalf ?? (bow < 0 || (stern >= 0 && stern < bow) ? 'stern' : 'bow');
-  const tier = half === 'bow' ? bow : stern;
-  if (tier < 0 || (exactTier !== undefined && tier !== exactTier)) {
+  const place = landingPlace(planned, bay, row, zone, state.feet, requestedHalf);
+  if (!place || (exactTier !== undefined && place.tier !== exactTier)) {
     say(state, zone === 'deck'
       ? 'Ô boong không phù hợp. Kiểm tra tầng đỡ, kích thước và sức chứa chồng.'
       : 'Ô hầm không phù hợp. Kiểm tra tầng đỡ, kích thước và nắp hầm.');
@@ -48,19 +47,19 @@ function loadContainer(state: StowageState, bay: number, row: number, zone: Carg
   const id = nextContainerId(planned);
   const container: CargoContainer = {
     id,
-    bay,
-    row,
-    tier,
-    zone,
-    port: state.selectedPort,
-    feet: state.feet,
-    half: state.feet === 20 ? half : undefined,
+    ...place,
+    port: choosePort(planned, place, state.selectedPort),
     origin: state.origin,
     weight: state.newWeight,
     shade: id % 4,
   };
   record(state, 'load', `Xếp ${formatNumber(container.weight, 1)} t (${portName(container.port)}) vào ${positionCodeSpaced(container)}`);
   stageCargo(state, [container], true);
+  const buried = buriedBy(planned, place, container.port).length;
+  if (buried) {
+    say(state, `Hàng ${portName(container.port)} đang nằm trên ${buried} container dỡ trước.`,
+      'Bấm Sắp xếp lại theo cảng dỡ để đưa hàng dỡ sau xuống dưới.');
+  }
   state.selectedId = id;
 }
 
@@ -182,6 +181,25 @@ export const cargoReducers = {
     state.selectedId = null;
     // Chồng nguồn đã đổi hoặc sắp hết hàng nên bỏ lượt di chuyển đang chọn dở.
     state.moveSource = null;
+  },
+  /** Đổi chỗ hàng trong từng bay để hàng dỡ trước nằm trên. */
+  restowCargo(state: StowageState) {
+    if (state.lift) {
+      say(state, 'Chờ cẩu hoàn tất trước khi sắp xếp lại.');
+      return;
+    }
+    const aboard = raw(state.containers);
+    const before = overstowed(aboard).length;
+    const result = restowByPort(aboard);
+    if (!result) {
+      say(state, before ? 'Không đổi chỗ được: trong cùng bay không có container cùng cỡ phù hợp.' : 'Hàng đã đúng thứ tự cảng dỡ.');
+      return;
+    }
+    const label = `Sắp xếp lại theo cảng dỡ: đổi chỗ ${result.moved} container, hàng bị đè ${before} → ${result.left}`;
+    record(state, 'shift', label);
+    state.containers = result.containers;
+    dropStaleRefs(state);
+    say(state, `${label}.`);
   },
   clearCargo(state: StowageState) {
     leaveReplay(state);

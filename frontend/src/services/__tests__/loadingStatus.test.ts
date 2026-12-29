@@ -28,7 +28,9 @@ describe('câu kết luận về trạng thái tải', () => {
   it('điều kiện rời bến chỉ kể khi cẩu đã xong, và không bao giờ ghi "Có 0 điểm"', () => {
     const safety = result('warn', check('warn', 'departure'));
     expect(notableChecks(safety.checks, true)).toEqual([]);
-    expect(loadingStatus(safety, null, null).title).toBe('Có 1 điểm cần lưu ý');
+    // Chỉ còn việc của lúc rời bến thì tàu vẫn đang ổn định, không phải cảnh báo.
+    expect(loadingStatus(safety, null, null)).toMatchObject({ tone: 'pass', title: 'Tàu ổn định khi nằm cầu', berthed: true, checks: safety.checks });
+    expect(loadingStatus(result('warn', check('warn', 'departure'), check('warn', 'attitude')), null, null)).toMatchObject({ tone: 'warn', title: 'Có 2 điểm cần lưu ý' });
     expect(loadingStatus(safety, null, { kind: 'load', total: 1 }).title).not.toContain('Có 0');
   });
 });

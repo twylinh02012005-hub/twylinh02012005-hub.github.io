@@ -82,9 +82,13 @@ export interface CraneCargo {
   id: number;
 }
 
+/** Chỗ xe đỗ (z, m) dưới một cẩu, lượt này và lượt sau. */
+export interface TruckStops { now: number; next: number }
+
 export interface PortScene {
   advanceTraffic: (seconds: number) => void;
-  drive: (index: number, delta: number, target: Vector3 | null, progress: number, cargo?: CraneCargo, mode?: 'load' | 'discharge', next?: CraneCargo) => number;
+  /** Bỏ trống `stops` thì xe đỗ ngay dưới cẩu. */
+  drive: (index: number, delta: number, target: Vector3 | null, progress: number, cargo?: CraneCargo, mode?: 'load' | 'discharge', next?: CraneCargo, stops?: TruckStops) => number;
   water: Mesh;
   group: Group;
   update: (time: number, draft: number) => void;
@@ -436,12 +440,18 @@ function buildTrees(parent: Group, spots: TreeSpot[]): void {
 const CRANE_RAILS = STS_CRANE.rails;
 /** Vị trí chờ của hai cẩu (z, m): xa nhau, gần hai đầu tàu. Làm hàng xong cẩu tự chạy về đây. */
 export const CRANE_HOME = [-48, 48];
+/** Khoảng cách tối thiểu giữa tâm hai xe nối nhau (m): xe dài 15,5 m. */
+export const TRUCK_GAP = 18;
 /** Khoảng cách tối thiểu giữa tâm hai cẩu trên cùng đường ray (m). */
 const CRANE_GAP = 10;
 /** Thời gian đứng yên trước khi về vị trí chờ (s), để cẩu không chạy đi chạy lại giữa hai lượt. */
 const CRANE_IDLE = 1.5;
 /** Phần lượt cẩu đã qua khi khung chụp nhấc container lên khỏi chỗ cũ. */
 export const PICKED = 0.36;
+/** Lượt xếp dừng ở đây, khung chụp treo trên làn, cho tới khi xe đỗ xong. */
+const AT_TRUCK = 0.24;
+/** Lượt xếp qua đây thì container đã lên khỏi xe, xe được chạy. */
+const CLEAR_TRUCK = 0.43;
 /** Lượt dỡ dừng ở đây, container treo trên làn, cho tới khi xe đỗ xong. */
 const OVER_LANE = 0.78;
 const NO_CARGO: CraneCargo = { color: '#ffffff', short: false, id: 0 };
@@ -778,13 +788,16 @@ function buildQuayTraffic(group: Group) {
     return {truck, cargo, paint, s, speed: 5, stop: null as number | null};
   });
 
-  const dress = (v: typeof fleet[number]) => {
+  type Truck = typeof fleet[number];
+
+  const dress = (v: Truck) => {
     v.cargo.visible = arriveLoaded;
     v.cargo.scale.z = 1;
     (v.cargo.material as MeshStandardMaterial).color.set(arriveColor ?? v.paint);
   };
 
   function advance(seconds: number) {
+    if (seconds > 0) dispatch();
     while (seconds > 0) {
       const dt = Math.min(seconds, .05);
       seconds -= dt;
@@ -793,10 +806,10 @@ function buildQuayTraffic(group: Group) {
       fleet.forEach((v,i) => {
         const ahead = (i+1) % count;
         const gap = (distances[ahead] - v.s + length) % length;
-        const room = Math.max(0, gap - 20);
+        const room = Math.max(0, gap - TRUCK_GAP);
         const toStop = Math.max(0, (v.stop ?? Infinity) - v.s);
-        const desired = Math.min(10.5, Math.sqrt(speeds[ahead]**2 + 6*room), Math.sqrt(6*toStop));
-        v.speed += Math.max(-4*dt, Math.min(3.4*dt, desired - v.speed));
+        const desired = Math.min(11.5, Math.sqrt(speeds[ahead]**2 + 9*room), Math.sqrt(9*toStop));
+        v.speed += Math.max(-6*dt, Math.min(5*dt, desired - v.speed));
         v.s += Math.min(room, toStop, v.speed * dt);
         if (v.s >= length) {
           v.s -= length;
@@ -817,27 +830,52 @@ function buildQuayTraffic(group: Group) {
   /** Hết việc: xe mới lại chở hàng ra vào như thường, xe đang trên đường giữ nguyên. */
   const resume = () => { arriveLoaded = true; arriveColor = null; };
 
-  /** Gọi xe tới dừng dưới cẩu: xe có hàng để cẩu lấy đi, hoặc xe trống để cẩu đặt lên. */
+  /** Quãng đường tới chỗ dừng để thùng xe nằm ngay dưới cẩu. */
   const stopAt = (z: number) => laneZero + z + 1.2;
-  /** Đổi chỗ dừng của xe đã gọi. Trả về false khi xe không còn kịp dừng, hoặc không đúng loại có hàng hay trống. */
-  function redirect(v: typeof fleet[number], z: number, loaded: boolean) {
-    const stop = stopAt(z);
-    if (v.cargo.visible !== loaded || (Math.abs(stop - v.s) > .01 && stop - v.s < v.speed ** 2 / 8)) return false;
-    v.stop = stop;
-    return true;
-  }
-  function reserve(z: number, loaded = true) {
-    const stop = stopAt(z);
-    let candidate: typeof fleet[number] | undefined;
-    for (const v of fleet) {
-      if (v.stop !== null || v.cargo.visible !== loaded) continue;
-      if (stop - v.s < v.speed ** 2 / 8) continue;
-      if (!candidate || v.s > candidate.s) candidate = v;
+  /** Việc của mỗi cẩu: cẩu 0 đứng đầu làn, cẩu 1 đứng cuối làn. */
+  const posts = [0, 1].map(() => ({
+    /** Cần xe có hàng hay xe trống, đỗ ở đâu; null là không cần xe. */
+    call: null as { z: number; loaded: boolean } | null,
+    truck: undefined as Truck | undefined,
+    /** Đang gắp khỏi xe hoặc thả lên xe: xe phải đứng yên. */
+    held: false,
+  }));
+  const parked = (v: Truck, z: number) => v.stop !== null && Math.abs(stopAt(z) - v.s) <= .001;
+
+  /**
+   * Chia xe cho hai cẩu. Làn xe một chiều nên xe của cẩu cuối làn phải chạy trước; nếu không, xe đỗ ở cẩu đầu làn
+   * chắn nó. Chia lại ở mỗi bước theo việc hiện tại, nên không xe nào giữ chỗ cũ mà làm kẹt đoàn.
+   */
+  function dispatch() {
+    const [near, far] = posts;
+    const line = [...fleet].sort((a, b) => b.s - a.s);
+    const able = (v: Truck, { z, loaded }: { z: number; loaded: boolean }) =>
+      v.cargo.visible === loaded && (v.stop === stopAt(z) || stopAt(z) - v.s >= v.speed ** 2 / 12);
+    const between = (a: Truck, b: Truck) => line.filter((v) => v.s < a.s && v.s > b.s).length;
+    const apart = near.call && far.call ? far.call.z - near.call.z : Infinity;
+    if (!far.held) {
+      const { call } = far;
+      // Các xe theo sau không dừng ở cẩu đầu làn sẽ dồn vào khoảng giữa hai cẩu, nên phải đủ chỗ cho chúng.
+      const fits = (v: Truck) => {
+        if (!near.call || near.held) return true;
+        const follower = line.find((w) => w.s < v.s && able(w, near.call!));
+        return !!follower && (between(v, follower) + 1) * TRUCK_GAP <= apart;
+      };
+      far.truck = call ? line.find((v) => !(near.held && v === near.truck) && able(v, call) && fits(v)) : undefined;
     }
-    if (candidate) candidate.stop = stop;
-    return candidate;
+    if (!near.held) {
+      const { call } = near;
+      const ahead = far.truck;
+      const choices = !call || (far.call && !ahead) ? [] : line.filter((v) => (!ahead || v.s < ahead.s) && able(v, call));
+      const [first, second] = choices;
+      // Còn chỗ thì cho một xe lên trước, chờ sẵn giữa hai cẩu để lượt sau tới cẩu cuối làn cho kịp.
+      const roomy = ahead && second && apart >= 2 * TRUCK_GAP && !between(ahead, first) && !parked(first, call!.z);
+      near.truck = roomy ? second : first;
+    }
+    for (const v of fleet) if (!posts.some((post) => post.truck === v)) v.stop = null;
+    for (const { truck, call, held } of posts) if (truck && call && !held) truck.stop = stopAt(call.z);
   }
-  return {advance, reserve, redirect, prepare, resume, outboundX};
+  return {advance, posts, parked, prepare, resume, outboundX};
 }
 
 /** Cạnh ô khi gộp nền tĩnh (m): đủ lớn để ít lệnh vẽ, đủ nhỏ để bỏ được phần ngoài khung nhìn. */
@@ -961,9 +999,6 @@ export function buildPortScene(): PortScene {
       travelling: false,
       idle: 0,
       speed: 0,
-      vehicle: undefined as ReturnType<typeof traffic.reserve>,
-      /** Xe gọi trước cho lượt sau, vào chờ ngay khi xe trước rời đi. */
-      waiting: undefined as ReturnType<typeof traffic.reserve>,
     };
   });
 
@@ -1108,30 +1143,12 @@ export function buildPortScene(): PortScene {
     materials.forEach((material) => material.dispose());
   };
 
-  function drive(index: number, delta: number, target: Vector3 | null, p: number, cargo: CraneCargo = NO_CARGO, mode: 'load' | 'discharge' = 'load', next?: CraneCargo) {
+  function drive(index: number, delta: number, target: Vector3 | null, p: number, cargo: CraneCargo = NO_CARGO, mode: 'load' | 'discharge' = 'load', next?: CraneCargo,
+    stops: TruckStops = { now: target?.z ?? 0, next: target?.z ?? 0 }) {
     const {crane, hanging, cables, trolley, spreader} = cranes[index];
     const job = jobs[index];
-    const release = () => {
-      if (job.vehicle) job.vehicle.stop = null;
-      job.vehicle = undefined;
-    };
-    const dismiss = () => {
-      if (job.waiting) job.waiting.stop = null;
-      job.waiting = undefined;
-    };
-    /**
-     * Làn xe chỉ có một chiều và cẩu 0 đứng trước. Xe đang chờ sẵn ở cẩu 0 mà chưa tới lượt thì nhường cho cẩu 1,
-     * nếu không nó sẽ chắn mọi xe phía sau; cẩu 0 gọi xe kế tiếp.
-     */
-    const call = (loaded: boolean) => {
-      const spare = jobs[0].waiting;
-      if (index === 1 && spare && traffic.redirect(spare, job.pickupZ, loaded)) {
-        jobs[0].waiting = undefined;
-        return spare;
-      }
-      return traffic.reserve(job.pickupZ, loaded);
-    };
-    const load = (vehicle: NonNullable<typeof job.vehicle>, item: CraneCargo) => {
+    const post = traffic.posts[index];
+    const paint = (vehicle: NonNullable<typeof post.truck>, item: CraneCargo) => {
       labelCargo(vehicle.cargo.material, item.id);
       vehicle.cargo.scale.z = item.short ? .5 : 1;
       (vehicle.cargo.material as MeshStandardMaterial).color.set(item.color);
@@ -1155,11 +1172,12 @@ export function buildPortScene(): PortScene {
     let moving = false;
     const unloading = mode === 'discharge';
     if (!target) {
-      release();
+      post.held = false;
       job.active = false;
       job.travelling = false;
       job.idle += delta;
-      if (job.idle > CRANE_IDLE) dismiss();
+      // Xe đã gọi trước đợi thêm một chút, phòng khi có việc ngay.
+      if (job.idle > CRANE_IDLE) post.call = null;
       if (jobs.every((item) => item.idle > CRANE_IDLE)) traffic.resume();
       length = raise();
       moving = -spreader.position.y > high;
@@ -1183,49 +1201,45 @@ export function buildPortScene(): PortScene {
       if (!job.active) {
         job.active = true;
         job.speed = 0;
-        job.travelling = Math.abs((unloading ? target.z : target.z - (index === 0 ? 10.5 : 1.5)) - crane.position.z) > 18;
+        job.travelling = Math.abs((unloading ? target.z : stops.now) - crane.position.z) > 18;
         job.start.set(trolley.position.x, -spreader.position.y, crane.position.z);
-        // Two adjacent bays need room for both tractor-trailers on one lane.
-        job.pickupZ = target.z - (index === 0 ? 10.5 : 1.5);
-        // Xe đã gọi trước chạy tiếp tới đúng chỗ của lượt này; không kịp dừng hoặc sai loại thì cho đi.
-        if (job.waiting && traffic.redirect(job.waiting, job.pickupZ, !unloading)) {
-          job.vehicle = job.waiting;
-          job.waiting = undefined;
-        } else dismiss();
+        job.pickupZ = stops.now;
       }
       const pickZ = unloading ? target.z : job.pickupZ;
       if (job.travelling) {
         // Kéo khung chụp lên hết rồi mới chạy, để không quệt vào hàng trên boong.
         length = raise();
-        if (length <= high && travel(pickZ) < 6) job.travelling = false;
+        if (length <= high) {
+          // Cẩu kia đứng chắn và đang chờ: thôi chạy, hai cẩu cùng dịch sang bay mới trong lượt làm hàng.
+          const gap = Math.abs(cranes[1-index].crane.position.z - crane.position.z);
+          const blocked = gap <= CRANE_GAP + .01 && !jobs[1-index].travelling;
+          if (travel(pickZ) < 6 || blocked) job.travelling = false;
+        }
         job.start.set(trolley.position.x, length, crane.position.z);
         p = 0;
       }
+      const { truck } = post;
+      /** Xe đúng loại đã đỗ hẳn ở chỗ của lượt này. */
+      const ready = !!truck && truck.cargo.visible !== unloading && traffic.parked(truck, job.pickupZ);
+      const now = { z: job.pickupZ, loaded: !unloading };
+      const later = next ? { z: stops.next, loaded: !unloading } : null;
       if (unloading) {
-        // Gọi xe trống ngay từ đầu lượt; container chỉ hạ khi xe đã dừng hẳn, và xe chỉ chạy khi hàng đã nằm trên rơ moóc.
-        job.vehicle ??= call(false);
-        const vehicle = job.vehicle;
-        const ready = !!vehicle && vehicle.stop !== null && vehicle.stop - vehicle.s <= .001;
-        if (!ready) p = Math.min(p, OVER_LANE);
-        if (vehicle && p >= 1) {
-          load(vehicle, cargo);
-          vehicle.cargo.visible = true;
-          release();
-          if (next) job.waiting = call(false);
+        // Container chỉ hạ khi xe đã dừng hẳn, và xe chỉ chạy khi hàng đã nằm trên rơ moóc.
+        if (!post.held && !ready) p = Math.min(p, OVER_LANE);
+        post.held = p > OVER_LANE && p < 1;
+        post.call = p < 1 ? now : later;
+        if (truck && p >= 1) {
+          paint(truck, cargo);
+          truck.cargo.visible = true;
         }
-      } else if (p < .43 || job.vehicle) {
-        // Gọi xe từ lúc cẩu còn chạy dọc ray, để khi cẩu tới nơi thì xe cũng vừa tới.
-        job.vehicle ??= call(true);
-        const vehicle = job.vehicle;
-        if (!vehicle || vehicle.stop === null || vehicle.stop - vehicle.s > .001) p = Math.min(p, .24);
-        if (vehicle) {
-          load(vehicle, cargo);
-          vehicle.cargo.visible = p < PICKED;
-          if (p >= .43) release();
+      } else {
+        if (!post.held && !ready) p = p < CLEAR_TRUCK ? Math.min(p, AT_TRUCK) : p;
+        post.held = p > AT_TRUCK && p < CLEAR_TRUCK;
+        post.call = p < CLEAR_TRUCK ? now : later;
+        if (truck) {
+          paint(truck, p < CLEAR_TRUCK ? cargo : next ?? cargo);
+          if (post.held) truck.cargo.visible = p < PICKED;
         }
-      } else if (next) {
-        job.waiting ??= call(true);
-        if (job.waiting) load(job.waiting, next);
       }
       const onTruck = trolley.position.y - (.08 + 2.295) - 1.545;
       const aboard = QUAY_TOP_Y + trolley.position.y - target.y - 1.545;

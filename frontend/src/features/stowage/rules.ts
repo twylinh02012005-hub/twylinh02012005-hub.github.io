@@ -11,6 +11,7 @@ import {
   type PortId,
 } from '../../services/stowage';
 import { tierCapacity } from '../../services/autoStow';
+import type { Place } from '../../services/portOrder';
 import { emptyShipBallast, type Lift, type LoadSnapshot, type StowageState } from './state';
 
 // Luật xếp dỡ: chỉ đọc state, không thay đổi gì.
@@ -70,6 +71,15 @@ export function placementTier(items: CargoContainer[], bay: number, row: number,
     }
   }
   return tier;
+}
+
+/** Chỗ container kế tiếp hạ xuống trong một chồng. Không chỉ định nửa bay thì lấy nửa thấp hơn. null khi không xếp được. */
+export function landingPlace(items: CargoContainer[], bay: number, row: number, zone: CargoZone, feet: 20 | 40, side?: BayHalf): Place | null {
+  const bow = placementTier(items, bay, row, zone, feet, 'bow');
+  const stern = placementTier(items, bay, row, zone, feet, 'stern');
+  const half = side ?? (bow < 0 || (stern >= 0 && stern < bow) ? 'stern' : 'bow');
+  const tier = half === 'bow' ? bow : stern;
+  return tier < 0 ? null : { bay, row, zone, tier, feet, half: feet === 20 ? half : undefined };
 }
 
 export function canStack(state: StowageState, bay: number, row: number, zone: CargoZone, half?: BayHalf) {

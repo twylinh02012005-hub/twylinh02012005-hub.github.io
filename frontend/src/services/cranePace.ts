@@ -3,7 +3,7 @@ import { overlaps, type CargoContainer } from './stowage';
 /** Xếp hoặc dỡ cả loạt nhanh hơn từng container chừng này lần. */
 const BULK_BOOST = 1.5;
 /** Đo trên mô hình: hai cẩu đặt được một container sau chừng này ở nhịp 1 (s), kể cả lúc chờ xe và chuyển bay. */
-const CREW_SECONDS = 5.9;
+const CREW_SECONDS = 5.6;
 
 /** Các tốc độ chọn được. Quá 20× thì mắt không còn theo kịp từng container. */
 export const CRANE_SPEEDS = [1, 5, 10, 20] as const;
