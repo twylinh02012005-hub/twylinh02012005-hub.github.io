@@ -1,6 +1,7 @@
-import { useCalmDossier } from '../../../hooks/useCalmStowage';
+import { useCalmDossier, useCalmStowage } from '../../../hooks/useCalmStowage';
 import { useUi } from '../../../features/ui/uiSlice';
-import { useId } from 'react';
+import { useId, useMemo } from 'react';
+import { planCargo, sideCargo, type CargoBox } from './arrangementCargo';
 import { BULKHEADS, HULL_LINE, hullPaths, INK, SternGear, Superstructure, type Scale } from './shipDrawing';
 import { TankTableWindow } from './TankTableWindow';
 import {
@@ -14,14 +15,12 @@ import {
   HULL_PAINT,
 } from '../../../services/containerShip';
 import { bayCode } from '../../../services/autoStow';
-import { CONT_40, ROW_PITCH, rowCenterX, rowsForBay, TIER_PITCH } from '../../../services/stowage';
+import { cargoZ, CONT_40, containerColor, HOLD_TANK_TOP_Y, PORTS, ROW_PITCH, rowCenterX, rowsForBay, TIER_PITCH } from '../../../services/stowage';
+import { workingBays } from '../../ui/ShipProfile';
 import { formatFixed } from '../../../utils/math';
 import { Num } from '../../math/Num';
 import { MathText } from '../../math/MathText';
 import { SvgMath } from '../../math/SvgMath';
-
-/** Màu container minh họa sức chứa, không phải hàng đang có trên tàu. */
-const BOX_COLORS = ['#2f6da3', '#c97e2c', '#3e7d4f', '#b5443a', '#7a8794'];
 
 // Bản vẽ đúng tỷ lệ: cùng số px mỗi mét cho chiều dài, chiều cao và chiều rộng.
 const S = 5.6;
@@ -32,8 +31,28 @@ const H = (height: number) => BASE_Y - height * S;
 const PLAN_Y = 104;
 const W = (y: number) => PLAN_Y + y * S;   // mạn trái ở trên, mạn phải ở dưới
 const HATCH_TOP = 1.65;
+const rowY = (row: number) => W(rowCenterX(row) - ROW_PITCH / 2) + 0.4;
+const ROW_H = ROW_PITCH * S - 0.8;
 const SCALE: Scale = { x: X, h: H, w: W };
 let outlines: ReturnType<typeof hullPaths> | undefined;
+
+/** Vị trí ngang và chiều dài của ô hàng: cả bay 40 ft hoặc một nửa bay 20 ft. */
+const span = ({ bay, half }: Pick<CargoBox, 'bay' | 'half'>) => {
+  const length = half ? CONT_40.l / 2 - 0.1 : CONT_40.l;
+  return { x: X(cargoZ({ bay, half, feet: half ? 20 : 40 }) - length / 2), width: length * S };
+};
+/** Ô chưa có hàng: nét đứt mờ cho biết sức chứa. */
+const EMPTY = { fill: 'none', className: 'stroke-slate-400', strokeOpacity: 0.6, strokeWidth: 0.8, strokeDasharray: '3 3', rx: 1 } as const;
+
+/** Một ô hàng. Nền đặc phía dưới giữ đúng màu cảng khi ô nằm trên màu sơn thân tàu. */
+function CargoRect({ box, y, height, opacity }: { box: CargoBox; y: number; height: number; opacity: number }) {
+  const place = { ...span(box), y, height, rx: 1 };
+  if (!box.color) return <rect {...place} fill="#fbbf24" fillOpacity=".06" stroke="#d97706" strokeWidth=".9" strokeDasharray="3 2" />;
+  return <g data-cargo={box.zone}>
+    <rect {...place} className="fill-white dark:fill-slate-900" />
+    <rect {...place} fill={box.color} fillOpacity={opacity} stroke="#fff" strokeOpacity=".8" strokeWidth=".9" />
+  </g>;
+}
 
 export function GeneralArrangementWindow() {
   const [tanks, setTanks] = useUi('arrangementTanks');
@@ -58,6 +77,13 @@ export function GeneralArrangementWindow() {
 
 function HullDrawing() {
   const ops = useCalmDossier().ops;
+  const { containers, lift, colorBy } = useCalmStowage();
+  const waiting = lift?.kind === 'load' ? lift.queue : undefined;
+  const side = useMemo(() => sideCargo(containers, waiting ?? [], colorBy), [containers, waiting, colorBy]);
+  const plan = useMemo(() => planCargo(containers, waiting ?? [], colorBy), [containers, waiting, colorBy]);
+  const working = workingBays({ containers, lift });
+  const short = containers.filter((c) => c.feet === 20).length;
+  const aboard = `${short} × 20′, ${containers.length - short} × 40′`;
   // Mớn giữa tàu, cùng số với thẻ Mớn nước; chưa có trạng thái tải thì vẽ ở mớn thiết kế.
   const draft = ops ? (ops.draftStern + ops.draftBow) / 2 : FEEDER_DESIGN_DRAFT;
 
@@ -87,6 +113,13 @@ function HullDrawing() {
   const arrow = <marker id={`${clip}-arrow`} viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
     <path d="M0 1.5L9 5L0 8.5Z" className="fill-slate-400" />
   </marker>;
+  /** Số bay; bay cẩu đang làm hiện màu cam. */
+  const bayLabel = (z: number, bay: number, y: number) => <text x={X(z)} y={y} textAnchor="middle" fontSize="12" fontWeight="600"
+    className={working.includes(bay) ? 'fill-orange-600 dark:fill-orange-400' : label}>{bayCode(bay)}</text>;
+  const sideBox = (box: CargoBox) => {
+    const base = box.zone === 'deck' ? outline.deckAt(BAY_CENTERS[box.bay]) + HATCH_TOP : HOLD_TANK_TOP_Y;
+    return <CargoRect key={box.key} box={box} y={H(base + box.line * TIER_PITCH + CONT_40.h)} height={CONT_40.h * S} opacity={0.4 + 0.6 * box.fill} />;
+  };
   const heading = 'mb-1 text-[13px] font-semibold text-slate-700 dark:text-slate-200';
 
   return (
@@ -100,11 +133,20 @@ function HullDrawing() {
         ))}
       </dl>
 
+      <div className="flex flex-wrap items-center gap-x-4 gap-y-1 text-[11px] text-slate-600 dark:text-slate-300">
+        <span className="font-semibold">Trên tàu: {aboard}</span>
+        {colorBy === 'port'
+          ? PORTS.map(({ id, name, color }) => <span key={id} className="flex items-center gap-1.5"><i className="size-2.5 rounded-sm" style={{ background: color }} />{name}</span>)
+          : [4, 17, 30].map((weight) => <span key={weight} className="flex items-center gap-1.5"><i className="size-2.5 rounded-sm" style={{ background: containerColor({ port: 'other', shade: 0, weight }, 'weight') }} />{weight} t</span>)}
+        {!!waiting?.length && <span className="flex items-center gap-1.5"><i className="size-2.5 rounded-sm border border-dashed border-amber-600" />Chờ xếp: {waiting.length}</span>}
+        {lift?.kind === 'discharge' && <span>Chờ dỡ: {lift.queue.length}</span>}
+      </div>
+
       <div className="overflow-x-auto">
         <div className="mx-auto min-w-[640px] max-w-[1080px] space-y-4">
           <section>
             <h3 className={heading}>Nhìn bên, mũi phía phải</h3>
-            <svg viewBox={'0 0 ' + VIEW_W + ' 284'} className="block w-full" role="img" aria-label="Bản bố trí chung nhìn bên">
+            <svg viewBox={'0 0 ' + VIEW_W + ' 284'} className="block w-full" role="img" aria-label={`Bản bố trí chung nhìn bên, trên tàu có ${aboard}`}>
               <defs>
                 <clipPath id={clip + '-side'}><path d={outline.profile} /></clipPath>
                 {arrow}
@@ -115,7 +157,7 @@ function HullDrawing() {
               <SternGear scale={SCALE} />
               <Superstructure scale={SCALE} />
 
-              {/* Nắp hầm và các chồng container theo sức chứa boong */}
+              {/* Nắp hầm và các ô container trên boong */}
               {BAY_CENTERS.map((z, bay) => {
                 const hatch = outline.deckAt(z) + HATCH_TOP;
                 const top = hatch + BAY_TIER_CAPS[bay] * TIER_PITCH;
@@ -123,11 +165,11 @@ function HullDrawing() {
                   <rect x={X(z - 6.5)} y={H(hatch)} width={13 * S} height={HATCH_TOP * S} fill="#4c5a55" />
                   <rect x={X(z - 6.5)} y={H(hatch)} width={13 * S} height="3" fill="#335e78" />
                   {Array.from({ length: BAY_TIER_CAPS[bay] }, (_, tier) =>
-                    <rect key={tier} x={X(z - CONT_40.l / 2)} y={H(hatch + tier * TIER_PITCH + CONT_40.h)} width={CONT_40.l * S} height={CONT_40.h * S}
-                      rx="1" fill={BOX_COLORS[(bay * 3 + tier * 2) % BOX_COLORS.length]} stroke="#fff" strokeOpacity=".75" strokeWidth=".9" />)}
-                  <text x={X(z)} y={H(top) - 6} textAnchor="middle" fontSize="12" fontWeight="600" className={label}>{bayCode(bay)}</text>
+                    <rect key={tier} {...span({ bay })} y={H(hatch + tier * TIER_PITCH + CONT_40.h)} height={CONT_40.h * S} {...EMPTY} />)}
+                  {bayLabel(z, bay, H(top) - 6)}
                 </g>;
               })}
+              {side.filter((box) => box.zone === 'deck').map(sideBox)}
 
               {/* Thân tàu sơn ba dải như mô hình 3D */}
               <g clipPath={'url(#' + clip + '-side)'}>
@@ -137,8 +179,11 @@ function HullDrawing() {
                 {/* Vách ngăn giữa các hầm và đáy hầm */}
                 {BULKHEADS.map((z) => <line key={z} x1={X(z)} x2={X(z)} y1={H(2)} y2={H(15)} stroke="#fff" strokeOpacity=".5" strokeDasharray="5 4" />)}
                 <line x1={X(-45.7)} x2={X(61.5)} y1={H(2)} y2={H(2)} stroke="#fff" strokeOpacity=".5" strokeDasharray="5 4" />
-                {[4, 3, 2, 1].map((hold, i) => <text key={hold} x={X(-32.3 + i * 26.8)} y={H(11.2)} textAnchor="middle" fontSize="12" fontWeight="600" fill="#fff" fillOpacity=".9">Hầm {hold}</text>)}
                 <rect x="0" y={draftY} width={VIEW_W} height="284" fill="#38a3c7" fillOpacity=".2" />
+                {/* Hàng trong hầm, nhìn xuyên qua vỏ */}
+                {side.filter((box) => box.zone === 'hold').map(sideBox)}
+                {[4, 3, 2, 1].map((hold, i) => <text key={hold} x={X(-32.3 + i * 26.8)} y={H(11.2)} textAnchor="middle" fontSize="12" fontWeight="600"
+                  fill="#fff" stroke={INK} strokeOpacity=".75" strokeWidth="3" strokeLinejoin="round" paintOrder="stroke">Hầm {hold}</text>)}
               </g>
               <path d={outline.profile} {...HULL_LINE} />
 
@@ -156,18 +201,18 @@ function HullDrawing() {
 
           <section>
             <h3 className={heading}>Nhìn bằng, từ trên xuống</h3>
-            <svg viewBox={'0 0 ' + VIEW_W + ' 186'} className="block w-full" role="img" aria-label="Bản bố trí chung nhìn bằng">
+            <svg viewBox={'0 0 ' + VIEW_W + ' 186'} className="block w-full" role="img" aria-label={`Bản bố trí chung nhìn bằng, trên tàu có ${aboard}`}>
               <defs>{arrow}</defs>
               <path d={outline.plan} className="fill-[#dfe7f0] stroke-[#0b2239] dark:fill-slate-700 dark:stroke-slate-300" strokeWidth="2.2" strokeLinejoin="round" />
               {BAY_CENTERS.map((z, bay) => {
                 const [first, last] = rowsForBay(bay, 'deck');
                 return <g key={z}>
                   {Array.from({ length: last - first + 1 }, (_, i) => first + i).map((row) =>
-                    <rect key={row} x={X(z - CONT_40.l / 2)} y={W(rowCenterX(row) - ROW_PITCH / 2) + 0.4} width={CONT_40.l * S} height={ROW_PITCH * S - 0.8}
-                      rx="1" fill={BOX_COLORS[(bay * 3 + row * 2) % BOX_COLORS.length]} fillOpacity=".88" stroke="#fff" strokeOpacity=".7" strokeWidth=".8" />)}
-                  <text x={X(z)} y="24" textAnchor="middle" fontSize="12" fontWeight="600" className={label}>{bayCode(bay)}</text>
+                    <rect key={row} {...span({ bay })} y={rowY(row)} height={ROW_H} {...EMPTY} />)}
+                  {bayLabel(z, bay, 24)}
                 </g>;
               })}
+              {plan.map((box) => <CargoRect key={box.key} box={box} y={rowY(box.line)} height={ROW_H} opacity={box.zone === 'deck' ? 1 : 0.5} />)}
               {block(-56, -48, 8, '#dfe5ea')}
               {block(-65.5, -54.5, 10, '#f8fafc')}
               {block(-61.5, -54.5, 12.25, '#ffffff')}
@@ -184,7 +229,7 @@ function HullDrawing() {
         </div>
       </div>
       <p className="text-[11px] text-slate-500 dark:text-slate-400">
-        Hình vẽ đúng tỷ lệ theo mô hình 3D. Mũi thẳng đứng, không quả lê; phần tính thủy tĩnh vẫn dùng dáng vỏ gốc. Container thể hiện sức chứa tối đa trên boong, không phải hàng đang có trên tàu. Số phía trên là số bay 40 ft.
+        Hình vẽ đúng tỷ lệ theo mô hình 3D. Mũi thẳng đứng, không quả lê; phần tính thủy tĩnh vẫn dùng dáng vỏ gốc. Container là hàng đang có trên tàu, đổi theo từng lượt xếp và dỡ; ô nét đứt xám là chỗ trống trên boong. Nhìn bên: tầng càng đầy màu càng đậm. Nhìn bằng: thấy container trên cùng của mỗi chồng, màu nhạt là hàng trong hầm. Số phía trên là số bay 40 ft, màu cam là bay cẩu đang làm.
       </p>
     </div>
   );

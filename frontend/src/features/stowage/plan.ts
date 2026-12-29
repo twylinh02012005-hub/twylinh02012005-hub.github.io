@@ -19,6 +19,8 @@ function pickCargo(state: StowageState, cargo: CargoContainer[], title: string):
   return null;
 }
 
+const loadLabel = (title: string, cargo: CargoContainer[]) => `Nạp "${title}"${cargo.length ? `: ${cargo.length} container` : ''}`;
+
 /** Nạp, thay hoặc đặt lại cả phương án: xếp tự động, kịch bản, bài học, phương án đã lưu. */
 export const planReducers = {
   setBookings(state: StowageState, action: PayloadAction<Booking[]>) {
@@ -57,7 +59,7 @@ export const planReducers = {
     const setup = buildScenario(scenario.id);
     const cargo = pickCargo(state, setup.containers, scenario.title);
     if (!cargo) return;
-    record(state, 'lesson', scenario.title);
+    record(state, 'lesson', loadLabel(scenario.title, cargo));
     state.tankFills = setup.tankFills;
     state.ballastFill = setup.ballastFill;
     state.density = setup.density;
@@ -78,7 +80,7 @@ export const planReducers = {
     const setup = lesson.build();
     const cargo = pickCargo(state, setup.containers, lesson.title);
     if (!cargo) return;
-    record(state, 'lesson', lesson.title);
+    record(state, 'lesson', loadLabel(lesson.title, cargo));
     state.hatchOpen = true;
     stageCargo(state, cargo, false, animate);
     state.notice = null;

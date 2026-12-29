@@ -2,7 +2,10 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { buildFeederHull } from '../../services/containerShip';
 import { sampleSurfacePoints } from '../../services/pointCloud';
 import { store } from '../../app/store';
-import { applyScenario, clearCargo, landCargo, setBerthDepth, setCraneSpeed, setDensity } from '../stowage/stowageSlice';
+import {
+  applyScenario, clearCargo, dischargePort, landCargo, loadAt, setBallastFill, setBerthDepth, setCraneSpeed, setDensity, undo,
+} from '../stowage/stowageSlice';
+import { clearImpactLog } from './dossierSlice';
 import { closeWindow, openWindow } from '../windows/windowsSlice';
 import { startLoadingEngine } from './loadingEngine';
 
@@ -64,6 +67,94 @@ describe('bộ tính trạng thái tải', () => {
     vi.advanceTimersByTime(1);
     expect(dossier().containers).toBe(store.getState().stowage.containers);
     expect(dossier().planned).toBeNull();
+  });
+
+  describe('nhật ký', () => {
+    const settle = () => vi.advanceTimersByTime(1);
+    const log = () => dossier().impactLog;
+    /** Dòng mới ở đầu: mỗi dòng phải bắt đầu đúng ở chỗ dòng trước đó kết thúc. */
+    const expectChained = () => log().slice(0, -1).forEach((entry, i) => expect(entry.before).toEqual(log()[i + 1].after));
+    beforeEach(() => {
+      store.dispatch(clearCargo());
+      settle();
+      store.dispatch(clearImpactLog());
+    });
+
+    it('nạp, chỉnh nước dằn, đổi tỷ trọng, dỡ hết, hoàn tác: mỗi việc một dòng, số liệu nối tiếp nhau', () => {
+      store.dispatch(applyScenario({ id: 'good', animate: false }));
+      settle();
+      for (const fill of [0.4, 0.45, 0.5]) { store.dispatch(setBallastFill(fill)); settle(); }
+      store.dispatch(setDensity(1));
+      settle();
+      store.dispatch(clearCargo());
+      settle();
+      store.dispatch(undo());
+      settle();
+      expect(log().map((entry) => entry.label)).toEqual([
+        expect.stringMatching(/^Hoàn tác: Dỡ toàn bộ 706 container/),
+        expect.stringMatching(/^Dỡ toàn bộ 706 container, bơm nước dằn 50% → \d+%$/),
+        'Đổi tỷ trọng nước 1,025 → 1,000 t/m³',
+        expect.stringMatching(/^Chỉnh nước dằn 32% → 50%$/),
+        expect.stringMatching(/^Nạp ".*": 706 container$/),
+      ]);
+      expectChained();
+      expect(log()[0].after).toEqual(log()[1].before);
+      expect(log()[0].after.displacement).toBeCloseTo(dossier().ops!.displacement);
+    });
+
+    it('cẩu đang xếp: ghi ngay kết quả khi xong; bị cắt ngang thì ghi đúng số hàng đã xếp', () => {
+      store.dispatch(applyScenario({ id: 'good', animate: true }));
+      settle();
+      const { displacement } = log()[0].after;
+      expect(displacement).toBeCloseTo(dossier().planned!.ops.displacement);
+      for (let i = 0; i < 100; i += 1) store.dispatch(landCargo());
+      vi.advanceTimersByTime(1500);
+      expect(log()[0].after.displacement).toBe(displacement);
+      const partial = dossier().ops!.displacement;
+      store.dispatch(clearCargo());
+      settle();
+      expect(log()[1].label).toMatch(/\(dừng ở 100\/706\)$/);
+      expect(log()[1].after.displacement).toBeCloseTo(partial);
+      expectChained();
+    });
+
+    it('bấm xếp liên tiếp khi cẩu chưa xong: mỗi dòng chỉ tính container của nó', () => {
+      for (const row of [3, 4, 5]) store.dispatch(loadAt({ bay: 3, row, zone: 'hold' }));
+      settle();
+      expect(log()).toHaveLength(3);
+      const weight = store.getState().stowage.newWeight;
+      for (const { before, after } of log()) expect(after.displacement - before.displacement).toBeCloseTo(weight);
+      expectChained();
+      while (store.getState().stowage.lift) store.dispatch(landCargo());
+      settle();
+      expect(log()).toHaveLength(3);
+      expect(log()[0].after.displacement).toBeCloseTo(dossier().ops!.displacement);
+    });
+
+    it('dỡ tại từng cảng tới khi hết hàng thì dòng cuối tính cả nước dằn vừa bơm', () => {
+      store.dispatch(applyScenario({ id: 'good', animate: false }));
+      for (const port of ['danang', 'haiphong', 'hongkong'] as const) {
+        store.dispatch(dischargePort(port));
+        settle();
+        const { after } = log()[0];
+        while (store.getState().stowage.lift) store.dispatch(landCargo());
+        settle();
+        expect(log()[0].after).toEqual(after);
+        expect(after.displacement).toBeCloseTo(dossier().ops!.displacement);
+      }
+      expect(store.getState().stowage.containers).toEqual([]);
+      expect(log()).toHaveLength(4);
+      expectChained();
+    });
+
+    it('xóa nhật ký rồi tính lại thì dòng cũ không hiện lại', () => {
+      store.dispatch(applyScenario({ id: 'good', animate: true }));
+      settle();
+      store.dispatch(clearImpactLog());
+      while (store.getState().stowage.lift) store.dispatch(landCargo());
+      settle();
+      expect(log()).toEqual([]);
+    });
   });
 
   it('bảng KN chỉ có khi cửa sổ mở và theo đúng tỷ trọng', () => {

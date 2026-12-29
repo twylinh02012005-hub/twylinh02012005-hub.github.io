@@ -1,9 +1,26 @@
 import { current } from '@reduxjs/toolkit';
-import { cargoAfterLoading } from './rules';
+import { formatFixed, formatNumber } from '../../utils/math';
+import { afterLift, cargoAfterLoading } from './rules';
 import type { OperationRecord, OpKind, StowageState } from './state';
 
 const MAX_LOG = 40;
 const MAX_UNDO = 20;
+
+/**
+ * Mở một dòng nhật ký. `continues`: lượt cẩu đang chạy vẫn làm tiếp nên tính từ lúc nó xong; ngược lại thao tác này
+ * cắt ngang lượt cẩu nên tính từ số hàng thật đang có trên tàu.
+ */
+function openEntry(state: StowageState, label: string, continues: boolean): void {
+  const snapshot = current(state);
+  const { lift, containers, density } = snapshot;
+  state.opCounter += 1;
+  state.logOp = {
+    id: state.opCounter,
+    label,
+    before: continues ? afterLift(snapshot) : { containers, tanks: snapshot.tankFills ?? snapshot.ballastFill, density },
+    cut: lift && !continues ? `dừng ở ${lift.index}/${lift.total}` : undefined,
+  };
+}
 
 /** Ghi nhận thao tác: lưu ảnh chụp danh sách container trước khi thay đổi. */
 export function record(state: StowageState, kind: OpKind, label: string): void {
@@ -11,12 +28,12 @@ export function record(state: StowageState, kind: OpKind, label: string): void {
   // Hàng đang chờ dỡ còn nằm trên tàu nên không cộng thêm.
   const snapshot = current(state);
   const previous = cargoAfterLoading(snapshot);
+  openEntry(state, label, kind === 'load');
   if (kind !== "load") state.lift = null;
-  state.opCounter += 1;
   const entry: OperationRecord = { id: state.opCounter, kind, label };
   state.lastOp = { ...entry, prevContainers: snapshot.containers, prevTanks: state.tankFills ?? state.ballastFill, prevDensity: state.density };
   const {ballastFill,tankFills,density,scenarioId,lessonId,hatchOpen,selectedId,bookings,cargoSeed} = snapshot;
-  state.history = [...state.history, {containers:previous,ballastFill,tankFills,density,scenarioId,lessonId,hatchOpen,selectedId,bookings,cargoSeed}].slice(-MAX_UNDO);
+  state.history = [...state.history, {containers:previous,ballastFill,tankFills,density,scenarioId,lessonId,hatchOpen,selectedId,bookings,cargoSeed,label}].slice(-MAX_UNDO);
   state.lastEdit = null;
   if (kind === 'auto' || kind === 'reset') state.scenarioId = undefined;
   state.log = [entry, ...state.log].slice(0, MAX_LOG);
@@ -26,18 +43,34 @@ export function record(state: StowageState, kind: OpKind, label: string): void {
 export function recordEdit(state: StowageState, kind: 'ballast' | 'density'): void {
   if (state.lastEdit === kind) return;
   const { ballastFill, tankFills, density } = state;
-  state.history.push({ ballastFill, tankFills: tankFills && { ...tankFills }, density });
+  const label = kind === 'ballast' ? 'Chỉnh nước dằn' : 'Đổi tỷ trọng nước';
+  openEntry(state, label, true);
+  state.history.push({ ballastFill, tankFills: tankFills && { ...tankFills }, density, label });
   if (state.history.length > MAX_UNDO) state.history.shift();
   state.lastEdit = kind;
 }
 
+/** Ghi mức trước và sau vào tên dòng nhật ký; kéo thanh trượt nhiều bước vẫn là một dòng. */
+export function labelEdit(state: StowageState): void {
+  const start = state.history[state.history.length - 1];
+  if (!state.logOp || !start) return;
+  state.logOp.label = state.lastEdit === 'ballast'
+    ? `${start.label} ${ballastChange(start.ballastFill, state.ballastFill)}`
+    : `${start.label} ${formatFixed(start.density, 3)} → ${formatFixed(state.density, 3)} t/m³`;
+}
+
+export const ballastChange = (from: number, to: number): string => `${formatNumber(from * 100, 0)}% → ${formatNumber(to * 100, 0)}%`;
+
 export const historyReducers = {
   undo(state: StowageState) {
-    const previous = state.history.pop();
-    if (!previous) {
+    const last = state.history.pop();
+    if (!last) {
       state.notice = 'Không còn thao tác để hoàn tác.';
       return;
     }
+    const { label, ...previous } = last;
+    // Hoàn tác nước dằn hoặc tỷ trọng thì lượt cẩu vẫn làm tiếp.
+    openEntry(state, `Hoàn tác: ${label}`, !previous.containers);
     Object.assign(state, previous);
     state.lastEdit = null;
     if (previous.containers) {

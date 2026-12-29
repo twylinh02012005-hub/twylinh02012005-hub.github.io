@@ -4,7 +4,8 @@ import type { StowageState } from '../../features/stowage/stowageSlice';
 import { overstowed } from '../autoStow';
 import { validateBayPlan } from '../bayValidation';
 import { isPlanData } from '../planData';
-import { buildScenario } from '../scenarios';
+import { LESSONS } from '../lessons';
+import { buildScenario, SCENARIOS } from '../scenarios';
 import { overloadedStacks, type CargoContainer } from '../stowage';
 import { evaluate } from './helpers';
 
@@ -110,6 +111,38 @@ describe('hoàn tác nước dằn và tỷ trọng', () => {
 it('dỡ toàn bộ thì không còn ghi tên bài học', () => {
   const s = run(init(), plan.applyLesson({ id: 'practical-plan', animate: false }), plan.clearCargo());
   expect([s.lessonId, s.containers.length]).toEqual([null, 0]);
+});
+
+describe('dỡ hết hàng thì bơm nước dằn', () => {
+  const plans = [
+    ...SCENARIOS.map(({ id }) => [id, plan.applyScenario({ id, animate: false })] as const),
+    ...LESSONS.map(({ id }) => ['bài ' + id, plan.applyLesson({ id, animate: false })] as const),
+  ];
+  it.each(plans)('%s: dỡ toàn bộ xong tàu đạt mọi mục, hoàn tác thì trả lại hàng và nước dằn', (_name, load) => {
+    const loaded = run(init(), load);
+    const s = run(loaded, plan.clearCargo());
+    if (!loaded.containers.length) return;
+    expect(evaluate(s).safety.checks.filter((c) => c.level !== 'pass')).toEqual([]);
+    const back = run(s, plan.undo());
+    expect([back.containers, back.ballastFill, back.tankFills]).toEqual([loaded.containers, loaded.ballastFill, loaded.tankFills]);
+  });
+  const ports = ['danang', 'haiphong', 'hongkong'].map((port) => plan.dischargePort(port as 'danang'));
+  it.each([0, 1] as const)('dỡ lần lượt từng cảng (tốc độ %i): chỉ bơm khi tàu đã hết hàng', (speed) => {
+    let s = run(init(), plan.setCraneSpeed(speed), plan.applyScenario({ id: 'good', animate: false }));
+    const { ballastFill } = s;
+    for (const port of ports) {
+      expect(s.ballastFill).toBe(ballastFill);
+      s = run(s, port, plan.completeCrane());
+    }
+    expect(s.containers).toEqual([]);
+    expect(evaluate(s).safety.level).toBe('pass');
+  });
+  it('bài học tự hướng dẫn bơm dằn, và dỡ lẻ một container, thì giữ nguyên mức nước', () => {
+    const lesson = run(init(), plan.setCraneSpeed(0), plan.applyLesson({ id: 'voyage', animate: false }));
+    expect(run(lesson, ...ports)).toMatchObject({ containers: [], ballastFill: lesson.ballastFill });
+    const single = run(init(), plan.setCraneSpeed(0), plan.setBallastFill(0.1), plan.loadAt({ bay: 3, row: 4, zone: 'hold' }));
+    expect(run(single, plan.dischargeContainer(single.containers[0].id))).toMatchObject({ containers: [], ballastFill: 0.1 });
+  });
 });
 
 describe('dữ liệu lưu trong trình duyệt', () => {

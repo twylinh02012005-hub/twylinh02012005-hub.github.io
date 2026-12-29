@@ -9,7 +9,7 @@ import {
 import { positionCodeSpaced } from '../../services/autoStow';
 import { formatNumber } from '../../utils/math';
 import { stageCargo, stageDischarge } from './crane';
-import { record } from './history';
+import { ballastChange, record } from './history';
 import { portName, warningText } from './labels';
 import {
   cargoAfterLoading,
@@ -20,7 +20,7 @@ import {
   settleStacks,
   topOverall,
 } from './rules';
-import type { StowageState } from './state';
+import { sailingBallast, type StowageState } from './state';
 
 function loadContainer(state: StowageState, bay: number, row: number, zone: CargoZone, exactTier?: number, requestedHalf?: BayHalf): void {
   if (state.lift?.kind === 'discharge') {
@@ -162,7 +162,7 @@ export const cargoReducers = {
       state.notice = 'Cần đảo chuyển hai nửa bay trước khi dỡ cảng này.';
       return;
     }
-    const label = `Cập cảng ${portName(port)}: dỡ ${count} container`;
+    const label = `Cập cảng ${portName(port)}: dỡ ${count} container${remaining.length || state.lessonId ? '' : ', bơm nước dằn'}`;
     record(state, 'port', rehandled ? `${label}, đảo chuyển ${rehandled} container` : label);
     // Không có hàng nào đè lên thì cẩu dỡ từng container; phải nhấc hàng khác ra rồi xếp lại thì cập nhật một lần.
     if (!rehandled) stageDischarge(state, state.containers.filter((c) => c.port === port), true);
@@ -175,8 +175,14 @@ export const cargoReducers = {
   clearCargo(state: StowageState) {
     const aboard = state.containers.length;
     if (!aboard && !state.lift) return;
-    record(state, 'discharge', aboard ? `Dỡ toàn bộ ${aboard} container` : 'Hủy lượt xếp, tàu chưa có hàng');
+    const ballast = sailingBallast(state.tankFills);
+    const pumped = Math.abs(ballast.ballastFill - state.ballastFill) > 0.005 ? `, bơm nước dằn ${ballastChange(state.ballastFill, ballast.ballastFill)}` : '';
+    const label = (aboard ? `Dỡ toàn bộ ${aboard} container` : 'Hủy lượt xếp, tàu chưa có hàng') + pumped;
+    record(state, 'discharge', label);
     state.containers = [];
+    // Tàu rỗng mà giữ nước dằn của lúc chở hàng thì nổi quá cao, chân vịt không ngập hết.
+    Object.assign(state, ballast);
+    if (pumped) state.notice = `${label} để tàu đủ mớn khi không có hàng.`;
     state.scenarioId = undefined;
     state.lessonId = null;
     state.selectedId = null;

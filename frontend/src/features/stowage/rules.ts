@@ -11,9 +11,26 @@ import {
   type PortId,
 } from '../../services/stowage';
 import { tierCapacity } from '../../services/autoStow';
-import type { StowageState } from './state';
+import { sailingBallast, type LoadSnapshot, type StowageState } from './state';
 
 // Luật xếp dỡ: chỉ đọc state, không thay đổi gì.
+
+/**
+ * Dỡ cả loạt mà tàu hết hàng thì bơm nước dằn ngay, nếu không tàu nổi quá cao và chân vịt nhô lên mặt nước.
+ * Bài học tự hướng dẫn bơm dằn nên không bơm hộ.
+ */
+export const pumpsWhenEmpty = ({ lift, lessonId }: Pick<StowageState, 'lift' | 'lessonId'>, left: number): boolean =>
+  !left && !lessonId && lift?.kind === 'discharge' && !!lift.bulk;
+
+/** Trạng thái tải khi cẩu làm xong lượt đang chạy; không có lượt nào thì là trạng thái hiện tại. */
+export function afterLift(state: StowageState): LoadSnapshot {
+  const { lift, density } = state;
+  const now = { tanks: state.tankFills ?? state.ballastFill, density };
+  if (lift?.kind !== 'discharge') return { ...now, containers: cargoAfterLoading(state) };
+  const leaving = new Set(lift.queue.map((c) => c.id));
+  const containers = state.containers.filter((c) => !leaving.has(c.id));
+  return { ...now, containers, tanks: pumpsWhenEmpty(state, containers.length) ? sailingBallast(state.tankFills).tankFills : now.tanks };
+}
 
 export function placementTier(items: CargoContainer[], bay: number, row: number, zone: CargoZone,
   feet: 20 | 40, half: BayHalf): number {

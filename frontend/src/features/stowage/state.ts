@@ -2,7 +2,7 @@ import type { CargoContainer, CargoZone, PortId } from '../../services/stowage';
 import type { Booking } from '../../services/autoStow';
 import { STANDARD_BOOKINGS } from '../../services/lessons';
 import { buildScenario, HOME_PORT, type ScenarioId } from '../../services/scenarios';
-import type { TankLoading } from '../../services/tanks';
+import { ballastFraction, CONSUMABLE_FILL, TANKS, type TankLoading } from '../../services/tanks';
 import { BERTH_DEPTH } from '../../services/shipConstants';
 
 export type PlanMode = 'add' | 'remove' | 'move';
@@ -19,6 +19,22 @@ export interface LastOperation extends OperationRecord {
   prevContainers: CargoContainer[];
   prevTanks: TankLoading;
   prevDensity: number;
+}
+
+/** Hàng, két và nước tại một thời điểm. */
+export interface LoadSnapshot {
+  containers: CargoContainer[];
+  tanks: TankLoading;
+  density: number;
+}
+
+/** Thao tác mới nhất cần ghi vào nhật ký, gồm cả chỉnh nước dằn, đổi tỷ trọng và hoàn tác. */
+export interface LoggedOperation {
+  id: number;
+  label: string;
+  before: LoadSnapshot;
+  /** Lượt cẩu của thao tác trước bị thao tác này cắt ngang tại đâu. */
+  cut?: string;
 }
 
 export interface StowageState {
@@ -44,6 +60,7 @@ export interface StowageState {
   /** Container đang chọn trên Bay Plan. */
   selectedId: number | null;
   lastOp: LastOperation | null;
+  logOp: LoggedOperation | null;
   log: OperationRecord[];
   opCounter: number;
   lessonId: string | null;
@@ -51,7 +68,8 @@ export interface StowageState {
   cargoSeed: number;
   /** Trạng thái trước từng thao tác, để hoàn tác. Chỉnh nước dằn hoặc tỷ trọng thì chỉ lưu két và nước. */
   history: (Pick<StowageState, 'ballastFill'|'tankFills'|'density'>
-    & Partial<Pick<StowageState, 'containers'|'scenarioId'|'lessonId'|'hatchOpen'|'selectedId'|'bookings'|'cargoSeed'>>)[];
+    & Partial<Pick<StowageState, 'containers'|'scenarioId'|'lessonId'|'hatchOpen'|'selectedId'|'bookings'|'cargoSeed'>>
+    & { label: string })[];
   /** Lần chỉnh nước gần nhất. Kéo thanh trượt sinh nhiều bước nhỏ, gộp thành một lần hoàn tác. */
   lastEdit: 'ballast' | 'density' | null;
   berthDepth: number;
@@ -66,6 +84,20 @@ export interface StowageState {
 // Dùng cùng cấu hình két với kịch bản tàu chạy dằn; không bơm mặc định
 // theo thứ tự từ lái lên mũi, vì điều đó gây chúi lái lớn khi tàu không hàng.
 export const defaultBallast = buildScenario('ballast');
+/**
+ * Các két để trống khi tàu không hàng mà ít nhiên liệu. Đuôi tàu nhẹ nên phải dằn nhiều hơn lúc đủ nhiên liệu
+ * thì chân vịt mới ngập hết. Các két khác bơm đầy, không có mặt thoáng.
+ */
+const LOW_FUEL_EMPTY = ['forepeak', 'sb-p2', 'sb-s2'];
+
+/** Bơm nước dằn cho tàu chạy không hàng; nhiên liệu, dầu và nước ngọt giữ nguyên. */
+export function sailingBallast(fills?: Record<string, number>): { tankFills: Record<string, number>; ballastFill: number } {
+  const full = defaultBallast.tankFills;
+  const lowFuel = (fills?.['fo-p'] ?? CONSUMABLE_FILL['fo-p']) < full['fo-p'];
+  const tankFills = { ...fills };
+  for (const { id, group } of TANKS) if (group === 'Nước dằn') tankFills[id] = lowFuel ? Number(!LOW_FUEL_EMPTY.includes(id)) : full[id];
+  return { tankFills, ballastFill: ballastFraction(tankFills) };
+}
 export const initialState: StowageState = {
   containers: defaultBallast.containers,
   speed: 1, lift: null,
@@ -81,6 +113,7 @@ export const initialState: StowageState = {
   hatchOpen: true,
   selectedId: null,
   lastOp: null,
+  logOp: null,
   log: [],
   opCounter: 0,
   lessonId: null,

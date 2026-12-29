@@ -5,8 +5,8 @@ import { buildHullModel, dossierOf, EMPTY_DOSSIER, floatingPose, plannedOf, type
 import { computeLoadingStability } from '../../services/loadingStability';
 import { StabilityClient } from '../../services/stabilityClient';
 import type { OpsResult, PointCloudData } from '../../types/ship';
-import { cargoAfterLoading } from '../stowage/stowageSlice';
-import { setDossier } from './dossierSlice';
+import { afterLift, cargoAfterLoading, type LoadSnapshot, type LoggedOperation } from '../stowage/stowageSlice';
+import { setDossier, snapshotOf, type ImpactLogEntry } from './dossierSlice';
 
 /** Nhịp tính lại trong lúc cẩu xếp hoặc dỡ cả loạt (ms). */
 const BULK_MS = 1000;
@@ -26,6 +26,7 @@ function inputsOf({ stowage, settings, windows }: ReturnType<AppStore['getState'
     tanks: stowage.tankFills ?? stowage.ballastFill,
     density: stowage.density,
     lastOp: stowage.lastOp,
+    logOp: stowage.logOp,
     berthDepth: stowage.berthDepth,
     knOpen: windows.entities.knTable.open,
     // Cẩu xếp thêm từng container không đổi phương án cuối, nên chỉ tính lại khi có thao tác mới.
@@ -54,6 +55,39 @@ export function startLoadingEngine(
   let lastRun = -Infinity;
   /** Số thứ tự phương án đang xếp, để bỏ kết quả của phương án cũ về muộn. */
   let planId = 0;
+  /** Thao tác chưa chốt trạng thái "sau": thao tác mới nhất, và các thao tác vừa thêm từ lần tính trước. */
+  let open: LoggedOperation[] = [];
+  /** Dòng nhật ký chờ ghi cùng kết quả tính. */
+  const entries = new Map<number, ImpactLogEntry>();
+
+  function watchLog(): void {
+    const { logOp } = store.getState().stowage;
+    if (!logOp || logOp === open[open.length - 1]) return;
+    open = [...open.filter((op) => op.id !== logOp.id), logOp];
+  }
+
+  /**
+   * Trạng thái "sau" của một thao tác là trạng thái "trước" của thao tác kế tiếp; thao tác mới nhất thì tính lúc cẩu
+   * làm xong. Nhờ vậy các dòng luôn nối tiếp nhau, không dòng nào ghi số liệu dở dang.
+   */
+  function updateLog({ table }: HullModel): void {
+    if (!open.length) return;
+    const ops = ({ containers, tanks, density }: LoadSnapshot) => computeLoadingStability(table, containers, deckYAt, tanks, density);
+    const states = [...open.map((op) => op.before), afterLift(store.getState().stowage)].map(ops);
+    open.forEach(({ id, label }, i) => {
+      const [before, after] = [states[i], states[i + 1]];
+      const cut = open[i + 1]?.cut;
+      if (before && after) entries.set(id, { opId: id, label: cut ? `${label} (${cut})` : label, before: snapshotOf(before), after: snapshotOf(after) });
+    });
+    open = open.slice(-1);
+  }
+
+  /** Lấy các dòng đang chờ ra để ghi. */
+  function takeEntries(): ImpactLogEntry[] {
+    const list = [...entries.values()].sort((a, b) => a.opId - b.opId);
+    entries.clear();
+    return list;
+  }
 
   const clearanceOf = (ops: OpsResult, berthDepth: number) => {
     const { sinkY, trimRad, heelRad } = floatingPose(ops, 0);
@@ -66,7 +100,9 @@ export function startLoadingEngine(
       store.dispatch(setDossier({ ...EMPTY_DOSSIER, clearance: null }));
       return;
     }
+    updateLog(hullModel);
     client?.curve(ops.volume, ops.kgCorr, (cargoKn) => store.dispatch(setDossier({
+      logged: takeEntries(),
       ...dossierOf(hullModel, { containers, tanks, density, lastOp, ops, cargoKn }, deckYAt),
       clearance: clearanceOf(ops, store.getState().stowage.berthDepth),
     })));
@@ -114,7 +150,7 @@ export function startLoadingEngine(
       if (!hull) return;
       client = new StabilityClient({ table: hull.table, stations: hull.stations });
     }
-    if (changed('containers', 'tanks', 'density', 'lastOp')) solve(hull, next);
+    if (changed('containers', 'tanks', 'density', 'lastOp', 'logOp')) solve(hull, next);
     else if (changed('berthDepth')) {
       const { ops } = store.getState().dossier;
       if (ops) store.dispatch(setDossier({ clearance: clearanceOf(ops, next.berthDepth) }));
@@ -124,6 +160,7 @@ export function startLoadingEngine(
   }
 
   function schedule(): void {
+    watchLog();
     const next = inputsOf(store.getState());
     const keys = (Object.keys(next) as (keyof Inputs)[]).filter((key) => next[key] !== done?.[key]);
     if (!keys.length) return;
@@ -136,6 +173,7 @@ export function startLoadingEngine(
     timer = setTimeout(run, wait);
   }
 
+  watchLog();
   run();
   const unsubscribe = store.subscribe(schedule);
   return () => {

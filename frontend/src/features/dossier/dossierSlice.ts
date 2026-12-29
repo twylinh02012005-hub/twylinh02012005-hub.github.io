@@ -60,6 +60,8 @@ export interface DossierState {
   /** Trạng thái tải khi cẩu xếp xong cả phương án; null khi không xếp cả loạt. */
   planned: PlannedLoading | null;
   impactLog: ImpactLogEntry[];
+  /** Số của thao tác mới nhất đã vào nhật ký, để dòng đã xóa không hiện lại khi tính lại. */
+  lastLogged: number;
 }
 
 const initialState: DossierState = {
@@ -79,6 +81,7 @@ const initialState: DossierState = {
   impact: null,
   planned: null,
   impactLog: [],
+  lastLogged: 0,
 };
 
 export function snapshotOf(ops: OpsResult): StateSnapshot {
@@ -100,20 +103,18 @@ const dossierSlice = createSlice({
   name: 'dossier',
   initialState,
   reducers: {
-    /** Ghi kết quả tính. Có so sánh "trước → sau" thì ghi luôn vào nhật ký, mỗi thao tác một dòng. */
-    setDossier(state, action: PayloadAction<Partial<Omit<DossierState, 'impactLog'>>>) {
-      Object.assign(state, action.payload);
-      const { impact } = action.payload;
-      if (!impact) return;
-      const entry: ImpactLogEntry = {
-        opId: impact.opId,
-        label: impact.label,
-        before: snapshotOf(impact.before),
-        after: snapshotOf(impact.after),
-      };
-      const index = state.impactLog.findIndex((item) => item.opId === impact.opId);
-      if (index >= 0) state.impactLog[index] = entry;
-      else state.impactLog = [entry, ...state.impactLog].slice(0, 40);
+    /** Ghi kết quả tính, kèm các dòng nhật ký mới hoặc vừa đổi (`logged`, cũ trước mới sau). */
+    setDossier(state, action: PayloadAction<Partial<Omit<DossierState, 'impactLog' | 'lastLogged'>> & { logged?: ImpactLogEntry[] }>) {
+      const { logged = [], ...results } = action.payload;
+      Object.assign(state, results);
+      for (const entry of logged) {
+        const index = state.impactLog.findIndex((item) => item.opId === entry.opId);
+        if (index >= 0) state.impactLog[index] = entry;
+        else if (entry.opId > state.lastLogged) {
+          state.impactLog = [entry, ...state.impactLog].slice(0, 40);
+          state.lastLogged = entry.opId;
+        }
+      }
     },
     clearImpactLog(state) {
       state.impactLog = [];

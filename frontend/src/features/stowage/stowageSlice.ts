@@ -4,7 +4,7 @@ import type { PortId } from '../../services/stowage';
 import { adjustBallast } from '../../services/tanks';
 import { cargoReducers } from './cargo';
 import { craneReducers } from './crane';
-import { historyReducers, recordEdit } from './history';
+import { historyReducers, labelEdit, recordEdit } from './history';
 import { planReducers } from './plan';
 import { initialState, type PlanMode, type StowageState } from './state';
 
@@ -34,11 +34,13 @@ const stowageSlice = createSlice({
       recordEdit(state, 'ballast');
       state.ballastFill = fill;
       if (state.tankFills) state.tankFills = adjustBallast(state.tankFills, state.ballastFill);
+      labelEdit(state);
     },
     setDensity(state, action: PayloadAction<number>) {
       if (action.payload === state.density) return;
       recordEdit(state, 'density');
       state.density = action.payload;
+      labelEdit(state);
     },
     setHatchOpen(state, action: PayloadAction<boolean>) {
       if (state.lift) {
@@ -103,9 +105,9 @@ export const {
 
 export const selectStowage = (state: RootState): StowageState => state.stowage;
 
-export type { LastOperation, PlanMode, StowageState } from './state';
+export type { LastOperation, LoadSnapshot, LoggedOperation, PlanMode, StowageState } from './state';
 export {
-  canStack, cargoAfterLoading, cargoInPlacement, hatchClosed, isContainerAccessible, placementTier, rehandledFor,
+  afterLift, canStack, cargoAfterLoading, cargoInPlacement, hatchClosed, isContainerAccessible, placementTier, rehandledFor,
 } from './rules';
 
 export default stowageSlice.reducer;

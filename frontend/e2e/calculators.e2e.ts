@@ -88,3 +88,25 @@ test('bản bố trí chung: chuyển giữa hình tàu và bản vẽ bố trí
   await expect(window.locator('svg[aria-label="Mặt bằng các két"]')).toBeVisible();
   await expect(window.getByRole('img', { name: 'Bản bố trí chung nhìn bên' })).toHaveCount(0);
 });
+
+test('bản bố trí chung vẽ đúng hàng trên tàu khi xếp, hoàn tác và dỡ', async ({ app, page }) => {
+  await app.instantCrane();
+  await page.getByRole('banner').getByRole('button', { name: 'Bố trí chung', exact: true }).click();
+  const window = app.window('Bản bố trí chung');
+  const views = ['nhìn bên', 'nhìn bằng'].map((view) => window.getByRole('img', { name: `Bản bố trí chung ${view}` }));
+  const expectBoxes = async (count: number) => { for (const view of views) await expect(view.locator('[data-cargo]')).toHaveCount(count); };
+  await expectBoxes(0);
+  await app.button('+ Xếp một container').click();
+  await expectBoxes(1);
+  await expect(window.getByText('Trên tàu: 0 × 20′, 1 × 40′')).toBeVisible();
+  await app.button('↶ Hoàn tác').click();
+  await expectBoxes(0);
+
+  const { short, long } = await app.loadScenario('Xếp cân bằng theo cảng dỡ');
+  await expect(window.getByText(`Trên tàu: ${short} × 20′, ${long} × 40′`)).toBeVisible();
+  await expect(views[0].locator('[data-cargo="hold"]')).not.toHaveCount(0);
+  await expect(views[0].locator('[data-cargo="deck"]')).not.toHaveCount(0);
+  await app.button('Dỡ').click();
+  await app.button('Dỡ toàn bộ hàng').click();
+  await expectBoxes(0);
+});

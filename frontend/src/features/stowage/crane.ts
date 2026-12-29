@@ -1,7 +1,8 @@
 import { original, type PayloadAction } from '@reduxjs/toolkit';
 import type { CargoContainer } from '../../services/stowage';
 import { bayTurn } from '../../services/workPlan';
-import type { StowageState } from './state';
+import { pumpsWhenEmpty } from './rules';
+import { sailingBallast, type StowageState } from './state';
 
 /** `aboard`: hàng quá cảnh đã có trên tàu, cẩu không phải xếp. */
 export function stageCargo(state: StowageState, cargo: CargoContainer[], append = false, animate = true, aboard: CargoContainer[] = []) {
@@ -21,15 +22,21 @@ export function stageCargo(state: StowageState, cargo: CargoContainer[], append 
 }
 
 export function stageDischarge(state: StowageState, cargo: CargoContainer[], bulk = false): void {
-  if (!cargo.length || !state.speed) {
-    const ids = new Set(cargo.map((item) => item.id));
-    state.containers = state.containers.filter((item) => !ids.has(item.id));
-    return;
-  }
+  if (!cargo.length) return;
   // Dỡ hàng boong trước, trong mỗi vùng dỡ từng bay từ tầng trên xuống.
   const queue = [...cargo].sort((a, b) => Number(b.zone === 'deck') - Number(a.zone === 'deck')
     || bayTurn(a.bay) - bayTurn(b.bay) || a.bay - b.bay || b.tier - a.tier || a.row - b.row);
   state.lift = { queue, index: 0, total: queue.length, paused: false, kind: 'discharge', bulk };
+  if (!state.speed) finishLift(state);
+}
+
+/** Kết thúc lượt cẩu; tàu vừa dỡ hết hàng thì bơm nước dằn. */
+function endLift(state: StowageState): void {
+  if (pumpsWhenEmpty(state, state.containers.length)) {
+    Object.assign(state, sailingBallast(state.tankFills));
+    state.notice = 'Tàu đã hết hàng. Đã bơm nước dằn để tàu đủ mớn và chân vịt ngập hết.';
+  }
+  state.lift = null;
 }
 
 function finishLift(state: StowageState) {
@@ -40,7 +47,7 @@ function finishLift(state: StowageState) {
     if (kind === 'discharge') state.containers = state.containers.filter((item) => !ids.has(item.id));
     else state.containers.push(...queue);
   }
-  state.lift = null;
+  endLift(state);
 }
 
 /** Cẩu làm xong các container `pick` chọn trong hàng đợi. Đọc mảng gốc, vì duyệt bản nháp của Immer phải bọc từng container. */
@@ -56,7 +63,7 @@ function landItems(state: StowageState, pick: (item: CargoContainer, index: numb
     state.containers = (original(state.containers) ?? state.containers).filter((c) => !ids.has(c.id));
   } else state.containers.push(...landed);
   if (!rest.length) {
-    state.lift = null;
+    endLift(state);
     return;
   }
   lift.queue = rest;
@@ -76,7 +83,7 @@ export const craneReducers = {
   landCargoAt(state: StowageState, action: PayloadAction<number>) {
     landItems(state, (item) => item.id === action.payload);
   },
-  /** Nhiều container tới nơi trong cùng một khung hình thì ghi một lần. */
+  /** Hai cẩu cùng đặt xong trong một khung hình thì ghi một lần. */
   landCargoBatch(state: StowageState, action: PayloadAction<number[]>) {
     landItems(state, (item) => action.payload.includes(item.id));
   },

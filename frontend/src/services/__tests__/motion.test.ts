@@ -1,104 +1,90 @@
 import { describe, expect, it } from 'vitest';
-import { Vector3 } from 'three';
-import { CargoStream, CLEAR_Y, FLIGHT_SECONDS, flightPoint, LANE_Y, overLaneSeconds } from '../cargoStream';
-import { bulkSeconds, cranePace, MAX_PACE, nextToMove } from '../cranePace';
+import { Vector3, type Object3D } from 'three';
+import { buildFeederHull } from '../containerShip';
+import { CraneCrew } from '../craneCrew';
+import { bulkSeconds, cranePace, nextToMove } from '../cranePace';
+import { buildPortScene } from '../port';
 import { ResolutionGovernor } from '../resolutionGovernor';
 import { buildScenario } from '../scenarios';
-import { overlaps, type CargoContainer } from '../stowage';
+import { cargoZ, containerCenterHeight, overlaps, rowCenterX, type CargoContainer } from '../stowage';
+import { bayTurn } from '../workPlan';
 
 const box = (id: number, bay: number, zone: CargoContainer['zone'] = 'hold') => ({ id, bay, zone, row: 0, tier: id, port: 'danang', weight: 10, shade: 0 }) as CargoContainer;
 
-describe('nhịp cẩu', () => {
-  it('cẩu không chạy nhanh hơn mức mắt nhìn mượt, phần dư thành dòng container', () => {
-    expect(cranePace(1, false)).toEqual({ pace: 1, gap: Infinity });
-    for (const rate of [1, 4, 16]) {
-      expect(cranePace(rate, true).pace).toBe(MAX_PACE);
-      expect(cranePace(rate, true).gap).toBeLessThan(0.5);
-    }
-  });
-
-  it('ước tính thời gian xếp cả tàu khớp số đo trên trình duyệt', () => {
-    // Đo với 716 container: 16× hết 31,5 s; 1× là 0,186 s và 4× là 0,057 s mỗi container.
-    expect(bulkSeconds(716, 16)).toBeCloseTo(31.5, -1);
-    expect((bulkSeconds(716, 1) - bulkSeconds(0, 1)) / 716).toBeCloseTo(0.186, 2);
-    expect((bulkSeconds(716, 4) - bulkSeconds(0, 4)) / 716).toBeCloseTo(0.057, 2);
-  });
+it('nhịp cẩu tăng đúng theo tốc độ đã chọn', () => {
+  expect(cranePace(1, false)).toBe(1);
+  for (const bulk of [false, true]) for (const rate of [4, 16]) expect(cranePace(rate, bulk)).toBeCloseTo(rate * cranePace(1, bulk));
 });
 
-describe('dòng container', () => {
-  const lane = new Vector3(25, LANE_Y, 10);
-
-  it('đi từ làn xe tới đúng ô, qua trên hàng boong, không nhảy quãng', () => {
-    for (const to of [new Vector3(-10, 4, 14), new Vector3(8, 27, 0)]) {
-      expect(flightPoint(lane, to, 0).distanceTo(lane)).toBeLessThan(1e-6);
-      expect(flightPoint(lane, to, 1).distanceTo(to)).toBeLessThan(1e-6);
-      let last = lane.clone();
-      let highest = 0;
-      for (let t = 0; t <= 1; t += 1 / 60 / FLIGHT_SECONDS) {
-        const at = flightPoint(lane, to, t);
-        expect(at.distanceTo(last)).toBeLessThan(1.6);
-        highest = Math.max(highest, at.y);
-        last = at;
-      }
-      expect(highest).toBeGreaterThan(CLEAR_Y - 3);
-    }
-  });
-
-  it('nhận container đang treo trên làn từ cẩu: tiếp tục từ đúng chỗ đó', () => {
-    for (const cell of [new Vector3(-10, 4, 14), new Vector3(8, 27, 0)]) {
-      const at = flightPoint(lane, cell, 1 - overLaneSeconds(lane, cell) / FLIGHT_SECONDS);
-      expect(Math.abs(at.x - lane.x)).toBeLessThan(2);
-      expect(CLEAR_Y - at.y).toBeLessThan(2.5);
-    }
-  });
-
-  it('hai container liền nhau trong dòng nhanh nhất không chạm nhau khi còn trên cầu tàu', () => {
-    const { gap } = cranePace(16, true);
-    const to = new Vector3(-10, 6, 10);
-    for (let t = 0; t < 0.6; t += 0.01) {
-      const a = flightPoint(lane, to, t);
-      const b = flightPoint(lane, to, t + gap / FLIGHT_SECONDS);
-      expect(Math.max(Math.abs(a.x - b.x) / 2.44, Math.abs(a.y - b.y) / 2.59)).toBeGreaterThan(1);
-    }
-  });
-
-  /** Chạy dòng của từng bay tới hết; kiểm tra mọi lúc hàng trên tàu đều có đỡ. */
-  const play = (kind: 'load' | 'discharge') => {
-    const { containers } = buildScenario('nearfull');
-    const plan = containers.filter((c) => c.bay < 3);
-    let queue = [...plan].sort((a, b) => (kind === 'load' ? 1 : -1) * (Number(a.zone === 'deck') - Number(b.zone === 'deck') || a.tier - b.tier) || a.bay - b.bay);
+describe('hai cẩu làm hàng', () => {
+  const { deckYAt } = buildFeederHull();
+  /** Chạy hai cẩu ở 60 khung hình/giây tới khi xong; mọi khung hình đều kiểm tra số container đang treo và hàng trên tàu có đỡ. */
+  const play = (kind: 'load' | 'discharge', plan: CargoContainer[], rate: number) => {
+    const port = buildPortScene();
+    const hanging: Object3D[] = [];
+    port.group.traverse((object) => { if (object.name === 'hanging-container') hanging.push(object); });
+    const crew = new CraneCrew(port);
+    const sign = kind === 'load' ? 1 : -1;
+    let queue = [...plan].sort((a, b) => sign * (Number(a.zone === 'deck') - Number(b.zone === 'deck'))
+      || bayTurn(a.bay) - bayTurn(b.bay) || a.bay - b.bay || sign * (a.tier - b.tier) || a.row - b.row);
     const below = new Map(plan.map((c) => [c, plan.filter((d) => d.bay === c.bay && d.zone === c.zone && d.row === c.row && d.tier === c.tier - 1 && overlaps(d, c))]));
     const aboard = new Set(kind === 'load' ? [] : plan);
-    const stream = new CargoStream();
-    let seen = 0;
-    for (let frame = 0; queue.length && frame < 5000; frame += 1) {
-      const done = stream.advance(1 / 60);
-      const next = nextToMove(queue, { bay: queue[0].bay, zone: queue[0].zone, kind, airborne: stream.airborne, held: [] });
-      if (next && frame % 3 === 0) {
-        stream.launch(next, 0, '#fff', kind);
-        seen += 1;
-        if (kind === 'discharge') done.push(next);
-      }
-      for (const c of done) if (kind === 'load') aboard.add(c); else aboard.delete(c);
-      if (!done.length) continue;
-      queue = queue.filter((c) => !done.includes(c));
+    const seconds = cranePace(rate, true) / 60;
+    let frames = 0;
+    let most = 0;
+    let together = 0;
+    for (; queue.length && frames < 400_000; frames += 1) {
+      const { landed } = crew.advance(seconds, seconds, {
+        queue, kind, running: true,
+        place: (c) => new Vector3(rowCenterX(c.row), containerCenterHeight(c, deckYAt), cargoZ(c)),
+        look: (c) => ({ color: '#ffffff', short: c.feet === 20, id: c.id }),
+      });
+      most = Math.max(most, crew.lifted.length, hanging.filter((item) => item.visible).length);
+      together = Math.max(together, landed.length);
+      for (const c of landed) if (kind === 'load') aboard.add(c); else aboard.delete(c);
+      if (!landed.length) continue;
+      queue = queue.filter((c) => !landed.includes(c));
       for (const c of aboard) for (const d of below.get(c)!) if (!aboard.has(d)) throw new Error('container ' + c.id + ' nằm trên chỗ trống');
     }
-    stream.dispose();
-    return { left: queue.length, seen, total: plan.length, aboard: aboard.size };
+    return { left: queue.length, aboard: aboard.size, hooks: hanging.length, most, together, seconds: frames / 60 };
   };
+  const { containers } = buildScenario('good');
+  const some = containers.filter((c) => c.bay >= 3 && c.bay <= 5);
 
-  it.each(['load', 'discharge'] as const)('%s: container nào cũng bay qua cẩu, không lúc nào nằm trên chỗ trống', (kind) => {
-    const { left, seen, total, aboard } = play(kind);
-    expect([left, seen, aboard]).toEqual([0, total, kind === 'load' ? total : 0]);
+  it.each([['load', 4], ['load', 16], ['discharge', 16]] as const)('%s ở tốc độ %i×: mỗi cẩu chỉ treo một container, làm hết hàng, không container nào nằm trên chỗ trống', (kind, rate) => {
+    const { left, aboard, hooks, most, together } = play(kind, some, rate);
+    expect([left, aboard, hooks]).toEqual([0, kind === 'load' ? some.length : 0, 2]);
+    expect(most).toBe(2);
+    // Mỗi cẩu nhiều nhất một container trong một khung hình.
+    expect(together).toBeLessThanOrEqual(2);
+  });
+
+  it('thời gian ghi trên bảng khớp với lúc cẩu chạy thật', () => {
+    const { seconds } = play('load', containers, 16);
+    expect(Math.abs(seconds / bulkSeconds(containers.length, 16) - 1)).toBeLessThan(0.05);
+  });
+
+  it('phương án bị hủy giữa chừng thì cẩu buông container và nhận việc mới', () => {
+    const port = buildPortScene();
+    const crew = new CraneCrew(port);
+    const work = (queue: CargoContainer[]) => ({ queue, kind: 'load' as const, running: true, place: () => new Vector3(0, 20, 1.2), look: (c: CargoContainer) => ({ color: '#fff', short: false, id: c.id }) });
+    const first = box(0, 3);
+    for (let i = 0; i < 2000 && !crew.lifted.length; i += 1) crew.advance(0.1, 0.1, work([first]));
+    expect(crew.lifted).toHaveLength(1);
+    crew.advance(0.1, 0.1, null);
+    expect(crew.lifted).toEqual([]);
+    const other = box(5, 4);
+    let done: CargoContainer[] = [];
+    for (let i = 0; i < 2000 && !done.length; i += 1) done = crew.advance(0.1, 0.1, work([other])).landed;
+    expect(done).toEqual([other]);
   });
 
   it('container cẩu đang giữ thì hàng nằm trên nó phải chờ', () => {
     const queue = [box(0, 2), box(1, 2)];
-    const rule = { bay: 2, zone: 'hold', kind: 'load', airborne: new Set<CargoContainer>() } as const;
+    const rule = { bay: 2, zone: 'hold', kind: 'load' } as const;
     expect(nextToMove(queue, { ...rule, held: [] })).toBe(queue[0]);
     expect(nextToMove(queue, { ...rule, held: [queue[0]] })).toBeUndefined();
-    expect(nextToMove(queue, { ...rule, airborne: new Set([queue[0]]), held: [] })).toBe(queue[1]);
+    expect(nextToMove(queue, { ...rule, held: [queue[0]], finishing: queue[0] })).toBe(queue[1]);
     expect(nextToMove(queue, { ...rule, kind: 'discharge', held: [] })).toBe(queue[1]);
   });
 });

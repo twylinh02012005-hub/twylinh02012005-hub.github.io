@@ -20,7 +20,6 @@ import {
   SphereGeometry,
   Vector3,
 } from 'three';
-import { LANE_Y } from './cargoStream';
 import { mulberry32 } from '../utils/math';
 import { markMoving, mergeStatic } from './mergeStatic';
 import { buildLand, DEPOT_X, LAND_ROAD_Z } from './harborLand';
@@ -86,9 +85,6 @@ export interface CraneCargo {
 export interface PortScene {
   advanceTraffic: (seconds: number) => void;
   drive: (index: number, delta: number, target: Vector3 | null, progress: number, cargo?: CraneCargo, mode?: 'load' | 'discharge', next?: CraneCargo) => number;
-  handOver: (index: number) => void;
-  /** Điểm nhận hàng trên làn xe, ngay dưới cẩu (hệ tọa độ cảnh). */
-  lanePoint: (index: number) => Vector3;
   water: Mesh;
   group: Group;
   update: (time: number, draft: number) => void;
@@ -447,7 +443,7 @@ const CRANE_IDLE = 1.5;
 /** Phần lượt cẩu đã qua khi khung chụp nhấc container lên khỏi chỗ cũ. */
 export const PICKED = 0.36;
 /** Lượt dỡ dừng ở đây, container treo trên làn, cho tới khi xe đỗ xong. */
-export const OVER_LANE = 0.78;
+const OVER_LANE = 0.78;
 const NO_CARGO: CraneCargo = { color: '#ffffff', short: false, id: 0 };
 const RAIL_TOP = 0.36;
 
@@ -1261,12 +1257,5 @@ export function buildPortScene(): PortScene {
     // Cẩu không có hàng: trả về 1 khi còn đang chuyển động để khung hình được vẽ lại.
     return target ? p : Number(moving);
   }
-  /** Cẩu giao container đang giữ cho dòng container rồi rảnh tay. Xe đã đỗ dưới cẩu thì rời đi với rơ moóc trống. */
-  const handOver = (index: number) => {
-    const vehicle = jobs[index].vehicle;
-    if (vehicle && vehicle.stop !== null && vehicle.stop - vehicle.s <= .001) vehicle.cargo.visible = false;
-    drive(index, 0, null, 0);
-  };
-  const lanePoint = (index: number) => new Vector3(traffic.outboundX, LANE_Y, cranes[index].crane.position.z);
-  return { group, water, lanePoint, update, loadVisible, setNight, dispose, drive, handOver, advanceTraffic: traffic.advance };
+  return { group, water, update, loadVisible, setNight, dispose, drive, advanceTraffic: traffic.advance };
 }
