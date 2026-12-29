@@ -119,6 +119,7 @@ export function startLoadingEngine(
     updateLog(hullModel);
     client?.curve(ops.volume, ops.kgCorr, (cargoKn) => store.dispatch(setDossier({
       logged: takeEntries(),
+      hull: hullModel,
       ...dossierOf(hullModel, { containers, tanks, density, lastOp, ops, cargoKn }, deckYAt),
       clearance: clearanceOf(ops, store.getState().stowage.berthDepth),
     })));

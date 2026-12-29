@@ -1,4 +1,5 @@
 import { readFile } from 'node:fs/promises';
+import { strFromU8, unzipSync } from 'three/examples/jsm/libs/fflate.module.js';
 import { expect, test } from './support/app';
 
 test('báo cáo có chuyến, người lập và đúng các mục đã chọn', async ({ app, page }) => {
@@ -37,4 +38,22 @@ test('tải danh sách container: đúng tên tệp, mỗi container một dòng
   // Excel cần BOM để đọc đúng tiếng Việt.
   expect(text.startsWith('\uFEFF"Bay";"Row";"Tier"')).toBe(true);
   expect(text.split('\r\n')).toHaveLength(short + long + 1);
+});
+
+test('tải bảng tính Excel: có đủ trang tính, số trùng với bảng Trạng thái tải', async ({ app, page }) => {
+  await app.open();
+  await app.loadScenario('Điều kiện tải một phần');
+  await page.getByRole('button', { name: 'Xem và xuất báo cáo' }).click();
+  const window = app.window('Báo cáo');
+  await window.getByRole('button', { name: 'Xuất báo cáo', exact: true }).click();
+  const [download] = await Promise.all([page.waitForEvent('download'), window.getByRole('button', { name: 'Tải bảng tính Excel' }).click()]);
+  expect(download.suggestedFilename()).toMatch(/^bang-tinh-on-dinh-\d{4}-\d{2}-\d{2}\.xlsx$/);
+  const files = unzipSync(new Uint8Array(await readFile(await download.path())));
+  const names = [...strFromU8(files['xl/workbook.xml']).matchAll(/<sheet name="([^"]+)"/g)].map((m) => m[1]);
+  expect(names).toHaveLength(21);
+  expect(names).toEqual(expect.arrayContaining(['Đường hình', 'Bố trí chung', 'Dung tích két', 'Đồ thị GZ', 'Đồ thị KN', 'Đồ thị sức bền dọc']));
+  const sheet = (name: string) => strFromU8(files[`xl/worksheets/sheet${names.indexOf(name) + 1}.xml`]);
+  expect(sheet('So sánh')).not.toMatch(/>Lệch<\/(v|t)>/);
+  const kg = Number(/<c r="D9"[^>]*>.*?<v>([^<]+)<\/v>/.exec(sheet('Ổn định'))![1]);
+  expect(Math.abs(kg - await app.readNumber('KG'))).toBeLessThan(0.006);
 });

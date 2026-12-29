@@ -4,7 +4,8 @@ import { BAY_CENTERS, BAY_TIER_CAPS, FEEDER_DEPTH, FEEDER_DESIGN_DRAFT, FEEDER_L
 import { CONT_40, HOLD_TANK_TOP_Y, TIER_PITCH } from '../../../../services/stowage';
 import { formatFixed } from '../../../../utils/math';
 import { SvgMath } from '../../../math/SvgMath';
-import { BULKHEADS, HULL_LINE, INK } from '../drawing/shipDrawing';
+import { BULKHEADS, INK } from '../../../../services/shipDrawing';
+import { HULL_LINE } from '../drawing/hullLine';
 import { AftRail, HullTrim, StationScale, SternGear, Superstructure } from '../drawing/ShipParts';
 import { EMPTY, H, HATCH_TOP, outline, S, SCALE, span, VIEW_W, WATER_W, X } from './layout';
 import { BayLabel, CargoRect, DimensionArrow, HeightLine, WidthLine } from './marks';

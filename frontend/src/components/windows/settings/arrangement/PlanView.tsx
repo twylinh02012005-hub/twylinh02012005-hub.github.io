@@ -3,7 +3,7 @@ import type { CargoBox } from '../../../../services/arrangementCargo';
 import { BAY_CENTERS, FEEDER_BEAM } from '../../../../services/containerShip';
 import { rowsForBay } from '../../../../services/stowage';
 import { formatFixed } from '../../../../utils/math';
-import { INK } from '../drawing/shipDrawing';
+import { DECK_HOUSES, INK } from '../../../../services/shipDrawing';
 import { DeckGear } from '../drawing/ShipParts';
 import { EMPTY, outline, PLAN_Y, ROW_H, rowY, S, SCALE, span, VIEW_W, W, X } from './layout';
 import { BayLabel, CargoRect, DimensionArrow, HeightLine } from './marks';
@@ -34,11 +34,7 @@ export function PlanView({ cargo, working, aboard }: { cargo: CargoBox[]; workin
         </g>;
       })}
       {cargo.map((box) => <CargoRect key={box.key} box={box} y={rowY(box.line)} height={ROW_H} opacity={box.zone === 'deck' ? 1 : 0.5} />)}
-      <DeckHouse z={[-56, -48]} half={8} fill="#dfe5ea" />
-      <DeckHouse z={[-65.5, -54.5]} half={10} fill="#f8fafc" />
-      <DeckHouse z={[-61.5, -54.5]} half={12.25} fill="#ffffff" />
-      <DeckHouse z={[-55.6, -54.5]} half={12.25} fill="#16222e" />
-      <DeckHouse z={[-67, -63]} half={3} fill="#33475e" />
+      {DECK_HOUSES.map((house) => <DeckHouse key={house.fill} {...house} />)}
       <line x1={X(-78)} x2={X(75)} y1={PLAN_Y} y2={PLAN_Y} className="stroke-slate-500 dark:stroke-slate-400" strokeOpacity=".7" strokeDasharray="10 4 2 4" />
       <text x="82" y={PLAN_Y + 4} textAnchor="end" fontSize="12" fontWeight="600" className="fill-slate-600 dark:fill-slate-300">LÁI</text>
       <text x={X(76)} y={PLAN_Y + 4} fontSize="12" fontWeight="600" className="fill-slate-600 dark:fill-slate-300">MŨI</text>

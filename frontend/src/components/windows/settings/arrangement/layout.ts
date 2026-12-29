@@ -1,6 +1,6 @@
 import type { CargoBox } from '../../../../services/arrangementCargo';
 import { cargoZ, CONT_40, ROW_PITCH, rowCenterX } from '../../../../services/stowage';
-import { hullPaths, type Scale } from '../drawing/shipDrawing';
+import { hullPaths, type Scale } from '../../../../services/shipDrawing';
 
 // Bản vẽ đúng tỷ lệ: cùng số px mỗi mét cho chiều dài, chiều cao và chiều rộng.
 export const S = 5.6;

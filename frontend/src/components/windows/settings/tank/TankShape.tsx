@@ -2,7 +2,7 @@ import { memo } from 'react';
 import { tankCode, tankPlace } from '../../../../services/tankLayout';
 import type { TankSpec } from '../../../../services/tanks';
 import { formatNumber } from '../../../../utils/math';
-import { INK } from '../drawing/shipDrawing';
+import { INK } from '../../../../services/shipDrawing';
 import { ap, by, py, SB, SX, SY, TANK_COLOR } from './layout';
 
 export interface TankShapeProps {
