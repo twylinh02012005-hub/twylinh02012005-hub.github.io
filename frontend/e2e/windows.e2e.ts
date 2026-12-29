@@ -72,7 +72,7 @@ test('mở mọi cửa sổ trong Hồ sơ tàu', async ({ app }) => {
 
 test('Hồ sơ tàu không có mục nào ngoài danh sách đã kiểm', async ({ app, page }) => {
   await page.getByRole('banner').getByRole('button', { name: 'Hồ sơ', exact: true }).click();
-  await expect(app.window('Hồ sơ tàu').locator(':scope > div').getByRole('button')).toHaveText(DOSSIER.map(([link]) => link));
+  await expect(app.window('Hồ sơ tàu').locator(':scope > div > div').getByRole('button')).toHaveText(DOSSIER.map(([link]) => link));
 });
 
 test('kéo, phóng to rồi thu nhỏ bằng Esc', async ({ app, page }) => {

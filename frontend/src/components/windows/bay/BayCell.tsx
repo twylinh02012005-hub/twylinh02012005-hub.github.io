@@ -24,6 +24,8 @@ interface BayCellProps extends Slot {
   waiting?: 'load' | 'discharge';
   mark: boolean;
   active: boolean;
+  /** Vừa được hạ xuống ô này. */
+  landed: boolean;
   labels: BayLabels;
   colorBy: 'port' | 'weight';
   onPress: (slot: Slot, item?: CargoContainer) => void;
@@ -31,7 +33,7 @@ interface BayCellProps extends Slot {
 }
 
 /** Một ô container. Cẩu hạ một container thì chỉ ô đó vẽ lại, không dựng lại cả sơ đồ. */
-export const BayCell = memo(function BayCell({ half, row, zone, tier, code, top, clip, item, waiting, mark, active, labels, colorBy, onPress, onHover }: BayCellProps) {
+export const BayCell = memo(function BayCell({ half, row, zone, tier, code, top, clip, item, waiting, mark, active, landed, labels, colorBy, onPress, onHover }: BayCellProps) {
   const full = item && item.feet !== 20;
   const label = !item ? '' : waiting ? '…' : labels === 'port' ? SHORT_PORT[item.port] :
     labels === 'code' ? rowCode(row) + tierLabel(zone, tier) : formatNumber(item.weight, item.weight < 10 ? 1 : 0);
@@ -48,6 +50,7 @@ export const BayCell = memo(function BayCell({ half, row, zone, tier, code, top,
         role="button" tabIndex={0} aria-label={title} onClick={press}
         onKeyDown={(e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); press(); } }}>
         <title>{title}</title>
+        <g className={landed ? 'fx-cell-land' : undefined}>
         <rect width={CELL_W} height={CELL_H} rx="2" fill={waiting ? '#fbbf24' : item ? planColor(item, colorBy) : 'transparent'}
           fillOpacity={waiting ? .45 : 1} stroke={active ? '#06b6d4' : 'currentColor'} strokeOpacity={active ? 1 : .7}
           strokeWidth={active ? 2 : .8} strokeDasharray={waiting ? '3 2' : undefined} />
@@ -56,6 +59,7 @@ export const BayCell = memo(function BayCell({ half, row, zone, tier, code, top,
         {item && <text x={full ? 15 : CELL_W / 2} y={CELL_H / 2 + 4} textAnchor="middle" fontSize={labels === 'code' ? 9 : 11}
           fontWeight="600" fill="#102439" paintOrder="stroke" strokeWidth="1.5"
           stroke={colorBy === 'weight' ? '#ffffffa6' : 'none'}>{label}</text>}
+        </g>
       </g>
     </g>
   );

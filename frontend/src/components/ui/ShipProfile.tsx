@@ -55,7 +55,9 @@ export function ShipProfile({ state, draftStern, draftBow, className }: Props) {
         </g>
       ))}
       <path d={`M0 ${Y(FEEDER_DESIGN_DRAFT)}H${VIEW_W}`} stroke="#f87171" strokeDasharray="5 3" />
-      <path d={`M0 ${water(0)}L${VIEW_W} ${water(VIEW_W)}V${VIEW_H}H0Z`} stroke="#06b6d4" fill="#06b6d424" />
+      {/* Mặt nước là một khối cố định được dời và nghiêng bằng CSS để trượt mượt tới mớn mới. */}
+      <path d={`M0 0H${VIEW_W}V${2 * VIEW_H}H0Z`} stroke="#06b6d4" fill="#06b6d424" className="fx-glide"
+        style={{ transform: `translateY(${water(0)}px) skewY(${Math.atan((water(VIEW_W) - water(0)) / VIEW_W)}rad)` }} />
     </svg>
   );
 }

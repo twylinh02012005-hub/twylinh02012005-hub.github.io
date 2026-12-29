@@ -4,6 +4,7 @@
 .console>*{flex-shrink:0}
 .console-card{display:flex;flex-direction:column;gap:9px;padding:12px;border:1px solid #8499b54d;border-radius:10px;background:#ffffffb8;box-shadow:0 1px 2px #0f172a0d}
 .dark .console-card{background:#17243ab8;border-color:#ffffff1a;box-shadow:none}
+.console-card .fold-body{display:flex;flex-direction:column;gap:9px}
 .console-card h2{border-top:0;margin:0;padding:0}
 .console h2{font-size:11px;font-weight:700;text-transform:uppercase;letter-spacing:.09em;color:#0891b2;border-top:1px solid #8499b533;padding-top:12px;margin-top:5px}
 .dark .console h2{color:#67e8f9}
@@ -21,6 +22,8 @@
 .console button[aria-pressed=true]{background:#0e7490;border-color:#0e7490;color:white;font-weight:600}
 .console button.primary{background:#0e7490;color:white;font-weight:600}
 .console button,.console summary{cursor:pointer}
+.console button{transition:color var(--dur-fast),background-color var(--dur-fast),border-color var(--dur-fast),transform var(--dur-fast)}
+.console button:not(.fold-head):active:not(:disabled){transform:scale(.97)}
 
 .console .reading{display:flex;justify-content:space-between;align-items:baseline;gap:8px;font-variant-numeric:tabular-nums}
 .console .reading>span:first-child{opacity:.86}

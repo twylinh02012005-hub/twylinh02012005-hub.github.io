@@ -26,7 +26,7 @@ export function SegmentedControl<T extends string>({
           aria-pressed={option.value === value}
           onClick={() => onChange(option.value)}
           className={clsx(
-            'rounded-md px-2 py-1.5 text-xs font-medium transition-colors',
+            'rounded-md px-2 py-1.5 text-xs font-medium fx-press',
             focusRing,
             option.value === value
               ? 'bg-white text-slate-900 shadow-sm dark:bg-slate-700 dark:text-white'

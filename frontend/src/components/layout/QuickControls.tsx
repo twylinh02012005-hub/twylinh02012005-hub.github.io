@@ -25,9 +25,9 @@ const READING_TABS: [ReadingsTab, string][] = [
 const ICON_BUTTON =
   'pointer-events-auto grid size-10 shrink-0 place-items-center rounded-xl border border-slate-300/60 bg-white/90 text-slate-700 shadow-sm backdrop-blur hover:bg-cyan-500/15 focus-visible:ring-2 focus-visible:ring-cyan-500 aria-pressed:border-cyan-600 aria-pressed:bg-cyan-50 aria-pressed:text-cyan-700 dark:border-white/10 dark:bg-slate-950/80 dark:text-slate-200 dark:aria-pressed:border-cyan-400 dark:aria-pressed:bg-cyan-950/80 dark:aria-pressed:text-cyan-300';
 const PANEL =
-  'pointer-events-auto flex min-h-0 flex-col overflow-hidden rounded-xl border border-slate-300/60 bg-white/95 shadow-lg backdrop-blur dark:border-white/10 dark:bg-slate-950/90';
+  'fx-window-in pointer-events-auto flex min-h-0 flex-col overflow-hidden rounded-xl border border-slate-300/60 bg-white/95 shadow-lg backdrop-blur dark:border-white/10 dark:bg-slate-950/90';
 const TAB =
-  'flex-auto whitespace-nowrap border-b-2 border-transparent px-1.5 py-2.5 text-xs font-medium text-slate-600 hover:bg-cyan-500/10 aria-selected:border-cyan-600 aria-selected:text-cyan-700 dark:text-slate-300 dark:aria-selected:border-cyan-400 dark:aria-selected:text-cyan-300';
+  'fx-tab flex-auto whitespace-nowrap px-1.5 pb-3 pt-2.5 text-xs font-medium text-slate-600 transition-colors hover:bg-cyan-500/10 aria-selected:text-cyan-700 dark:text-slate-300 dark:aria-selected:text-cyan-300';
 
 /** Bề rộng khung nổi vừa với nội dung từng thẻ; thẻ không ghi ở đây rộng 1000px. */
 const DOCK_WIDTH: Partial<Record<DockTab, string>> = {

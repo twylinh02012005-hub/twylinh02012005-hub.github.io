@@ -5,6 +5,7 @@ import type { OpsResult } from '../../../types/ship';
 import { formatFixed as fmt } from '../../../utils/math';
 import { MathText } from '../../math/MathText';
 import { Num } from '../../math/Num';
+import { Flash } from '../../ui/Flash';
 import { DashSample } from '../../ui/icons';
 import { ShipProfile } from '../../ui/ShipProfile';
 import { HeelGauge } from './HeelGauge';
@@ -19,6 +20,7 @@ export function DraftReadings({ ops }: { ops: OpsResult }) {
   const { draftStern, draftBow, trimByStern } = ops;
   const mid = (draftStern + draftBow) / 2;
   const aground = clearance !== null && clearance <= 0;
+  const trim = Math.abs(trimByStern) < 0.005 ? 'Cân bằng' : `${trimByStern > 0 ? 'Chúi lái' : 'Chúi mũi'} ${fmt(Math.abs(trimByStern))} m`;
   const drafts: [string, number][] = [['Mớn lái', draftStern], ['Mớn giữa', mid], ['Mớn mũi', draftBow]];
   return <>
     <StatusCard status={status} />
@@ -30,8 +32,8 @@ export function DraftReadings({ ops }: { ops: OpsResult }) {
     <small className="text-[10px] tabular-nums text-slate-500 dark:text-slate-400">
       Lái <Num value={draftStern} unit="m" fixed /> · Giữa <Num value={mid} unit="m" fixed /> · Mũi <Num value={draftBow} unit="m" fixed />
     </small>
-    <div className="draft-cards">{drafts.map(([name, value]) => <div key={name}>{name}<strong><Num value={value} fixed /></strong></div>)}</div>
-    <Reading name="Hiệu số mớn (độ chúi)">{Math.abs(trimByStern) < 0.005 ? 'Cân bằng' : `${trimByStern > 0 ? 'Chúi lái' : 'Chúi mũi'} ${fmt(Math.abs(trimByStern))} m`}</Reading>
+    <div className="draft-cards">{drafts.map(([name, value]) => <div key={name}>{name}<strong><Flash value={fmt(value)}><Num value={value} fixed /></Flash></strong></div>)}</div>
+    <Reading name="Hiệu số mớn (độ chúi)"><Flash value={trim}><MathText>{trim}</MathText></Flash></Reading>
     <Reading name="Mớn tại LCF">{`${fmt(ops.draftMid)} m`}</Reading>
     <Reading name="Mớn thiết kế (ρ 1,025)">{`${fmt(FEEDER_DESIGN_DRAFT)} m`}</Reading>
     <Reading name="Mạn khô nhỏ nhất (ước tính)">{`${fmt(FEEDER_DEPTH - Math.max(draftStern, draftBow))} m`}</Reading>

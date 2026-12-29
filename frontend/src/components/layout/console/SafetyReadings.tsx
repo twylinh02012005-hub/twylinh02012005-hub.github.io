@@ -6,7 +6,7 @@ import type { ImoCriterion } from '../../../types/ship';
 import { formatFixed as fmt } from '../../../utils/math';
 import { MathText } from '../../math/MathText';
 import { Num } from '../../math/Num';
-import { LevelIcon } from '../../ui/icons';
+import { Details, LevelIcon } from '../../ui/icons';
 import { Fold } from './Fold';
 import { Reading, Verdict } from './Reading';
 import { StatusCard } from './StatusCard';
@@ -38,9 +38,9 @@ export function SafetyReadings() {
         {notable.map((c) => <CheckItem key={c.id} check={c} />)}
         {ready && notable.length === 0 && <li className="flex gap-1.5 text-emerald-700 dark:text-emerald-400"><LevelIcon level="pass" className="mt-px" /><span>Không có cảnh báo về trạng thái tải.</span></li>}
       </ul>
-      <details><summary>Tất cả {checks.length} mục kiểm tra</summary>
+      <Details summary={`Tất cả ${checks.length} mục kiểm tra`}>
         <ul className="mt-1 space-y-1 text-[11px]">{checks.map((c) => <CheckItem key={c.id} check={c} />)}</ul>
-      </details>
+      </Details>
     </Fold>
     <Fold title="Tiêu chuẩn ổn định · IMO 2.2">
       {doneNote}

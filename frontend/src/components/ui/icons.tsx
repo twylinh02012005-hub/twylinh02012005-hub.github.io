@@ -38,5 +38,17 @@ export function Disclosure({ open, onToggle, children }: { open: boolean; onTogg
   );
 }
 
+/** Phần xổ xuống của trình duyệt, với chevron thay cho tam giác mặc định. */
+export function Details({ summary, children }: { summary: string; children: ReactNode }) {
+  return (
+    <details className="group/details">
+      <summary className="flex list-none items-center gap-1 [&::-webkit-details-marker]:hidden">
+        <ChevronRight aria-hidden className="size-3.5 shrink-0 transition-transform group-open/details:rotate-90" />{summary}
+      </summary>
+      {children}
+    </details>
+  );
+}
+
 /** Nét đứt mẫu trong chú giải, cùng kiểu với đường trên hình. */
 export const DashSample = () => <svg aria-hidden viewBox="0 0 18 4" className="inline-block h-1 w-[18px] align-middle"><path d="M0 2H18" stroke="currentColor" strokeWidth="1.5" strokeDasharray="5 3" /></svg>;

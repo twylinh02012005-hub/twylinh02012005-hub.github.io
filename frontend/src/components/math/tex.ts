@@ -74,14 +74,14 @@ const escape = (text: string) => text.replace(/[.*+?^${}()|[\]\\/]/g, '\\$&');
 const PATTERN = new RegExp([
   String.raw`\$(?<inline>[^$]+)\$`,
   `(?<expression>${Object.keys(EXPRESSIONS).map(escape).join('|')})`,
-  `(?<symbol>${START}(?:[Δδ](?:[xyz]|T_M|t)|[ΔδΣ]?(?:${NAMES})(?:[₀₁₂]|_[A-Z0-9]|max|[tl])?|[A-Za-z]_(?:[A-Z]{1,2}|[a-z]\\d|φ|\\d)|[δΣ]?[φρ∇Δ](?:[₀₁₂]|[df])?|θ(?:w\\d|[a-z])?|lw[12]|[xyz]̄)${END})`,
+  `(?<symbol>${START}(?:[Δδ](?:[xyz]|T_M|t)|[ΔδΣ]?(?:${NAMES})(?:[₀₁₂]|_[A-Z0-9]|max|[tl])?|[A-Za-z]_(?:[A-Z]{1,2}|[a-z]\\d|φ|\\d)|[δΣ]?[φρ∇Δ](?:[₀₁₂]|[cdf])?|θ(?:w\\d|[a-z])?|lw[12]|[xyz]̄)${END})`,
 ].join('|'), 'gu');
 
 function texSymbol(symbol: string): string {
   if (symbol.endsWith('̄')) return `\\bar{${symbol[0]}}`;
   const wind = /^(?:lw|l_w)(\d)$/.exec(symbol);
   if (wind) return `l_{w${wind[1]}}`;
-  const [, prefix, base, sub] = /^([ΔδΣ]?)(.+?)(_.+|[₀₁₂]|max|(?<=GM|KM|BM)[tl]|(?<=φ)[df]|(?<=θ)(?:w\d|[a-z])|(?<=L)pp|(?<=^C)(?:b|wp)|(?<=^A)w)?$/u.exec(symbol)!;
+  const [, prefix, base, sub] = /^([ΔδΣ]?)(.+?)(_.+|[₀₁₂]|max|(?<=GM|KM|BM)[tl]|(?<=φ)[cdf]|(?<=θ)(?:w\d|[a-z])|(?<=L)pp|(?<=^C)(?:b|wp)|(?<=^A)w)?$/u.exec(symbol)!;
   const letters = (text: string) => [...text].map((ch) => LETTERS[ch] ?? ch).join('');
   if (!sub) return letters(prefix + base);
   const index = sub.replace(/^_/, '').replace(/[₀₁₂]/g, (ch) => SUBSCRIPT[ch]);

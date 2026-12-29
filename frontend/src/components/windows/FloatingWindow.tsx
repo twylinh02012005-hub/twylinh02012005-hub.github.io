@@ -1,5 +1,6 @@
 import clsx from 'clsx';
 import { Maximize2, Minimize2, PanelRight, X } from 'lucide-react';
+import { useState } from 'react';
 import { createPortal } from 'react-dom';
 import { useAppDispatch } from '../../app/hooks';
 import { windowCatalog } from '../../features/windows/windowCatalog';
@@ -17,6 +18,8 @@ import { windowRegistry } from './windowRegistry';
 
 export interface FloatingWindowProps {
   instance: WindowInstance;
+  /** Đã đóng, chỉ còn chạy hiệu ứng. */
+  leaving?: boolean;
 }
 
 /** Khoảng hở tới mép màn hình và chiều cao nhỏ nhất của cửa sổ (px). */
@@ -35,13 +38,14 @@ const placeOnScreen = (x: number, y: number, width: number) => ({
 const controlClass =
   'rounded-md p-1 text-slate-400 transition-colors hover:bg-slate-900/5 hover:text-slate-700 dark:hover:bg-white/10 dark:hover:text-white';
 
-export function FloatingWindow({ instance }: FloatingWindowProps) {
+export function FloatingWindow({ instance, leaving = false }: FloatingWindowProps) {
   const dispatch = useAppDispatch();
   const descriptor = windowCatalog[instance.id];
   const { onPointerDown } = useWindowDrag(instance.id, { x: instance.x, y: instance.y });
   const Content = windowRegistry[instance.id];
   const { maximized } = instance;
-  const toggleMaximize = () => dispatch(toggleMaximizeWindow(instance.id));
+  const [resized, setResized] = useState(false);
+  const toggleMaximize = () => { setResized(true); dispatch(toggleMaximizeWindow(instance.id)); };
 
   // Esc thoát chế độ toàn màn hình.
   useEscapeKey(maximized, toggleMaximize);
@@ -51,6 +55,8 @@ export function FloatingWindow({ instance }: FloatingWindowProps) {
       role="dialog"
       aria-label={descriptor.title}
       data-maximized={maximized || undefined}
+      aria-hidden={leaving || undefined}
+      inert={leaving}
       onPointerDown={() => dispatch(focusWindow(instance.id))}
       style={
         maximized
@@ -58,10 +64,15 @@ export function FloatingWindow({ instance }: FloatingWindowProps) {
           : { ...placeOnScreen(instance.x, instance.y, descriptor.width), zIndex: instance.z }
       }
       className={clsx(
-        'group/window fixed flex flex-col overflow-hidden rounded-xl border border-slate-200 bg-white/95 shadow-2xl shadow-slate-950/25 backdrop-blur-md dark:border-white/10 dark:bg-slate-900/95',
+        'group/window fixed flex flex-col',
         maximized && 'inset-2',
       )}
     >
+      {/* Hiệu ứng đặt ở lớp trong: khung ngoài giữ đúng vị trí để kéo cửa sổ không bị lệch. */}
+      <div className={clsx(
+        'flex min-h-0 flex-1 flex-col overflow-hidden rounded-xl border border-slate-200 bg-white/95 shadow-2xl shadow-slate-950/25 backdrop-blur-md dark:border-white/10 dark:bg-slate-900/95',
+        leaving ? 'fx-window-out' : !resized ? 'fx-window-in' : maximized ? 'fx-window-resize' : 'fx-window-resize-back',
+      )}>
       <header
         onPointerDown={maximized ? undefined : onPointerDown}
         onDoubleClick={(event) => {
@@ -115,6 +126,7 @@ export function FloatingWindow({ instance }: FloatingWindowProps) {
       </header>
       <div className="min-h-0 flex-1 overflow-y-auto p-3">
         <LazyBoundary><Content /></LazyBoundary>
+      </div>
       </div>
     </section>,
     document.body,

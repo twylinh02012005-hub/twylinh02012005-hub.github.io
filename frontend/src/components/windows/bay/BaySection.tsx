@@ -28,7 +28,7 @@ interface BaySectionProps {
 export function BaySection({ bay, half, view, labels, compact, large }: BaySectionProps) {
   const { ops } = useCalmDossier();
   const clipId = useId().replace(/:/g, '');
-  const { planned, pending, loading, blocked, active, hatchShut, colorBy, emptyIn, deckTiers, scale, onPress, onHover } = view;
+  const { planned, pending, loading, blocked, active, landed, hatchShut, colorBy, emptyIn, deckTiers, scale, onPress, onHover } = view;
   const { py, deckBottom, sumY, viewH } = scale;
   const code = slotBay({ bay, feet: 20, half });
   const { z, outline, shape, hatch, hatchCover } = sectionShape(bay, half, scale);
@@ -77,12 +77,12 @@ export function BaySection({ bay, half, view, labels, compact, large }: BaySecti
                   return <BayCell key={row} half={half} row={row} zone={zone} tier={tier} code={code} top={top}
                     clip={inside ? undefined : `url(#${clipId})`} item={item}
                     waiting={waiting ? (loading ? 'load' : 'discharge') : undefined}
-                    mark={!!item && blocked.has(item.id)} active={!!item && active === item.id}
+                    mark={!!item && blocked.has(item.id)} active={!!item && active === item.id} landed={!!item && !waiting && landed.has(item.id)}
                     labels={labels} colorBy={colorBy} onPress={onPress} onHover={onHover} />;
                 })}
               </g>;
             })}
-            <text x={LABEL_X} y={sumY[zone]} fontSize="10" textAnchor="end" fill="currentColor">{zone === 'deck' ? 'Boong' : 'Hầm'}</text>
+            <text x={LABEL_X + 3} y={sumY[zone]} fontSize="10" textAnchor="end" fill="currentColor">{zone === 'deck' ? 'Boong' : 'Hầm'}</text>
             {sums[zone].map((v, row) => <text key={row} x={cellLeft(row) + CELL_W / 2} y={sumY[zone]} textAnchor="middle"
               fontSize="10" fill={v > STACK_LIMITS[zone] ? '#ef4444' : 'currentColor'} fontWeight={v > STACK_LIMITS[zone] ? 700 : 400}>
               <title>{formatNumber(v, 1)} t</title>{v ? formatNumber(v, 0) : '–'}</text>)}

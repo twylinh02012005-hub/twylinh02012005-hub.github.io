@@ -4,6 +4,7 @@ import type { OpsResult } from '../../../types/ship';
 import { formatFixed as fmt } from '../../../utils/math';
 import { MathText } from '../../math/MathText';
 import { Num } from '../../math/Num';
+import { Flash } from '../../ui/Flash';
 import { Reading } from './Reading';
 
 /** Thẻ Ổn định: GM và các trị số ổn định ban đầu. */
@@ -14,7 +15,7 @@ export function StabilityReadings({ ops }: { ops: OpsResult }) {
   const angle = criteria.find((c) => c.id === 'phimax');
   return <>
     <div className="flex items-center gap-3">
-      <strong className={'text-3xl tabular-nums ' + (ops.gm >= 0.15 ? 'text-emerald-600 dark:text-emerald-400' : 'text-amber-500')}><Num value={ops.gm} unit="m" fixed /></strong>
+      <strong className={'text-3xl tabular-nums ' + (ops.gm >= 0.15 ? 'text-emerald-600 dark:text-emerald-400' : 'text-amber-500')}><Flash value={fmt(ops.gm)}><Num value={ops.gm} unit="m" fixed /></Flash></strong>
       <small className="flex-1"><MathText>GM đã hiệu chỉnh mặt thoáng</MathText></small>
     </div>
     <Reading name="KM ngang">{`${fmt(ops.kmt)} m`}</Reading>

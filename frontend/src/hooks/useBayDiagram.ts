@@ -11,6 +11,20 @@ import { validateBayPlan } from '../services/bayValidation';
 import type { CargoContainer, CargoZone } from '../services/stowage';
 import { useCalmStowage } from './useCalmStowage';
 
+const NONE_LANDED: ReadonlySet<number> = new Set();
+/** Nhiều container cùng xuất hiện là nạp phương án, không phải cẩu vừa hạ. */
+const FEW = 2;
+
+/** Container vừa thêm lên tàu, hoặc vừa chuyển chỗ; trống khi cả loạt cùng đổi. */
+export function justLanded(before: readonly CargoContainer[], after: readonly CargoContainer[]): ReadonlySet<number> {
+  const old = new Map(before.map((c) => [c.id, c]));
+  const ids = after.filter((c) => {
+    const was = old.get(c.id);
+    return !was || was.bay !== c.bay || was.row !== c.row || was.tier !== c.tier || was.half !== c.half;
+  }).map((c) => c.id);
+  return ids.length && ids.length <= FEW ? new Set(ids) : NONE_LANDED;
+}
+
 /** Dữ liệu và thao tác của sơ đồ mặt cắt một bay. `mode` trống: theo kiểu làm hàng đang chọn. */
 export function useBayDiagram(bay: number, mode?: BayAction, compact = false) {
   const state = useCalmStowage();
@@ -19,6 +33,11 @@ export function useBayDiagram(bay: number, mode?: BayAction, compact = false) {
   /** Bay trống mà người dùng vừa tự xếp vào: vẫn hiện ô để xếp tiếp. */
   const [filling, setFilling] = useState<number>();
   const { containers, lift } = state;
+  // Ghi lại container vừa hạ xuống; đổi sang bay khác thì thôi, để ô không chạy lại hiệu ứng.
+  const [seen, setSeen] = useState({ containers, bay, landed: NONE_LANDED });
+  if (seen.containers !== containers || seen.bay !== bay) {
+    setSeen({ containers, bay, landed: seen.bay === bay ? justLanded(seen.containers, containers) : NONE_LANDED });
+  }
   const action = mode ?? state.mode;
   const selected = containers.find((c) => c.id === state.selectedId);
   const planned = useMemo(() => cargoAfterLoading({ containers, lift }).filter((c) => c.bay === bay), [containers, lift, bay]);
@@ -76,6 +95,7 @@ export function useBayDiagram(bay: number, mode?: BayAction, compact = false) {
     issues,
     selected: selected?.bay === bay ? selected : undefined,
     active: hovered ?? state.selectedId,
+    landed: seen.landed,
     hatchShut: hatchClosed(state, bay),
     colorBy: state.colorBy,
     emptyBay,

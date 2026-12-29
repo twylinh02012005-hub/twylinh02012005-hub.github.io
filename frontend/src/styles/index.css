@@ -67,3 +67,80 @@ body {
   content-visibility: auto;
   contain-intrinsic-block-size: auto 90px;
 }
+
+/* ---------- Hiệu ứng ----------
+   Chỉ dùng CSS. Mỗi hiệu ứng nói lên một thay đổi (mở, đóng, vừa hạ hàng, số vừa đổi), không để trang trí. */
+:root {
+  --dur-fast: 120ms;
+  --dur: 200ms;
+  --dur-slow: 280ms;
+  --ease-enter: cubic-bezier(0.16, 1, 0.3, 1);
+  --ease-leave: cubic-bezier(0.4, 0, 1, 1);
+}
+
+@keyframes fade-in { from { opacity: 0; } }
+@keyframes window-in { from { opacity: 0; transform: translateY(8px) scale(0.97); } }
+@keyframes window-resize { from { opacity: 0.55; transform: scale(0.985); } }
+@keyframes window-resize-back { from { opacity: 0.55; transform: scale(1.015); } }
+@keyframes window-out { to { opacity: 0; transform: translateY(6px) scale(0.98); } }
+@keyframes dock-in { from { opacity: 0; transform: translateX(24px); } }
+@keyframes dock-out { to { opacity: 0; transform: translateX(24px); } }
+@keyframes toast-in { from { opacity: 0; transform: translateY(12px); } }
+@keyframes toast-out { to { opacity: 0; transform: translateY(8px); } }
+@keyframes fold-in { from { grid-template-rows: 0fr; opacity: 0; } }
+@keyframes fold-out { to { grid-template-rows: 0fr; opacity: 0; } }
+@keyframes cell-land { from { opacity: 0; transform: translateY(-7px); } }
+/* Hai tên cho cùng một hiệu ứng: đổi qua lại thì trình duyệt chạy lại từ đầu mà không phải dựng lại phần tử. */
+@keyframes flash-a { from { background-color: rgb(6 182 212 / 0.28); } }
+@keyframes flash-b { from { background-color: rgb(6 182 212 / 0.28); } }
+
+.fx-fade-in { animation: fade-in var(--dur) ease-out; }
+.fx-window-in { animation: window-in var(--dur) var(--ease-enter); }
+.fx-window-resize { animation: window-resize var(--dur) var(--ease-enter); }
+.fx-window-resize-back { animation: window-resize-back var(--dur) var(--ease-enter); }
+.fx-window-out { animation: window-out var(--dur-fast) var(--ease-leave) forwards; }
+.fx-dock-in { animation: dock-in var(--dur) var(--ease-enter); }
+.fx-dock-out { animation: dock-out var(--dur-fast) var(--ease-leave) forwards; }
+.fx-toast-in { animation: toast-in var(--dur) var(--ease-enter); }
+.fx-toast-out { animation: toast-out var(--dur-fast) var(--ease-leave) forwards; }
+.fx-cell-land { animation: cell-land var(--dur-slow) var(--ease-enter); }
+.fx-flash-a { animation: flash-a 900ms ease-out; }
+.fx-flash-b { animation: flash-b 900ms ease-out; }
+.fx-flash-a, .fx-flash-b { border-radius: 4px; }
+
+/* Phần gập: hàng lưới co về 0 nên không cần biết trước chiều cao. */
+.fx-fold { display: grid; grid-template-rows: 1fr; }
+.fx-fold > * { min-height: 0; min-width: 0; }
+.fx-fold-in { animation: fold-in var(--dur) var(--ease-enter); }
+.fx-fold-out { animation: fold-out var(--dur-fast) ease-in forwards; }
+.fx-fold-in > *, .fx-fold-out > * { overflow: hidden; }
+
+/* Gạch chân của tab chạy ra từ giữa. */
+.fx-tab { position: relative; }
+.fx-tab::after {
+  content: '';
+  position: absolute;
+  inset: auto 0 0;
+  height: 2px;
+  background: var(--tab-line, currentColor);
+  transform: scaleX(0);
+  transition: transform var(--dur) var(--ease-enter);
+}
+.fx-tab:is([aria-pressed='true'], [aria-selected='true'])::after { transform: scaleX(1); }
+
+/* Nút lún nhẹ khi bấm. */
+.fx-press { transition: color var(--dur-fast), background-color var(--dur-fast), border-color var(--dur-fast), transform var(--dur-fast); }
+.fx-press:active:not(:disabled) { transform: scale(0.97); }
+
+/* Kim nghiêng và mặt nước trượt tới trị mới. */
+.fx-glide { transition: transform 450ms var(--ease-enter); }
+
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after {
+    animation-duration: 0.01ms !important;
+    animation-delay: 0s !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    transition-delay: 0s !important;
+  }
+}

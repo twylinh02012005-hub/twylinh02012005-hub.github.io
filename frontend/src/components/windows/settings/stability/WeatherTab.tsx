@@ -19,8 +19,7 @@ export function WeatherTab({ curve, stacked }: { curve: GzCurve; stacked?: boole
           lines={[{ label: 'GZ(φ)', color: '#0e7490', fn: curve.gz }, { label: 'lw1', color: '#b45309', dashed: true, fn: () => w.lw1 }, { label: 'lw2 = 1,5·lw1', color: '#7c3aed', fn: () => w.lw2 }]}
           areas={Number.isFinite(w.phiC1) ? [{ label: '$a$', color: '#b45309', from: start, to: w.phiC1, upper: () => w.lw2, lower: curve.gz }, { label: '$b$', color: '#0e7490', from: w.phiC1, to: w.phi2, upper: curve.gz, lower: () => w.lw2 }] : []}
           verticals={[
-            { angle: start, label: 'φ₀ − φ₁' },
-            ...(Number.isFinite(w.phi0) ? [{ angle: w.phi0, label: 'φ₀' }] : []),
+            ...(Number.isFinite(w.phi0) ? [{ angle: start, label: 'φ₀ − φ₁' }, { angle: w.phi0, label: 'φ₀' }] : []),
             { angle: w.phiF, label: 'φf' },
             ...(Number.isFinite(w.phiC2) ? [{ angle: w.phiC2, label: 'φc' }] : []),
           ]} height={stacked ? 170 : 210} />

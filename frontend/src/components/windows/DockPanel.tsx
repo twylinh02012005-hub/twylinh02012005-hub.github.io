@@ -8,14 +8,21 @@ import {
   undockWindow,
   type WindowInstance,
 } from '../../features/windows/windowsSlice';
+import { usePresenceList } from '../../hooks/usePresence';
 import { LazyBoundary } from '../ui/LazyBoundary';
 import { windowRegistry } from './windowRegistry';
 
+const idOf = ({ id }: WindowInstance) => id;
+
 /** Panel phải trong khu vực 3D chứa các cửa sổ đã dock; kèm vùng thả để kéo cửa sổ nổi vào dock. */
 export function DockPanel() {
-  const docked = useAppSelector(selectDockedWindows);
+  const shown = usePresenceList(useAppSelector(selectDockedWindows), idOf);
+  const entities = useAppSelector((state) => state.windows.entities);
+  // Cửa sổ được tách ra thì hiện ngay ở chỗ mới; cửa sổ đang đóng giữ nguyên chỗ cũ trong cột.
+  const docked = shown.filter(({ item, leaving }) => !leaving || !entities[item.id].open)
+    .sort((a, b) => a.item.dockedAt - b.item.dockedAt);
   const width = docked.length
-    ? Math.min(560, Math.max(340, ...docked.map((item) => windowCatalog[item.id].width)))
+    ? Math.min(560, Math.max(340, ...docked.map(({ item }) => windowCatalog[item.id].width)))
     : 0;
 
   return (
@@ -31,8 +38,8 @@ export function DockPanel() {
           style={{ width: `min(${width}px, calc(100% - 16px))` }}
           className="absolute inset-y-0 right-0 z-30 flex flex-col gap-2 overflow-y-auto border-l border-slate-200 bg-white/95 p-2 shadow-2xl shadow-slate-950/20 backdrop-blur-md dark:border-white/10 dark:bg-slate-900/95"
         >
-          {docked.map((instance) => (
-            <DockedWindow key={instance.id} instance={instance} />
+          {docked.map(({ item, leaving }) => (
+            <DockedWindow key={item.id} instance={item} leaving={leaving} />
           ))}
         </div>
       )}
@@ -40,7 +47,7 @@ export function DockPanel() {
   );
 }
 
-function DockedWindow({ instance }: { instance: WindowInstance }) {
+function DockedWindow({ instance, leaving }: { instance: WindowInstance; leaving: boolean }) {
   const dispatch = useAppDispatch();
   const descriptor = windowCatalog[instance.id];
   const Content = windowRegistry[instance.id];
@@ -49,8 +56,10 @@ function DockedWindow({ instance }: { instance: WindowInstance }) {
     <section
       role="dialog"
       aria-label={descriptor.title}
+      aria-hidden={leaving || undefined}
+      inert={leaving}
       onPointerDown={() => dispatch(focusWindow(instance.id))}
-      className="flex shrink-0 flex-col overflow-hidden rounded-xl border border-slate-200 bg-white dark:border-white/10 dark:bg-slate-900"
+      className={(leaving ? 'fx-dock-out' : 'fx-dock-in') + " flex shrink-0 flex-col overflow-hidden rounded-xl border border-slate-200 bg-white dark:border-white/10 dark:bg-slate-900"}
     >
       <header className="flex items-start justify-between gap-3 border-b border-slate-200/80 px-3.5 py-2.5 dark:border-white/10">
         <div className="min-w-0">

@@ -95,9 +95,9 @@ export const BottomDock = memo(function BottomDock({ floating = false, leading }
             type="button"
             aria-pressed={tab === item.id}
             onClick={() => setTab(item.id)}
-            className={`shrink-0 px-3 py-2.5 text-[13px] font-medium transition-colors ${
+            className={`fx-tab shrink-0 px-3 py-2.5 text-[13px] font-medium transition-colors [--tab-line:var(--color-sky-500)] ${
               tab === item.id
-                ? 'border-b-2 border-sky-500 text-slate-800 dark:text-slate-100'
+                ? 'text-slate-800 dark:text-slate-100'
                 : 'text-slate-500 hover:text-slate-700 dark:text-slate-400 dark:hover:text-slate-200'
             }`}
           >
@@ -116,9 +116,9 @@ export const BottomDock = memo(function BottomDock({ floating = false, leading }
         </button>
       </div>
       )}
-      <div className="min-h-0 flex-1 overflow-auto p-3" style={tab === 'bay' && !floating ? {containerType: 'size'} : undefined}>
+      <div key={tab} className="fx-fade-in min-h-0 flex-1 overflow-auto p-3" style={tab === 'bay' && !floating ? {containerType: 'size'} : undefined}>
         {/* Mỗi tab một vùng riêng: tab này lỗi thì các tab khác vẫn mở được. */}
-        <LazyBoundary key={tab}>
+        <LazyBoundary>
         {tab === 'bay' ? (
           <BayPanel large={full} expanded={expanded} onResize={full || floating ? undefined : () => { setExpanded(!expanded); reset(); }} />
         ) : tab === 'gz' ? (
