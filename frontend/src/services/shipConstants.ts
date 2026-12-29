@@ -46,4 +46,7 @@ export const BERTH_DEPTH = WATER_LEVEL_Y - BERTH_BED_Y;
 export const STS_CRANE = { rails: [17.5, 32.5], boomX: 12, boomLength: 58, boomY: 35.2, apexX: 27, apexY: 44 };
 
 /** Tỷ trọng nước chọn được tại cảng (t/m³). */
+/** Tỷ trọng nước (t/m³) và độ sâu bến (m) mà chương trình nhận. */
+export const DENSITY_RANGE = { min: 0.95, max: 1.05 };
+export const BERTH_RANGE = { min: 4, max: 30 };
 export const WATER_DENSITIES = [[1.025, 'Biển'], [1.012, 'Lợ'], [1, 'Ngọt']] as const;

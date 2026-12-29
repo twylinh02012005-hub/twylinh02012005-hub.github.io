@@ -5,6 +5,12 @@ import { buildScenario, HOME_PORT, type ScenarioId } from '../../services/scenar
 import { ballastFraction, CONSUMABLE_FILL, TANKS, type TankLoading } from '../../services/tanks';
 import { BERTH_DEPTH } from '../../services/shipConstants';
 
+/** Thông báo ngắn ở cuối màn hình. `warning`: phần cần người dùng chú ý, hiện lâu hơn. */
+export interface Notice {
+  text: string;
+  warning?: string;
+}
+
 export type PlanMode = 'add' | 'remove' | 'move';
 export type OpKind = 'load' | 'discharge' | 'shift' | 'auto' | 'port' | 'lesson' | 'reset';
 
@@ -74,7 +80,7 @@ export interface StowageState {
   lastEdit: 'ballast' | 'density' | null;
   berthDepth: number;
   colorBy: 'port' | 'weight';
-  notice: string | null;
+  notice: Notice | null;
   /** Sơ đồ bay chỉ vẽ ô có hàng. Chỉ người dùng bật hoặc tắt; xếp, dỡ và nạp phương án không đổi mục này. */
   compactPlan: boolean;
   /** Bay đang được ghim để xem trực tiếp trên mô hình 3D. */
@@ -98,6 +104,24 @@ export function sailingBallast(fills?: Record<string, number>): { tankFills: Rec
   for (const { id, group } of TANKS) if (group === 'Nước dằn') tankFills[id] = lowFuel ? Number(!LOW_FUEL_EMPTY.includes(id)) : full[id];
   return { tankFills, ballastFill: ballastFraction(tankFills) };
 }
+
+/** Số hỏng (NaN, vô cực) thì giữ giá trị cũ; số ngoài khoảng thì đưa về giới hạn gần nhất. */
+export const finiteIn = (value: number, min: number, max: number, old: number): number =>
+  Number.isFinite(value) ? Math.min(Math.max(value, min), max) : old;
+
+export function say(state: StowageState, text: string, warning?: string): void {
+  state.notice = warning ? { text, warning } : { text };
+}
+
+/** Bỏ lựa chọn trỏ tới hàng không còn trên tàu và không chờ cẩu. Id có thể cấp lại nên không được giữ lựa chọn cũ. */
+export function dropStaleRefs(state: StowageState): void {
+  const { selectedId, moveSource, containers } = state;
+  if (selectedId !== null && !containers.some((c) => c.id === selectedId) && !state.lift?.queue.some((c) => c.id === selectedId)) {
+    state.selectedId = null;
+  }
+  if (moveSource && !containers.some((c) => c.bay === moveSource.bay && c.row === moveSource.row)) state.moveSource = null;
+}
+
 export const initialState: StowageState = {
   containers: defaultBallast.containers,
   speed: 1, lift: null,

@@ -17,7 +17,7 @@ describe('danh sách hàng', () => {
   it('nhỏ nhất lớn hơn lớn nhất: không xếp và báo lỗi', () => {
     const state = [setCraneSpeed(0), setBookings([{ port: 'danang', count: 20, minWeight: 20, maxWeight: 10 }]), runAutoStow()].reduce(reducer, init());
     expect(state.containers).toEqual(init().containers);
-    expect(state.notice).toContain('nhỏ nhất đang lớn hơn');
+    expect(state.notice?.text).toContain('nhỏ nhất đang lớn hơn');
   });
 });
 

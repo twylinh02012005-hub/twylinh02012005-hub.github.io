@@ -5,6 +5,7 @@ import { validateBayPlan } from '../bayValidation';
 import { LESSONS } from '../lessons';
 import { SCENARIOS } from '../scenarios';
 import { randomCargoWeight } from '../stowage';
+import { ballastFraction } from '../tanks';
 import { workPlan } from '../workPlan';
 import { mulberry } from './random';
 
@@ -149,6 +150,36 @@ describe('nạp cả phương án bằng cẩu', () => {
   });
 });
 
+/** Lựa chọn trỏ tới hàng không còn trên tàu và không chờ cẩu. */
+const brokenRefs = (s: StowageState) => {
+  const cargo = [...s.containers, ...(s.lift?.queue ?? [])];
+  return [
+    s.selectedId !== null && !cargo.some((c) => c.id === s.selectedId) && `selectedId ${s.selectedId}`,
+    s.moveSource && !cargo.some((c) => c.bay === s.moveSource!.bay && c.row === s.moveSource!.row) && 'moveSource',
+  ].filter(Boolean);
+};
+
+describe('hoàn tác rồi làm lại', () => {
+  const start = run(init(), plan.setCraneSpeed(0), plan.applyScenario({ id: 'good', animate: false }));
+  const top = start.containers.find((c) => plan.isContainerAccessible(start, c))!;
+  const load = ({ containers, ballastFill, tankFills, density }: StowageState) =>
+    ({ containers: [...containers].sort((a, b) => a.id - b.id), ballastFill, tankFills, density });
+  it.each([
+    ['dỡ một container', plan.dischargeContainer(top.id)],
+    ['dỡ theo cảng', plan.dischargePort('danang')],
+    ['dỡ toàn bộ', plan.clearCargo()],
+    ['chỉnh nước dằn', plan.setBallastFill(0.42)],
+    ['đổi tỷ trọng', plan.setDensity(1)],
+    ['nạp kịch bản khác', plan.applyScenario({ id: 'partial', animate: false })],
+  ] as const)('%s', (_name, action) => {
+    const done = run(start, action);
+    const back = run(done, plan.undo());
+    expect(load(done)).not.toEqual(load(start));
+    expect(load(back)).toEqual(load(start));
+    expect(load(run(back, action))).toEqual(load(done));
+  });
+});
+
 describe('thao tác liên tiếp', () => {
   it.each(Array.from({ length: 8 }, (_, i) => i + 1))('chuỗi ngẫu nhiên %i không làm hỏng sơ đồ bay', seed => {
     const random = mulberry(seed);
@@ -172,6 +203,9 @@ describe('thao tác liên tiếp', () => {
         () => plan.moveContainer({ id: pick(state.containers)?.id ?? 0, ...target, half: pick(['bow', 'stern', undefined] as const) }),
         () => plan.dischargePort(pick(['danang', 'haiphong', 'hongkong'] as const)),
         () => plan.undo(),
+        () => plan.selectContainer(pick(state.containers)?.id ?? null),
+        () => plan.setBallastFill(random()),
+        () => plan.setDensity(pick([1, 1.012, 1.025] as const)),
         () => random() < .15 ? plan.applyScenario({ id: pick(SCENARIOS).id, animate: random() < .5 }) : plan.landCargo(),
         () => random() < .15 ? plan.applyLesson({ id: pick(LESSONS).id, animate: random() < .5 }) : plan.landCargo(),
         () => random() < .1 ? plan.runAutoStow() : plan.landCargo(),
@@ -184,6 +218,10 @@ describe('thao tác liên tiếp', () => {
       const where = trail.slice(-4).join('\n');
       expect(new Set(cargo.map(c => c.id)).size, `trùng mã\n${where}`).toBe(cargo.length);
       expect(validateBayPlan(cargo).map(i => i.message), where).toEqual([]);
+      expect(brokenRefs(state), where).toEqual([]);
+      const water = [state.ballastFill, state.density, state.newWeight, ...Object.values(state.tankFills ?? {})];
+      expect(water.every(Number.isFinite), `số hỏng\n${where}`).toBe(true);
+      if (state.tankFills) expect(ballastFraction(state.tankFills), `mức dằn lệch với két\n${where}`).toBeCloseTo(state.ballastFill, 6);
       if (/loadAt|landCargo|completeCrane|setCraneSpeed/.test(action.type) && state.lift?.kind !== 'discharge')
         expect(cargo.length, `mất hàng\n${where}`).toBeGreaterThanOrEqual(before - (/loadAt/.test(action.type) ? 0 : 1));
     }
@@ -193,7 +231,7 @@ describe('thao tác liên tiếp', () => {
     let s = run(init(), plan.setCraneSpeed(0), plan.loadAt({ bay: 3, row: 4, zone: 'hold' }), plan.setCraneSpeed(1));
     s = run(s, plan.dischargeContainer(s.containers[0].id), plan.loadAt({ bay: 4, row: 4, zone: 'hold' }));
     expect(s.lift?.queue).toHaveLength(1);
-    expect(s.notice).toMatch(/Chờ cẩu/);
+    expect(s.notice?.text).toMatch(/Chờ cẩu/);
   });
 
   it('hoàn tác khi cẩu đang xếp dở trả lại đủ hàng', () => {
@@ -215,8 +253,8 @@ describe('thao tác liên tiếp', () => {
     const covered = run(init(), plan.setCraneSpeed(0), plan.loadAt({ bay: 3, row: 4, zone: 'hold' }), plan.loadAt({ bay: 3, row: 5, zone: 'deck' }),
       plan.setNotice(null), plan.setPlanMode('remove'), plan.planClick({ bay: 3, row: 4 }));
     expect(covered.containers).toHaveLength(2);
-    expect(covered.notice).toMatch(/trên nắp hầm/);
-    expect(run(init(), plan.dischargePort('danang')).notice).toMatch(/Đà Nẵng/);
+    expect(covered.notice?.text).toMatch(/trên nắp hầm/);
+    expect(run(init(), plan.dischargePort('danang')).notice?.text).toMatch(/Đà Nẵng/);
   });
 });
 

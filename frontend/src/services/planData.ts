@@ -1,4 +1,6 @@
-import { BAY_CENTERS, MAX_DECK_TIERS, MAX_HOLD_TIERS, PORTS, ROWS, type CargoContainer } from './stowage';
+import { DENSITY_RANGE } from './shipConstants';
+import { BAY_CENTERS, MAX_DECK_TIERS, MAX_HOLD_TIERS, occupies, PORTS, ROWS, type CargoContainer } from './stowage';
+import { TANKS } from './tanks';
 
 type Fields = Record<string, unknown>;
 
@@ -30,6 +32,17 @@ function isContainer(value: unknown): value is CargoContainer {
     && (origin === undefined || typeof origin === 'string');
 }
 
+const isFill = (value: unknown) => isNumber(value) && value >= 0 && value <= 1;
+const isTankFills = (value: unknown) => isFields(value)
+  && Object.entries(value).every(([id, fill]) => TANKS.some((tank) => tank.id === id) && isFill(fill));
+
+/** Mỗi nửa ô chỉ chứa một container. */
+function distinctSlots(containers: CargoContainer[]): boolean {
+  const taken = containers.flatMap((c) => (['bow', 'stern'] as const).filter((half) => occupies(c, half))
+    .map((half) => [c.zone, c.bay, c.row, c.tier, half].join()));
+  return new Set(taken).size === taken.length;
+}
+
 /**
  * Dữ liệu đọc từ bộ nhớ trình duyệt có thể hỏng hoặc bị sửa tay. Một giá trị sai kiểu đủ làm
  * cả trang không vẽ được, nên chỉ nhận phương án đúng mọi trường.
@@ -40,7 +53,8 @@ export function isPlanData(value: unknown): value is PlanData {
   return Array.isArray(containers)
     && containers.every(isContainer)
     && new Set(containers.map((c) => c.id)).size === containers.length
-    && isNumber(ballastFill)
-    && isNumber(density) && density > 0
-    && (tankFills === undefined || (isFields(tankFills) && Object.values(tankFills).every(isNumber)));
+    && distinctSlots(containers)
+    && isFill(ballastFill)
+    && isNumber(density) && density >= DENSITY_RANGE.min && density <= DENSITY_RANGE.max
+    && (tankFills === undefined || isTankFills(tankFills));
 }

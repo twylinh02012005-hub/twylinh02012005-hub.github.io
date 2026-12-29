@@ -2,7 +2,7 @@ import { original, type PayloadAction } from '@reduxjs/toolkit';
 import type { CargoContainer } from '../../services/stowage';
 import { bayTurn } from '../../services/workPlan';
 import { pumpsWhenEmpty } from './rules';
-import { sailingBallast, type StowageState } from './state';
+import { dropStaleRefs, sailingBallast, say, type StowageState } from './state';
 
 /** `aboard`: hàng quá cảnh đã có trên tàu, cẩu không phải xếp. */
 export function stageCargo(state: StowageState, cargo: CargoContainer[], append = false, animate = true, aboard: CargoContainer[] = []) {
@@ -34,9 +34,12 @@ export function stageDischarge(state: StowageState, cargo: CargoContainer[], bul
 function endLift(state: StowageState): void {
   if (pumpsWhenEmpty(state, state.containers.length)) {
     Object.assign(state, sailingBallast(state.tankFills));
-    state.notice = 'Tàu đã hết hàng. Đã bơm nước dằn để tàu đủ mớn và chân vịt ngập hết.';
+    // Mức nước vừa đổi không do kéo thanh trượt, nên lần kéo sau là một bước hoàn tác mới.
+    state.lastEdit = null;
+    say(state, 'Tàu đã hết hàng. Đã bơm nước dằn để tàu đủ mớn và chân vịt ngập hết.');
   }
   state.lift = null;
+  dropStaleRefs(state);
 }
 
 function finishLift(state: StowageState) {
@@ -68,6 +71,7 @@ function landItems(state: StowageState, pick: (item: CargoContainer, index: numb
   }
   lift.queue = rest;
   lift.index = lift.total - rest.length;
+  dropStaleRefs(state);
 }
 
 export const craneReducers = {

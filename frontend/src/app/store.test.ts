@@ -46,7 +46,7 @@ describe('phương án đã lưu', () => {
     full = true;
     const { store, plans } = await load();
     store.dispatch(plans.savePlan(plan('a')));
-    await vi.waitFor(() => expect(store.getState().stowage.notice).toContain('không cho lưu'));
+    await vi.waitFor(() => expect(store.getState().stowage.notice?.text).toContain('không cho lưu'));
   });
 });
 

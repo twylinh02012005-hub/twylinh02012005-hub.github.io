@@ -35,6 +35,13 @@ const initialState: WindowsState = {
   zCounter: windowIds.length,
 };
 
+/** Cửa sổ đã đóng không nhớ là đang ghim hay phóng to, để mở lại luôn là cửa sổ nổi. */
+function close(window: WindowInstance): void {
+  window.open = false;
+  window.docked = false;
+  window.maximized = false;
+}
+
 const windowsSlice = createSlice({
   name: 'windows',
   initialState,
@@ -46,10 +53,7 @@ const windowsSlice = createSlice({
       window.z = state.zCounter;
     },
     closeWindow(state, action: PayloadAction<WindowId>) {
-      const window = state.entities[action.payload];
-      window.open = false;
-      window.docked = false;
-      window.maximized = false;
+      close(state.entities[action.payload]);
     },
     dockWindow(state, action: PayloadAction<WindowId>) {
       const window = state.entities[action.payload];
@@ -70,7 +74,7 @@ const windowsSlice = createSlice({
     toggleWindow(state, action: PayloadAction<WindowId>) {
       const window = state.entities[action.payload];
       if (window.open) {
-        window.open = false;
+        close(window);
       } else {
         window.open = true;
         state.zCounter += 1;
@@ -96,11 +100,7 @@ const windowsSlice = createSlice({
       window.y = Math.max(action.payload.y, 8);
     },
     closeAllWindows(state) {
-      for (const id of windowIds) {
-        state.entities[id].open = false;
-        state.entities[id].docked = false;
-        state.entities[id].maximized = false;
-      }
+      for (const id of windowIds) close(state.entities[id]);
     },
   },
 });

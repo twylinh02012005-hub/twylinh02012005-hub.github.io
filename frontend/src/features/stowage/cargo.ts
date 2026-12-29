@@ -10,7 +10,7 @@ import { positionCodeSpaced } from '../../services/autoStow';
 import { formatNumber } from '../../utils/math';
 import { stageCargo, stageDischarge } from './crane';
 import { ballastChange, record } from './history';
-import { portName, warningText } from './labels';
+import { portName } from './labels';
 import {
   cargoAfterLoading,
   hatchClosed,
@@ -20,11 +20,11 @@ import {
   settleStacks,
   topOverall,
 } from './rules';
-import { sailingBallast, type StowageState } from './state';
+import { dropStaleRefs, sailingBallast, say, type StowageState } from './state';
 
 function loadContainer(state: StowageState, bay: number, row: number, zone: CargoZone, exactTier?: number, requestedHalf?: BayHalf): void {
   if (state.lift?.kind === 'discharge') {
-    state.notice = 'Chờ cẩu dỡ xong trước khi xếp hàng mới.';
+    say(state, 'Chờ cẩu dỡ xong trước khi xếp hàng mới.');
     return;
   }
   const planned = cargoAfterLoading(state);
@@ -33,9 +33,9 @@ function loadContainer(state: StowageState, bay: number, row: number, zone: Carg
   const half = requestedHalf ?? (bow < 0 || (stern >= 0 && stern < bow) ? 'stern' : 'bow');
   const tier = half === 'bow' ? bow : stern;
   if (tier < 0 || (exactTier !== undefined && tier !== exactTier)) {
-    state.notice = zone === 'deck'
+    say(state, zone === 'deck'
       ? 'Ô boong không phù hợp. Kiểm tra tầng đỡ, kích thước và sức chứa chồng.'
-      : 'Ô hầm không phù hợp. Kiểm tra tầng đỡ, kích thước và nắp hầm.';
+      : 'Ô hầm không phù hợp. Kiểm tra tầng đỡ, kích thước và nắp hầm.');
     return;
   }
   const id = nextContainerId(planned);
@@ -61,7 +61,6 @@ function dischargeOne(state: StowageState, container: CargoContainer): void {
   if (state.lift) return;
   record(state, 'discharge', `Dỡ ${formatNumber(container.weight, 1)} t (${portName(container.port)}) tại ${positionCodeSpaced(container)}`);
   stageDischarge(state, [container]);
-  if (!state.lift && state.selectedId === container.id) state.selectedId = null;
 }
 
 function shiftOne(state: StowageState, moving: CargoContainer, bay: number, row: number, half: BayHalf = moving.half ?? 'bow', tier?: number): boolean {
@@ -93,24 +92,24 @@ export const cargoReducers = {
     }
 
     if (state.lift) {
-      state.notice = 'Chờ cẩu hoàn tất trước khi dỡ hoặc di chuyển.';
+      say(state, 'Chờ cẩu hoàn tất trước khi dỡ hoặc di chuyển.');
       return;
     }
     const top = topOverall(state, bay, row);
     if (top && !isContainerAccessible(state, top) && !state.moveSource) {
-      state.notice = 'Bay này còn hàng trên nắp hầm. Dỡ hàng trên boong của bay trước.';
+      say(state, 'Bay này còn hàng trên nắp hầm. Dỡ hàng trên boong của bay trước.');
       return;
     }
     if (state.mode === 'remove') {
       if (top) dischargeOne(state, top);
-      else state.notice = 'Ô này không có hàng để dỡ.';
+      else say(state, 'Ô này không có hàng để dỡ.');
       return;
     }
 
     // move: lần bấm đầu chọn ô nguồn, lần bấm sau chọn ô đích (cùng vùng hầm/boong).
     if (!state.moveSource) {
       if (top) state.moveSource = { bay, row };
-      else state.notice = 'Chọn ô có hàng làm ô nguồn.';
+      else say(state, 'Chọn ô có hàng làm ô nguồn.');
       return;
     }
     const source = state.moveSource;
@@ -124,7 +123,7 @@ export const cargoReducers = {
       return;
     }
     if (shiftOne(state, moving, bay, row)) state.moveSource = null;
-    else state.notice = 'Ô đích không phù hợp. Kiểm tra tầng đỡ, kích thước và sức chứa chồng.';
+    else say(state, 'Ô đích không phù hợp. Kiểm tra tầng đỡ, kích thước và sức chứa chồng.');
   },
   /** Xếp container mới vào đỉnh chồng (bay, row, zone) của Bay Plan. */
   loadAt(state: StowageState, action: PayloadAction<{ bay: number; row: number; zone: CargoZone; tier?: number; half?: BayHalf }>) {
@@ -146,20 +145,20 @@ export const cargoReducers = {
   /** Dỡ toàn bộ hàng của một cảng (mô phỏng tàu cập cảng). */
   dischargePort(state: StowageState, action: PayloadAction<PortId>) {
     if (state.lift) {
-      state.notice = 'Chờ cẩu hoàn tất trước khi dỡ theo cảng.';
+      say(state, 'Chờ cẩu hoàn tất trước khi dỡ theo cảng.');
       return;
     }
     const port = action.payload;
     const count = state.containers.filter((item) => item.port === port).length;
     if (count === 0) {
-      state.notice = `Trên tàu không có hàng dỡ tại ${portName(port)}.`;
+      say(state, `Trên tàu không có hàng dỡ tại ${portName(port)}.`);
       return;
     }
     const rehandled = rehandledFor(state.containers, port).length;
     const remaining = state.containers.filter((item) => item.port !== port);
     const settled = settleStacks(remaining);
     if (!settled) {
-      state.notice = 'Cần đảo chuyển hai nửa bay trước khi dỡ cảng này.';
+      say(state, 'Cần đảo chuyển hai nửa bay trước khi dỡ cảng này.');
       return;
     }
     const label = `Cập cảng ${portName(port)}: dỡ ${count} container${remaining.length || state.lessonId ? '' : ', bơm nước dằn'}`;
@@ -168,9 +167,11 @@ export const cargoReducers = {
     if (!rehandled) stageDischarge(state, state.containers.filter((c) => c.port === port), true);
     else {
       state.containers = settled;
-      state.notice = `${label}.${warningText(`${rehandled} container của cảng khác đè lên, phải nhấc ra rồi xếp lại. Hàng cảng ghé trước nên xếp ở trên.`)}`;
+      say(state, `${label}.`, `${rehandled} container của cảng khác đè lên, phải nhấc ra rồi xếp lại. Hàng cảng ghé trước nên xếp ở trên.`);
     }
     state.selectedId = null;
+    // Chồng nguồn đã đổi hoặc sắp hết hàng nên bỏ lượt di chuyển đang chọn dở.
+    state.moveSource = null;
   },
   clearCargo(state: StowageState) {
     const aboard = state.containers.length;
@@ -182,10 +183,10 @@ export const cargoReducers = {
     state.containers = [];
     // Tàu rỗng mà giữ nước dằn của lúc chở hàng thì nổi quá cao, chân vịt không ngập hết.
     Object.assign(state, ballast);
-    if (pumped) state.notice = `${label} để tàu đủ mớn khi không có hàng.`;
+    if (pumped) say(state, `${label} để tàu đủ mớn khi không có hàng.`);
     state.scenarioId = undefined;
     state.lessonId = null;
-    state.selectedId = null;
+    dropStaleRefs(state);
   },
   cancelMove(state: StowageState) {
     state.moveSource = null;

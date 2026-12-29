@@ -231,6 +231,13 @@ export function ballastFraction(fills: Record<string, number>): number {
     .reduce((sum, t) => sum + t.capacity * (fills[t.id] ?? 0), 0) / totalCapacity('Nước dằn');
 }
 
+/** Đủ mặt mọi két dằn, mức trong khoảng 0–1; két không ghi thì coi là rỗng. */
+export function completeFills(fills: Record<string, number>): Record<string, number> {
+  const ballast = TANKS.filter((t) => t.group === 'Nước dằn').map((t) => [t.id, 0]);
+  const given = Object.entries(fills).map(([id, fill]) => [id, Math.min(Math.max(fill, 0), 1)]);
+  return Object.fromEntries([...ballast, ...given]);
+}
+
 /** Khi kéo thanh tổng dằn, chia lượng thay đổi theo thể tích còn trống hoặc đang có. */
 export function adjustBallast(fills: Record<string, number>, target: number) {
   const tanks = TANKS.filter(t => t.group === 'Nước dằn');

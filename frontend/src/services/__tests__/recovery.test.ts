@@ -57,7 +57,7 @@ describe('hàng bị nắp hầm chặn', () => {
     const s = run(withCargo(blocked), plan.dischargePort('danang'));
     expect(s.containers.map((c) => c.id)).toEqual([2]);
     expect(s.lift).toBeNull();
-    expect(s.notice).toMatch(/⚠.*1 container/s);
+    expect(s.notice?.warning).toMatch(/1 container/);
     expect(s.log[0].label).toMatch(/đảo chuyển 1 container/);
   });
   it('hàng nằm trên trong cùng chồng cũng tính, kể cả hàng tựa lên hàng phải nhấc', () => {
@@ -67,7 +67,7 @@ describe('hàng bị nắp hầm chặn', () => {
     ];
     expect(plan.rehandledFor(cargo, 'danang').map((c) => c.id)).toEqual([3, 4]);
     const stacked = run(withCargo([box(1), box(2, { tier: 1, port: 'hongkong' })]), plan.dischargePort('danang'));
-    expect(stacked.notice).toMatch(/1 container của cảng khác/);
+    expect(stacked.notice?.warning).toMatch(/1 container của cảng khác/);
     expect(validateBayPlan(stacked.containers)).toEqual([]);
   });
   it('không có gì đè lên thì cẩu dỡ như thường, không cảnh báo', () => {
@@ -77,7 +77,7 @@ describe('hàng bị nắp hầm chặn', () => {
   });
   it('cẩu đang xếp thì báo chờ, không báo hết hàng', () => {
     const s = run(init(), plan.applyScenario({ id: 'good', animate: true }), plan.dischargePort('danang'));
-    expect(s.notice).toMatch(/Chờ cẩu/);
+    expect(s.notice?.text).toMatch(/Chờ cẩu/);
   });
 });
 

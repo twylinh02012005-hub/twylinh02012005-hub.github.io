@@ -135,18 +135,21 @@ export const EMPTY_DOSSIER: Omit<DossierData, 'knRows' | 'planned'> = {
   impact: null,
 };
 
-function impactOf(table: SectionTable, solved: SolvedState, deckYAt: (z: number) => number): ImpactResult | null {
+export function impactOf(table: SectionTable, solved: SolvedState, deckYAt: (z: number) => number): ImpactResult | null {
   const { lastOp, ops, containers, tanks, density } = solved;
   if (!lastOp) return null;
-  const before = computeLoadingStability(table, lastOp.prevContainers, deckYAt, lastOp.prevTanks, lastOp.prevDensity);
+  // Cẩu còn đang xếp hàng của thao tác trước: hàng đó chưa lên tàu ở cả hai trạng thái nên không so.
+  const aboard = new Set(containers.map((c) => c.id));
+  const previous = lastOp.kind === 'load' ? lastOp.prevContainers.filter((c) => aboard.has(c.id)) : lastOp.prevContainers;
+  const before = computeLoadingStability(table, previous, deckYAt, lastOp.prevTanks, lastOp.prevDensity);
   if (!before) return null;
   const sameWater = lastOp.prevTanks === tanks && lastOp.prevDensity === density;
-  const base = sameWater ? before : computeLoadingStability(table, lastOp.prevContainers, deckYAt, tanks, density) ?? before;
+  const base = sameWater ? before : computeLoadingStability(table, previous, deckYAt, tanks, density) ?? before;
   return {
     opId: lastOp.id,
     label: lastOp.label,
     kind: lastOp.kind,
-    ...diffContainers(lastOp.prevContainers, containers, deckYAt),
+    ...diffContainers(previous, containers, deckYAt),
     before,
     base,
     after: ops,

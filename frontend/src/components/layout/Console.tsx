@@ -93,7 +93,7 @@ export function Controls({ tab, className = '' }: { tab?: ControlsTab; className
       density: item.density,
     }));
     setShowSaved(false);
-    dispatch(plan.setNotice(`Đã mở phương án "${item.name}".` + (item.name.startsWith('Sai:') ? '\n⚠ Cảnh báo: phương án này không đạt kiểm tra an toàn.' : '')));
+    dispatch(plan.setNotice({ text: `Đã mở phương án "${item.name}".`, warning: item.name.startsWith('Sai:') ? 'phương án này không đạt kiểm tra an toàn.' : undefined }));
   }
   function load() {
     if (s.lift?.kind === 'discharge') {
@@ -130,7 +130,7 @@ export function Controls({ tab, className = '' }: { tab?: ControlsTab; className
       density: s.density,
     };
     // Báo trước, vì nếu trình duyệt không cho ghi thì store sẽ thay bằng thông báo lỗi.
-    dispatch(plan.setNotice(`Đã lưu phương án "${name}" trong chương trình.` + (failed ? `\n⚠ Cảnh báo: ${failed.message}` : '')));
+    dispatch(plan.setNotice({ text: `Đã lưu phương án "${name}" trong chương trình.`, warning: failed?.message }));
     dispatch(savePlan(item));
   }
   return <aside aria-label="Bảng điều khiển" className={'console '+className}>

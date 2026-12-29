@@ -28,7 +28,7 @@ test('phương án không đạt được đánh dấu Sai khi lưu', async ({ a
   await app.loadScenario('Sai: Trọng tâm quá cao, GM âm');
   await expect(app.status).toContainText('Chưa đạt');
   await app.button('Lưu phương án').click();
-  await expect(app.toast('⚠ Cảnh báo')).toBeVisible();
+  await expect(app.toast('Cảnh báo')).toBeVisible();
   await app.button(openSaved(1)).click();
   await expect(app.controls.getByText(/^Sai: \d/)).toBeVisible();
 });

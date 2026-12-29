@@ -4,19 +4,31 @@ import { autoStow, cleanBooking, generateCargo, type Booking } from '../../servi
 import { LESSONS, STANDARD_BOOKINGS } from '../../services/lessons';
 import { buildScenario, HOME_PORT, SCENARIOS, type ScenarioId } from '../../services/scenarios';
 import { stowBase } from '../../services/loadingStability';
+import { BERTH_RANGE, DENSITY_RANGE } from '../../services/shipConstants';
 import { stageCargo } from './crane';
 import { record } from './history';
 import { ZONE_TEXT } from './labels';
 import { cargoInPlacement } from './rules';
 import type { SessionWork } from './session';
-import { defaultBallast, initialState, type StowageState } from './state';
+import { defaultBallast, finiteIn, initialState, say, type StowageState } from './state';
+import { completeFills, ballastFraction } from '../../services/tanks';
 
 /** Lọc hàng theo vùng đang chọn. Trả về null và báo lý do khi phương án không có hàng ở vùng đó. */
 function pickCargo(state: StowageState, cargo: CargoContainer[], title: string): CargoContainer[] | null {
   const picked = cargoInPlacement(cargo, state.placement);
   if (picked.length || !cargo.length) return picked;
-  state.notice = `${title} không có hàng ${state.placement === 'hold' ? 'trong hầm' : 'trên boong'}. Chọn Tự động để nạp cả phương án.`;
+  say(state, `${title} không có hàng ${state.placement === 'hold' ? 'trong hầm' : 'trên boong'}. Chọn Tự động để nạp cả phương án.`);
   return null;
+}
+
+/** Két và nước của phương án mở lại. Mức từng két quyết định; mức dằn chung chỉ giữ khi khớp với các két. */
+function openWater(state: StowageState, water: { ballastFill?: number; tankFills?: Record<string, number>; density?: number }): void {
+  const tankFills = water.tankFills && completeFills(water.tankFills);
+  const given = finiteIn(water.ballastFill ?? NaN, 0, 1, state.ballastFill);
+  const real = tankFills ? ballastFraction(tankFills) : given;
+  state.tankFills = tankFills;
+  state.ballastFill = Math.abs(real - given) < 1e-6 ? given : real;
+  state.density = finiteIn(water.density ?? NaN, DENSITY_RANGE.min, DENSITY_RANGE.max, state.density);
 }
 
 const loadLabel = (title: string, cargo: CargoContainer[]) => `Nạp "${title}"${cargo.length ? `: ${cargo.length} container` : ''}`;
@@ -27,12 +39,12 @@ export const planReducers = {
     state.bookings = action.payload.map(cleanBooking);
   },
   setCargoSeed(state: StowageState, action: PayloadAction<number>) {
-    state.cargoSeed = action.payload;
+    if (Number.isFinite(action.payload)) state.cargoSeed = action.payload;
   },
   /** Xếp toàn bộ danh sách hàng tự động (thay thế hàng hiện có). */
   runAutoStow(state: StowageState) {
     if (state.bookings.some((b) => b.minWeight > b.maxWeight)) {
-      state.notice = 'Khối lượng nhỏ nhất đang lớn hơn khối lượng lớn nhất. Sửa danh sách hàng trước khi xếp.';
+      say(state, 'Khối lượng nhỏ nhất đang lớn hơn khối lượng lớn nhất. Sửa danh sách hàng trước khi xếp.');
       return;
     }
     const items = generateCargo(state.bookings, state.cargoSeed);
@@ -48,7 +60,7 @@ export const planReducers = {
       `Xếp tự động ${result.containers.length} container${result.unplaced ? ` (${result.unplaced} để lại)` : ''}${ZONE_TEXT[state.placement]}`,
     );
     stageCargo(state, result.containers);
-    if (result.unplaced) state.notice = `Đã xếp ${result.containers.length} container, để lại ${result.unplaced} container để không quá tải chồng và không che tầm nhìn buồng lái.`;
+    if (result.unplaced) say(state, `Đã xếp ${result.containers.length} container, để lại ${result.unplaced} container để không quá tải chồng và không che tầm nhìn buồng lái.`);
     state.selectedId = null;
     state.moveSource = null;
     state.lessonId = null;
@@ -109,28 +121,24 @@ export const planReducers = {
   loadPlan(state: StowageState, action: PayloadAction<{ containers: CargoContainer[]; ballastFill?: number; tankFills?: Record<string, number>; density?: number }>) {
     record(state, 'reset', 'Mở phương án đã lưu');
     state.containers = action.payload.containers;
-    state.tankFills = action.payload.tankFills;
+    openWater(state, action.payload);
     state.scenarioId = undefined;
-    if (typeof action.payload.ballastFill === 'number') state.ballastFill = Math.min(Math.max(action.payload.ballastFill, 0), 1);
-    if (typeof action.payload.density === 'number') state.density = action.payload.density;
     state.lift = null;
     state.selectedId = null;
     state.moveSource = null;
     state.lessonId = null;
-    state.notice = `Đã mở phương án (${action.payload.containers.length} container).`;
+    say(state, `Đã mở phương án (${action.payload.containers.length} container).`);
   },
   /** Mở lại phần đang làm dở sau khi tải lại trang. */
   restoreSession(state: StowageState, action: PayloadAction<SessionWork>) {
     const { containers, ballastFill, tankFills, density, berthDepth, scenarioId, lessonId, bookings, cargoSeed } = action.payload;
     state.containers = containers;
-    state.ballastFill = Math.min(Math.max(ballastFill, 0), 1);
-    state.tankFills = tankFills;
-    state.density = density;
+    openWater(state, { ballastFill, tankFills, density });
     state.scenarioId = SCENARIOS.find((s) => s.id === scenarioId)?.id;
     state.lessonId = LESSONS.find((l) => l.id === lessonId)?.id ?? null;
-    if (berthDepth !== undefined) state.berthDepth = Math.min(Math.max(berthDepth, 4), 30);
+    if (berthDepth !== undefined) state.berthDepth = finiteIn(berthDepth, BERTH_RANGE.min, BERTH_RANGE.max, state.berthDepth);
     if (bookings) state.bookings = bookings.map(cleanBooking);
-    if (cargoSeed !== undefined) state.cargoSeed = cargoSeed;
-    if (containers.length) state.notice = `Đã mở lại phương án đang làm (${containers.length} container).`;
+    if (cargoSeed !== undefined && Number.isFinite(cargoSeed)) state.cargoSeed = cargoSeed;
+    if (containers.length) say(state, `Đã mở lại phương án đang làm (${containers.length} container).`);
   },
 };

@@ -1,7 +1,7 @@
 import { current } from '@reduxjs/toolkit';
 import { formatFixed, formatNumber } from '../../utils/math';
 import { afterLift, cargoAfterLoading } from './rules';
-import type { OperationRecord, OpKind, StowageState } from './state';
+import { say, type OperationRecord, type OpKind, type StowageState } from './state';
 
 const MAX_LOG = 40;
 const MAX_UNDO = 20;
@@ -31,7 +31,8 @@ export function record(state: StowageState, kind: OpKind, label: string): void {
   openEntry(state, label, kind === 'load');
   if (kind !== "load") state.lift = null;
   const entry: OperationRecord = { id: state.opCounter, kind, label };
-  state.lastOp = { ...entry, prevContainers: snapshot.containers, prevTanks: state.tankFills ?? state.ballastFill, prevDensity: state.density };
+  // Xếp thêm thì hàng của thao tác trước còn chờ cẩu vẫn thuộc trạng thái trước; thao tác khác hủy lượt cẩu nên không tính.
+  state.lastOp = { ...entry, prevContainers: kind === 'load' ? previous : snapshot.containers, prevTanks: state.tankFills ?? state.ballastFill, prevDensity: state.density };
   const {ballastFill,tankFills,density,scenarioId,lessonId,hatchOpen,selectedId,bookings,cargoSeed} = snapshot;
   state.history = [...state.history, {containers:previous,ballastFill,tankFills,density,scenarioId,lessonId,hatchOpen,selectedId,bookings,cargoSeed,label}].slice(-MAX_UNDO);
   state.lastEdit = null;
@@ -65,7 +66,7 @@ export const historyReducers = {
   undo(state: StowageState) {
     const last = state.history.pop();
     if (!last) {
-      state.notice = 'Không còn thao tác để hoàn tác.';
+      say(state, 'Không còn thao tác để hoàn tác.');
       return;
     }
     const { label, ...previous } = last;
@@ -78,6 +79,6 @@ export const historyReducers = {
       state.moveSource = null;
       state.lastOp = null;
     }
-    state.notice = 'Đã hoàn tác thao tác trước.';
+    say(state, 'Đã hoàn tác thao tác trước.');
   },
 };
