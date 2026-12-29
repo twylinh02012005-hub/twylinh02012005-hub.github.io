@@ -1,4 +1,4 @@
-import { ballastTonnes } from '../tanks';
+import { BALLAST_SEQUENCE, ballastTonnes, CONSUMABLE_FILL } from '../tanks';
 import { MAX_STERN_TRIM } from '../safetyAssessment';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import reducer, * as plan from '../../features/stowage/stowageSlice';
@@ -122,11 +122,11 @@ describe('dỡ hết hàng thì bơm nước dằn', () => {
   ];
   it.each(plans)('%s: dỡ toàn bộ xong tàu đạt mọi mục, hoàn tác thì trả lại hàng và nước dằn', (_name, load) => {
     const loaded = run(init(), load);
-    const s = run(loaded, plan.setEmptyBallast('sea'), plan.clearCargo());
+    const s = run(loaded, plan.clearCargo());
     if (!loaded.containers.length) return;
     expect(evaluate(s).safety.checks.filter((c) => c.level !== 'pass')).toEqual([]);
     // Nằm cầu: ít nước hơn nhiều, chỉ còn các mục phải lo trước khi rời bến.
-    const berth = run(loaded, plan.clearCargo());
+    const berth = run(loaded, plan.setEmptyBallast('berth'), plan.clearCargo());
     expect(ballastTonnes(berth.tankFills!)).toBeLessThan(0.3 * ballastTonnes(s.tankFills!));
     expect(evaluate(berth).safety.checks.filter((c) => c.level !== 'pass' && c.group !== 'departure')).toEqual([]);
     const back = run(s, plan.undo());
@@ -134,7 +134,7 @@ describe('dỡ hết hàng thì bơm nước dằn', () => {
   });
   const ports = ['danang', 'haiphong', 'hongkong'].map((port) => plan.dischargePort(port as 'danang'));
   it.each([0, 1] as const)('dỡ lần lượt từng cảng (tốc độ %i): chỉ bơm khi tàu đã hết hàng', (speed) => {
-    let s = run(init(), plan.setEmptyBallast('sea'), plan.setCraneSpeed(speed), plan.applyScenario({ id: 'good', animate: false }));
+    let s = run(init(), plan.setCraneSpeed(speed), plan.applyScenario({ id: 'good', animate: false }));
     const { ballastFill } = s;
     for (const port of ports) {
       expect(s.ballastFill).toBe(ballastFill);
@@ -151,12 +151,23 @@ describe('dỡ hết hàng thì bơm nước dằn', () => {
     expect(ops.trimByStern).toBeLessThan(MAX_STERN_TRIM + 0.4);
     expect(ops.gm).toBeGreaterThan(1);
   });
+  it.each([['đủ', init().tankFills!, 63], ['ít', CONSUMABLE_FILL, 67]] as const)(
+    '%s nhiên liệu: bơm mức ít nhất mà vẫn đạt, cả ở nước ngọt; bớt thêm két nào cũng có cảnh báo', (_name, tankFills, percent) => {
+      const s = run({ ...init(), tankFills }, plan.setEmptyBallast('sea'));
+      expect(Math.round(s.ballastFill * 100)).toBe(percent);
+      for (const density of [1, 1.025]) expect(evaluate({ ...s, density }).safety.level).toBe('pass');
+      const filled = BALLAST_SEQUENCE.filter(([id]) => s.tankFills![id]);
+      for (const group of filled) {
+        const less = { ...s.tankFills, ...Object.fromEntries(group.map((id) => [id, 0])) };
+        expect(evaluate({ ...s, tankFills: less }).safety.level, group.join()).not.toBe('pass');
+      }
+    });
   it('tàu trống mà đổi mức thì bơm luôn, hoàn tác được; còn hàng thì chỉ ghi nhớ', () => {
     const empty = run(init(), plan.setEmptyBallast('berth'));
     expect(empty.ballastFill).toBeLessThan(init().ballastFill);
     expect(run(empty, plan.undo()).tankFills).toEqual(init().tankFills);
     const loaded = run(init(), plan.setCraneSpeed(0), plan.applyScenario({ id: 'good', animate: false }));
-    expect(run(loaded, plan.setEmptyBallast('sea'))).toMatchObject({ ballastFill: loaded.ballastFill, emptyBallast: 'sea' });
+    expect(run(loaded, plan.setEmptyBallast('berth'))).toMatchObject({ ballastFill: loaded.ballastFill, emptyBallast: 'berth' });
   });
   it('bài học tự hướng dẫn bơm dằn, và dỡ lẻ một container, thì giữ nguyên mức nước', () => {
     const lesson = run(init(), plan.setCraneSpeed(0), plan.applyLesson({ id: 'voyage', animate: false }));
@@ -192,6 +203,15 @@ describe('dữ liệu lưu trong trình duyệt', () => {
     session.discardSession();
     session.writeSession(s);
     expect(session.readSession()).toBeNull();
+  });
+  it('tải lại trang giữ mức nước dằn người dùng chọn; mức Nằm cầu do bản cũ tự đặt thì bỏ', async () => {
+    vi.stubGlobal('sessionStorage', storage());
+    const session = await import('../../features/stowage/session');
+    session.writeSession(run(init(), plan.setEmptyBallast('berth')));
+    expect(run(init(), plan.restoreSession(session.readSession()!)).emptyBallast).toBe('berth');
+    const old = { containers: [], ballastFill: .5, density: 1.025, emptyBallast: 'berth' };
+    sessionStorage.setItem('tinh-on-dinh-session', JSON.stringify(old));
+    expect(run(init(), plan.restoreSession(session.readSession()!)).emptyBallast).toBe('sea');
   });
   it('phiên cũ bị hỏng thì bỏ qua', async () => {
     vi.stubGlobal('sessionStorage', storage({ 'tinh-on-dinh-session': '{"containers":[null]}' }));

@@ -113,17 +113,21 @@ export interface StowageState {
 // theo thứ tự từ lái lên mũi, vì điều đó gây chúi lái lớn khi tàu không hàng.
 export const defaultBallast = buildScenario('ballast');
 /**
- * Các két để trống khi tàu không hàng mà ít nhiên liệu. Đuôi tàu nhẹ nên phải dằn nhiều hơn lúc đủ nhiên liệu
- * thì chân vịt mới ngập hết. Các két khác bơm đầy, không có mặt thoáng.
+ * Các két để trống khi tàu không hàng. Đây là cách bơm ít nước nhất mà vẫn đạt mọi mục kiểm tra, cả ở nước ngọt, tìm được
+ * khi thử hết các cách bơm đầy hoặc để trống từng cặp két. Ít nhiên liệu thì đuôi tàu nhẹ nên phải dằn nhiều hơn chân vịt
+ * mới ngập hết. Các két khác bơm đầy, không có mặt thoáng.
  */
-const LOW_FUEL_EMPTY = ['forepeak', 'sb-p2', 'sb-s2'];
+const EMPTY_AT_SEA = {
+  fullFuel: ['aftpeak', 'forepeak', 'db3', 'sb-p1', 'sb-s1', 'wing-p', 'wing-s'],
+  lowFuel: ['aftpeak', 'forepeak', 'db2', 'sb-p1', 'sb-s1'],
+};
 
-/** Bơm nước dằn cho tàu chạy không hàng; nhiên liệu, dầu và nước ngọt giữ nguyên. */
+/** Bơm mức nước dằn ít nhất cho tàu chạy không hàng; nhiên liệu, dầu và nước ngọt giữ nguyên. */
 export function sailingBallast(fills?: Record<string, number>): { tankFills: Record<string, number>; ballastFill: number } {
-  const full = defaultBallast.tankFills;
-  const lowFuel = (fills?.['fo-p'] ?? CONSUMABLE_FILL['fo-p']) < full['fo-p'];
+  const lowFuel = (fills?.['fo-p'] ?? CONSUMABLE_FILL['fo-p']) < defaultBallast.tankFills['fo-p'];
+  const empty = lowFuel ? EMPTY_AT_SEA.lowFuel : EMPTY_AT_SEA.fullFuel;
   const tankFills = { ...fills };
-  for (const { id, group } of TANKS) if (group === 'Nước dằn') tankFills[id] = lowFuel ? Number(!LOW_FUEL_EMPTY.includes(id)) : full[id];
+  for (const { id, group } of TANKS) if (group === 'Nước dằn') tankFills[id] = Number(!empty.includes(id));
   return { tankFills, ballastFill: ballastFraction(tankFills) };
 }
 
@@ -186,7 +190,7 @@ export const initialState: StowageState = {
   history: [],
   lastEdit: null,
   berthDepth: BERTH_DEPTH,
-  emptyBallast: 'berth',
+  emptyBallast: 'sea',
   colorBy: 'port',
   notice: null,
   compactPlan: false,
