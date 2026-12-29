@@ -83,7 +83,9 @@ export function assessLoading(input: SafetyInput): SafetyAssessment {
   const draft = Math.max(ops.draftBow, ops.draftStern);
   add('design-draft', 'draft', draft > FEEDER_DESIGN_DRAFT ? 'fail' : 'pass',
     `Mớn lớn nhất ${formatNumber(draft, 2)} m, ${draft > FEEDER_DESIGN_DRAFT ? 'vượt' : 'không vượt'} mớn thiết kế ${formatNumber(FEEDER_DESIGN_DRAFT, 2)} m.`);
-  if (draft > FEEDER_DEPTH) add('sunk', 'draft', 'fail',
+  if (!ops.afloat) add('sunk', 'draft', 'fail',
+    `Nước đã ngập boong: tàu nặng ${formatNumber(ops.displacement, 0)} t, vượt sức nổi của vỏ. Tàu thật sẽ chìm, các số liệu khác chỉ để tham khảo.`);
+  else if (draft > FEEDER_DEPTH) add('sunk', 'draft', 'fail',
     `Nước đã ngập boong: mớn ${formatNumber(draft, 2)} m, chiều cao mạn chỉ ${formatNumber(FEEDER_DEPTH, 1)} m. Tàu thật sẽ chìm, các số liệu khác chỉ để tham khảo.`);
   if (draft > berthDepth) add('berth', 'draft', 'fail', `Mớn lớn nhất vượt độ sâu bến ${formatNumber(berthDepth, 1)} m.`);
   if (clearance !== null && clearance <= 0) add('clearance', 'draft', 'fail', 'Không còn khoảng nước dưới ki, tàu chạm đáy mô phỏng.');

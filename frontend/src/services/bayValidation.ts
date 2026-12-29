@@ -1,11 +1,14 @@
 import { positionCode, tierCapacity } from './autoStow';
-import { holdBaseTier, holdSlotFits, occupies, rowsForBay, type CargoContainer } from './stowage';
+import { holdBaseTier, holdSlotFits, occupies, overlaps, rowsForBay, type CargoContainer } from './stowage';
 
 export interface BayPlanIssue {
   code: string;
   message: string;
   ids: number[];
 }
+
+/** Dữ liệu cũ không ghi chiều dài: coi là 40 ft như mọi nơi khác. */
+const length = (c: CargoContainer) => c.feet ?? 40;
 
 /** Kiểm tra các quy tắc hình học của Bay Plan trước khi đưa hàng lên tàu. */
 export function validateBayPlan(containers: CargoContainer[]): BayPlanIssue[] {
@@ -45,12 +48,17 @@ export function validateBayPlan(containers: CargoContainer[]): BayPlanIssue[] {
     if ((bay % 2 === 1) !== (c.feet === 20)) add('size-bay', `${code} sai quan hệ Bay lẻ 20 ft / Bay chẵn 40 ft`, [c.id]);
 
     const sameTier = at(c, c.tier);
-    if (sameTier.some(x => x.feet !== c.feet)) {
+    if (sameTier.some(x => length(x) !== length(c))) {
       add('mixed-tier', `${code} trộn 20 ft và 40 ft trong cùng tầng`, sameTier.map(x => x.id));
+    }
+    for (const x of sameTier) {
+      if (x !== c && length(x) === length(c) && overlaps(x, c)) {
+        add('overlap', `${code} có hai container trùng một ô`, [x.id, c.id].sort((a, b) => a - b));
+      }
     }
     if (c.tier > base) {
       const support = at(c, c.tier - 1);
-      if (c.feet === 40) {
+      if (length(c) === 40) {
         const bow = support.find(x => occupies(x, 'bow'));
         const stern = support.find(x => occupies(x, 'stern'));
         if (!bow || !stern || (bow.feet === 20) !== (stern.feet === 20)) {

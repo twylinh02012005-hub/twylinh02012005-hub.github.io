@@ -71,6 +71,8 @@ export interface KnPoint {
 export interface OpsResult {
   displacement: number;
   volume: number;
+  /** Vỏ tàu đủ sức nổi cho Δ. Nếu không, mớn bị chặn ở mép boong và các số liệu khác chỉ để tham khảo. */
+  afloat: boolean;
   draftMid: number;
   draftStern: number;
   draftBow: number;

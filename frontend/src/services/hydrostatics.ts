@@ -138,7 +138,8 @@ export function buildSectionTable(positions: Float32Array, options: TableOptions
     if (z > maxZ) maxZ = z;
   }
 
-  if (!Number.isFinite(minY)) {
+  // Không có điểm nào, hoặc mọi điểm nằm trên một mặt phẳng ngang: không cắt lát được.
+  if (!(maxY > minY)) {
     return {
       sections: [],
       band: 0,
@@ -204,7 +205,7 @@ export function evaluateHydrostatics(
     if (h <= 0) continue;
     const dv = section.area * h;
     volume += dv;
-    momentY += dv * section.y;
+    momentY += dv * (y0 + h / 2);
     momentU += dv * section.cu;
   }
 

@@ -15,6 +15,7 @@ import {
 } from '../../services/stowage';
 import { formatNumber } from '../../utils/math';
 import { validateBayPlan } from '../../services/bayValidation';
+import { drawnTanHeel } from '../../services/loadingDossier';
 import { Num } from '../math/Num';
 import { MathText } from '../math/MathText';
 
@@ -227,7 +228,7 @@ export function BayDiagram({bay, mode, labels = 'weight', compact, large}: Props
     const shape = [`${CENTER_X-rim},${rimY}`, outline, `${CENTER_X+rim},${rimY}`].join(' ');
     const [deckLo, deckHi] = rowsForTier(bay,'deck',0);
     const clipId = `${clipBase}-${half}`;
-    const water = (side:number) => py((ops?.draftMid ?? 0) + (z+LPP/2-(ops?.lcfFromAP ?? 0))*(ops?.tanTrim ?? 0) + side*12.5*(ops?.tanHeel ?? 0));
+    const water = (side:number) => py((ops?.draftMid ?? 0) + (z+LPP/2-(ops?.lcfFromAP ?? 0))*(ops?.tanTrim ?? 0) + side*12.5*drawnTanHeel(ops?.tanHeel ?? 0));
     const cells = new Map<string,CargoContainer>();
     const sums = {deck:columns.map(()=>0),hold:columns.map(()=>0)};
     for (const c of planned) {

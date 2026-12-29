@@ -43,7 +43,7 @@ import type {
 const G = 9.81;
 const DEG = Math.PI / 180;
 
-/** Góc nghiêng lớn nhất khi vẽ tàu mất ổn định (độ). */
+/** Góc đổ về mạn nặng khi vẽ tàu mất ổn định (độ). */
 const DRAWN_LEAN_MAX = 15;
 /** GM ≤ 0: tàu không giữ được tư thế thẳng, góc TCG/GM và chu kỳ lắc không còn ý nghĩa. */
 export const isUnstable = (gm: number): boolean => gm <= 0;
@@ -241,6 +241,8 @@ export function computeLoadingStability(
   const draftMid = draftForVolume(table, volume);
   const hydro = evaluateHydrostatics(table, draftMid, 0, density);
   if (!hydro) return null;
+  // Mớn bị chặn ở mép boong: vỏ chìm hết vẫn không đủ đẩy nổi Δ.
+  const afloat = hydro.volume >= volume * (1 - 1e-4);
 
   // (3) Ổn định ngang ban đầu
   const kmt = hydro.kb + hydro.bmt;
@@ -261,7 +263,7 @@ export function computeLoadingStability(
   // (5) Nghiêng do TCG
   // GM ≤ 0: công thức góc nhỏ không dùng được, giao diện báo "Mất ổn định"; góc này chỉ để vẽ tàu đổ về mạn nặng.
   const lean = Math.tan(DRAWN_LEAN_MAX * DEG);
-  const tanHeel = gm > 0.05 ? tcg / gm : isUnstable(gm) ? Math.max(-lean, Math.min(lean, tcg * 10)) : tcg * 10;
+  const tanHeel = isUnstable(gm) ? Math.max(-lean, Math.min(lean, tcg * 10)) : tcg / gm;
   const heelDeg = Math.atan(tanHeel) / DEG;
 
   // (6) Chu kỳ lắc theo IMO (IS Code 2008, 2.3.4)
@@ -278,6 +280,7 @@ export function computeLoadingStability(
   return {
     displacement,
     volume,
+    afloat,
     draftMid,
     draftStern,
     draftBow,

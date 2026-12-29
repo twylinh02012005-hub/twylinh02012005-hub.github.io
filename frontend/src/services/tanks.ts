@@ -238,7 +238,7 @@ export function adjustBallast(fills: Record<string, number>, target: number) {
   const next = {...fills};
   if (Math.abs(target-current) < 1e-9) return next;
   for (const {id} of tanks) {
-    const f = fills[id];
+    const f = fills[id] ?? 0;
     const value = target < current ? f * target/current : f + (1-f)*(target-current)/(1-current);
     next[id] = Math.min(1,Math.max(0,value));
   }
@@ -246,9 +246,10 @@ export function adjustBallast(fills: Record<string, number>, target: number) {
 }
 
 export type TankLoading = number | Record<string,number>;
+/** Tình trạng các két có khai hình học. Két không có hình học thì không biết trọng tâm nên không đưa vào tải. */
 export function tankConditions(loading: TankLoading): TankCondition[] {
   const fills = { ...CONSUMABLE_FILL, ...(typeof loading === 'number' ? ballastFills(loading) : loading) };
-  return TANKS.filter((tank) => fills[tank.id] !== undefined).map((tank) =>
+  return TANKS.filter((tank) => TANK_GEOMETRY[tank.id] && fills[tank.id] !== undefined).map((tank) =>
     tankCondition(tank, fills[tank.id]),
   );
 }

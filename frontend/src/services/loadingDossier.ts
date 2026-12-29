@@ -57,7 +57,7 @@ export interface DossierData {
 }
 
 /** So sánh danh sách container trước/sau: hàng xếp thêm, hàng dỡ, hàng di chuyển. */
-function diffContainers(
+export function diffContainers(
   before: CargoContainer[],
   after: CargoContainer[],
   deckYAt: (z: number) => number,
@@ -80,7 +80,7 @@ function diffContainers(
       discharged.push(old);
       continue;
     }
-    if (old.bay === c.bay && old.row === c.row && old.tier === c.tier && old.zone === c.zone) continue;
+    if (old.bay === c.bay && old.row === c.row && old.tier === c.tier && old.zone === c.zone && old.half === c.half) continue;
     const p1 = containerPosition(old, deckYAt);
     const p2 = containerPosition(c, deckYAt);
     weight += c.weight;
@@ -199,12 +199,17 @@ export function plannedOf({ stations, limits }: HullModel, solved: Omit<SolvedSt
   };
 }
 
+/** Hình vẽ không nghiêng quá góc này: gần GM = 0 góc tính được có thể tới gần 90°. */
+const DRAWN_HEEL_MAX = 1;
+/** tanφ dùng để vẽ; số hiện trên bảng vẫn lấy góc đã tính. */
+export const drawnTanHeel = (tanHeel: number) => Math.max(-DRAWN_HEEL_MAX, Math.min(DRAWN_HEEL_MAX, tanHeel));
+
 /** Tư thế nổi của mô hình 3D khi mặt nước ở cao độ `waterY`. */
 export function floatingPose(ops: Pick<OpsResult, 'draftStern' | 'draftBow' | 'tanTrim' | 'tanHeel'>, waterY: number) {
   return {
     // Mô hình 3D xoay quanh giữa tàu nên dùng mớn tại đó, không dùng mớn tại LCF.
     sinkY: waterY - (ops.draftStern + ops.draftBow) / 2,
     trimRad: Math.atan(ops.tanTrim),
-    heelRad: -Math.atan(ops.tanHeel),
+    heelRad: -Math.atan(drawnTanHeel(ops.tanHeel)),
   };
 }
