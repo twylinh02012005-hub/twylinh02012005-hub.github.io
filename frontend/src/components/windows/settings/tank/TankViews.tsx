@@ -1,7 +1,8 @@
 import { useId } from 'react';
 import { cargoZ, CONT_40, containerCenterHeight, planColor, type CargoContainer, type CargoZone } from '../../../../services/stowage';
 import type { TankSpec } from '../../../../services/tanks';
-import { BULKHEADS, HULL_LINE } from '../drawing/shipDrawing';
+import { BULKHEADS } from '../../../../services/shipDrawing';
+import { HULL_LINE } from '../drawing/hullLine';
 import { AftRail, Block, HullTrim, StationScale, SternGear, Superstructure } from '../drawing/ShipParts';
 import { ap, HULL_CLASS, outline, PLAN_CENTER, PLAN_H, PROFILE_H, px, py, SCALE, SX, SY, VIEW_W } from './layout';
 import { TankShape } from './TankShape';

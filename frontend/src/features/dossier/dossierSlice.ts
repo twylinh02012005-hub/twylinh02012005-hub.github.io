@@ -15,6 +15,7 @@ import type {
 import type { LogKind } from '../../services/operations';
 import type { CargoContainer } from '../../services/stowage';
 import type { StabilityTrack } from '../../services/liftTimeline';
+import type { HullModel } from '../../services/loadingDossier';
 import type { PlannedLoading } from '../../services/safetyAssessment';
 
 /** Tóm tắt thông số một trạng thái để lưu trong nhật ký thao tác. */
@@ -42,6 +43,8 @@ export interface ImpactLogEntry {
 export interface DossierState {
   /** Hàng đã dùng để tính các kết quả bên dưới; có thể chậm hơn hàng đang có trên tàu một nhịp. */
   containers: CargoContainer[] | null;
+  /** Hình dáng vỏ đã dùng để tính, để bảng Excel ghi đúng các lát cắt đó. */
+  hull: HullModel | null;
   clearance: number | null;
   rows: HydrostaticRow[];
   /** Bảng KN theo lượng chiếm nước; chỉ tính khi cửa sổ Bảng KN đang mở. */
@@ -67,6 +70,7 @@ export interface DossierState {
 
 const initialState: DossierState = {
   containers: null,
+  hull: null,
   clearance: null,
   rows: [],
   knRows: [],

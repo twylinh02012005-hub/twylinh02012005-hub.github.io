@@ -1,6 +1,6 @@
 import type { TankGroup } from '../../../../services/tanks';
 import { FEEDER_LPP } from '../../../../services/shipConstants';
-import { hullPaths, type Scale } from '../drawing/shipDrawing';
+import { hullPaths, type Scale } from '../../../../services/shipDrawing';
 
 /** Tỷ lệ bản vẽ (px trên mỗi mét): chiều dài, chiều cao và chiều rộng. Cao và rộng phóng lớn hơn để đọc được két mỏng. */
 export const SX = 6;

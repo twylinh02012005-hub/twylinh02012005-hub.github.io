@@ -1,5 +1,5 @@
-import { FileSpreadsheet, Printer } from 'lucide-react';
-import { useMemo, useRef } from 'react';
+import { FileSpreadsheet, Printer, Sheet } from 'lucide-react';
+import { useMemo, useRef, useState } from 'react';
 import { useAppSelector } from '../../../app/hooks';
 import { useCalmDossier, useCalmStowage } from '../../../hooks/useCalmStowage';
 import { selectShip } from '../../../features/ship/shipSlice';
@@ -7,8 +7,11 @@ import { useUi } from '../../../hooks/useUi';
 import { useGzCurve } from '../../../hooks/useGzCurve';
 import { useSafetyAssessment } from '../../../hooks/useSafetyAssessment';
 import { LESSONS } from '../../../services/lessons';
+import templateUrl from '../../../services/excel/khuon-bang-tinh.xlsx?url';
 import { buildReport, cargoCsv, REPORT_SECTIONS } from '../../../services/report';
 import { SCENARIOS } from '../../../services/scenarios';
+import { downloadFile } from '../../../utils/download';
+import { FORMULAS } from '../../math/formulas';
 import { Button, SegmentedControl } from '../../ui';
 
 const inputClass =
@@ -16,7 +19,8 @@ const inputClass =
 
 /** Xem trước và xuất báo cáo của trạng thái tải đang có trên tàu. */
 export function ReportWindow() {
-  const { ops, criteria, weather, strength, blind } = useCalmDossier();
+  const dossier = useCalmDossier();
+  const { ops, criteria, weather, strength, blind } = dossier;
   const { containers, lift, density, scenarioId, lessonId } = useCalmStowage();
   const shipName = useAppSelector(selectShip).meta?.name ?? 'SV Feeder 1200';
   const safety = useSafetyAssessment();
@@ -26,19 +30,20 @@ export function ReportWindow() {
   const [sections, setSections] = useUi('reportSections');
   const frame = useRef<HTMLIFrameElement>(null);
   const waiting = lift?.queue.length ?? 0;
+  const base = SCENARIOS.find((s) => s.id === scenarioId)?.title ?? LESSONS.find((l) => l.id === lessonId)?.title;
+  const scenario = base ? `dựa trên "${base}"` : 'tự xếp';
+  const [excel, setExcel] = useState<'idle' | 'busy' | 'failed'>('idle');
 
   const curve = useGzCurve();
 
   const html = useMemo(() => {
     if (!ops || !safety) return null;
-    const base = SCENARIOS.find((s) => s.id === scenarioId)?.title ?? LESSONS.find((l) => l.id === lessonId)?.title;
     return buildReport({
-      shipName, voyage, author, sections, containers, waiting, density, ops, criteria, weather, strength, blind, safety,
-      scenario: base ? `dựa trên "${base}"` : 'tự xếp',
+      shipName, voyage, author, sections, containers, waiting, density, ops, criteria, weather, strength, blind, safety, scenario,
       date: new Date(),
       gz: curve?.gz ?? null,
     });
-  }, [shipName, voyage, author, sections, containers, waiting, density, ops, criteria, weather, strength, blind, safety, scenarioId, lessonId, curve]);
+  }, [shipName, voyage, author, sections, containers, waiting, density, ops, criteria, weather, strength, blind, safety, scenario, curve]);
 
   if (!html) return <p className="text-xs text-slate-500">Đang tính trạng thái tải…</p>;
 
@@ -46,13 +51,29 @@ export function ReportWindow() {
     frame.current?.contentWindow?.focus();
     frame.current?.contentWindow?.print();
   };
-  const downloadCsv = () => {
-    const url = URL.createObjectURL(new Blob([cargoCsv(containers)], { type: 'text/csv;charset=utf-8' }));
-    const link = document.createElement('a');
-    link.href = url;
-    link.download = 'danh-sach-container.csv';
-    link.click();
-    setTimeout(() => URL.revokeObjectURL(url), 1000);
+  const downloadCsv = () => downloadFile(cargoCsv(containers), 'danh-sach-container.csv', 'text/csv;charset=utf-8');
+  const { hull, containers: solved } = dossier;
+  const ready = hull && solved && weather && dossier.cargoKn.length > 0;
+  const downloadExcel = async () => {
+    if (!ready || !ops) return;
+    setExcel('busy');
+    try {
+      // Phần dựng bảng tính và khuôn chỉ tải về khi cần.
+      const [{ excelFile }, template] = await Promise.all([import('../../../services/excel/workbook'), fetch(templateUrl)]);
+      if (!template.ok) throw new Error(`Không tải được khuôn bảng tính (${template.status})`);
+      const date = new Date();
+      const file = excelFile(new Uint8Array(await template.arrayBuffer()), {
+        ...dossier, ops, weather, hull, shipName, scenario, voyage, author, waiting, date,
+        // Hàng của chính hồ sơ đã tính, để mọi trang thuộc cùng một trạng thái.
+        containers: solved, formulas: FORMULAS,
+      });
+      const day = [date.getFullYear(), date.getMonth() + 1, date.getDate()].map((n) => String(n).padStart(2, '0')).join('-');
+      downloadFile(file, `bang-tinh-on-dinh-${day}.xlsx`, 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet');
+      setExcel('idle');
+    } catch (error) {
+      console.error(error);
+      setExcel('failed');
+    }
   };
 
   return (
@@ -82,7 +103,18 @@ export function ReportWindow() {
           </fieldset>
           <div className="flex flex-wrap gap-2">
             <Button variant="primary" size="sm" onClick={print}><Printer className="size-4" /> In hoặc lưu PDF</Button>
-            <Button variant="outline" size="sm" onClick={downloadCsv} disabled={!containers.length}><FileSpreadsheet className="size-4" /> Tải danh sách container (Excel)</Button>
+            <Button variant="outline" size="sm" onClick={downloadCsv} disabled={!containers.length}><FileSpreadsheet className="size-4" /> Tải danh sách container (CSV)</Button>
+          </div>
+          <div className="space-y-2 rounded-lg border border-slate-200 p-3 dark:border-white/10">
+            <p className="font-semibold">Bảng tính Excel đầy đủ</p>
+            <p className="text-[12px] leading-relaxed text-slate-600 dark:text-slate-300">
+              Mỗi trang một việc: đường hình, bố trí chung, dung tích két, đồ thị GZ, đồ thị KN, sức bền dọc và các bảng tính ổn định.
+              Ô kết quả là công thức Excel, sửa đầu vào thì tính lại. Chỗ nội suy ghi sẵn giá trị dưới, giá trị trên, hệ số và kết quả.
+            </p>
+            <Button variant="primary" size="sm" onClick={downloadExcel} disabled={!ready || excel === 'busy'}>
+              <Sheet className="size-4" /> {excel === 'busy' ? 'Đang lập bảng tính…' : 'Tải bảng tính Excel'}
+            </Button>
+            {excel === 'failed' && <p role="alert" className="text-[12px] text-rose-700 dark:text-rose-300">Không lập được bảng tính. Tải lại trang rồi thử lại.</p>}
           </div>
           <p className="text-[12px] text-slate-600 dark:text-slate-300">Để lưu PDF, chọn máy in “Lưu dưới dạng PDF” trong hộp thoại in.</p>
         </div>
