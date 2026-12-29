@@ -52,7 +52,7 @@ test('phóng to khung 3D: các bảng bên ẩn đi, mở lại bằng nút nổ
 test('khung 3D phóng to: Chọn ô để dỡ mở sơ đồ bên cạnh, bấm liền nhiều ô thì cẩu dỡ lần lượt', async ({ app, page }) => {
   await app.open();
   await app.instantCrane();
-  const cargo = await app.loadScenario('Chở vơi, còn nhiều chỗ trống');
+  const cargo = await app.loadScenario('Điều kiện tải một phần');
   await app.button('5×').click();
   await app.button('Dỡ').click();
   await page.getByRole('button', { name: 'Phóng to khung 3D, ẩn các bảng' }).click();

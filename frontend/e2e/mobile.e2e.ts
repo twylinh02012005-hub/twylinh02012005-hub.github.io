@@ -9,7 +9,7 @@ test('nạp kịch bản và xem kết quả bằng hai nút nổi', async ({ ap
   await expect(app.controls).toHaveCount(0);
   await page.getByRole('button', { name: 'Hiện bảng điều khiển' }).tap();
   await page.getByRole('tab', { name: 'Kịch bản' }).tap();
-  await app.scenarioSelect.selectOption({ label: 'Chở vơi, còn nhiều chỗ trống' });
+  await app.scenarioSelect.selectOption({ label: 'Điều kiện tải một phần' });
   const { short, long } = await app.scenarioPreview();
   await app.button('Nạp kịch bản').tap();
 

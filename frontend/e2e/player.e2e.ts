@@ -1,7 +1,7 @@
 import type { Page } from '@playwright/test';
 import { expect, firstNumber, test } from './support/app';
 
-const SCENARIO = 'Chở vơi, còn nhiều chỗ trống';
+const SCENARIO = 'Điều kiện tải một phần';
 const bar = (page: Page) => page.getByRole('group', { name: 'Thanh xem xếp dỡ' });
 /** Kéo thanh tới một phần của lượt (0 đến 1), chưa thả chuột. */
 async function drag(page: Page, share: number) {
@@ -99,7 +99,7 @@ test('đổi tốc độ giữa chừng vẫn chạy tiếp, tải lại trang k
 });
 
 test('bấm GM thấp nhất thì tua tới đúng lúc đó; đóng thanh thì hàng giữ nguyên', async ({ app, page }) => {
-  await app.scenarioSelect.selectOption({ label: 'Sai: Hàng nặng trên boong, GM âm' });
+  await app.scenarioSelect.selectOption({ label: 'Sai: Trọng tâm quá cao, GM âm' });
   const cargo = await app.scenarioPreview();
   await app.button('Nạp kịch bản').click();
   await bar(page).getByRole('button', { name: 'Xếp xong ngay' }).click();

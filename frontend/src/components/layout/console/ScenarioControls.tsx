@@ -17,7 +17,7 @@ export function ScenarioControls() {
   const { scenario, lessons, select, preview, wrong, animate, setAnimate, craneTime, active, apply } = useScenarioPicker();
   return <>
     <select aria-label="Kịch bản" value={scenario.id} onChange={(e) => select(e.target.value)}>
-      <optgroup label="Phương án đạt yêu cầu">{SCENARIOS.filter((item) => !scenarioWarning(item.id)).map(option)}{lessons.map(option)}</optgroup>
+      <optgroup label="Phương án xếp dỡ">{SCENARIOS.filter((item) => !scenarioWarning(item.id)).map(option)}{lessons.map(option)}</optgroup>
       <optgroup label="Phương án sai, có cảnh báo">{SCENARIOS.filter((item) => scenarioWarning(item.id)).map(option)}</optgroup>
     </select>
     <div className="rounded-md border border-cyan-600/25 bg-cyan-500/5 px-2.5 py-2 leading-relaxed">

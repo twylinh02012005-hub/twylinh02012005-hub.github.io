@@ -3,7 +3,7 @@ import { expect, test } from './support/app';
 test.beforeEach(({ app }) => app.open());
 
 test('mọi tab bảng dưới đều có nội dung', async ({ app }) => {
-  await app.loadScenario('Phương án chuẩn, cân bằng theo cảng dỡ');
+  await app.loadScenario('Xếp cân bằng theo cảng dỡ');
   const contents: [tab: string, content: string | RegExp][] = [
     ['Sơ đồ bay', 'nhìn từ lái về mũi'],
     ['Đường cong GZ', /GZ/],
@@ -11,7 +11,7 @@ test('mọi tab bảng dưới đều có nội dung', async ({ app }) => {
     ['Sức bền dọc', 'Lực cắt'],
     ['Két và nước dằn', 'Bấm vào két để tra dung tích.'],
     ['Cách tính', /\S{3}/],
-    ['Nhật ký', 'Phương án chuẩn, cân bằng theo cảng dỡ'],
+    ['Nhật ký', 'Xếp cân bằng theo cảng dỡ'],
     ['Dữ liệu', 'Hạng mục'],
   ];
   for (const [tab, content] of contents) {
@@ -26,7 +26,7 @@ test('mọi tab bảng dưới đều có nội dung', async ({ app }) => {
 });
 
 test('bảng Trình tự: tổng khớp số hàng, bấm ô để mở sơ đồ bay đó', async ({ app }) => {
-  const cargo = await app.loadScenario('Phương án chuẩn, cân bằng theo cảng dỡ');
+  const cargo = await app.loadScenario('Xếp cân bằng theo cảng dỡ');
   await app.dock.getByRole('button', { name: 'Trình tự', exact: true }).click();
   const load = app.dock.getByRole('row', { name: /^Xếp/ });
   const totals = await load.getByRole('cell').last().textContent();

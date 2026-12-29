@@ -54,7 +54,7 @@ test('độ sâu bến: nhận dấu phẩy, ép về giới hạn, cạn quá t
 test('xếp hàng làm đổi đủ các nhóm số liệu', async ({ app }) => {
   const labels = ['Mớn tại LCF', 'KG', 'GM chưa hiệu chỉnh', 'Trọng tải (DWT)'];
   const before = await Promise.all(labels.map((label) => app.reading(label).textContent()));
-  await app.loadScenario('Phương án chuẩn, cân bằng theo cảng dỡ');
+  await app.loadScenario('Xếp cân bằng theo cảng dỡ');
   for (const [i, label] of labels.entries()) await expect(app.reading(label)).not.toHaveText(before[i]!);
 });
 

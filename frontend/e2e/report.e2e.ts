@@ -3,11 +3,11 @@ import { expect, test } from './support/app';
 
 test('báo cáo có chuyến, người lập và đúng các mục đã chọn', async ({ app, page }) => {
   await app.open();
-  await app.loadScenario('Chở vơi, còn nhiều chỗ trống');
+  await app.loadScenario('Điều kiện tải một phần');
   await page.getByRole('button', { name: 'Xem và xuất báo cáo' }).click();
   const window = app.window('Báo cáo');
   const report = window.frameLocator('iframe[title="Xem trước báo cáo"]');
-  await expect(report.locator('body')).toContainText('dựa trên "Chở vơi, còn nhiều chỗ trống"');
+  await expect(report.locator('body')).toContainText('dựa trên "Điều kiện tải một phần"');
   await expect(report.getByRole('heading', { name: /Sức bền dọc/ })).toBeVisible();
 
   await window.getByRole('button', { name: 'Xuất báo cáo', exact: true }).click();
@@ -30,7 +30,7 @@ test('tải danh sách container: đúng tên tệp, mỗi container một dòng
   const button = window.getByRole('button', { name: /Tải danh sách container/ });
   await expect(button).toBeDisabled();
 
-  const { short, long } = await app.loadScenario('Chở vơi, còn nhiều chỗ trống');
+  const { short, long } = await app.loadScenario('Điều kiện tải một phần');
   const [download] = await Promise.all([page.waitForEvent('download'), button.click()]);
   expect(download.suggestedFilename()).toBe('danh-sach-container.csv');
   const text = await readFile(await download.path(), 'utf8');

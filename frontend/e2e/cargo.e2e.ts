@@ -73,7 +73,7 @@ test('sơ đồ bay báo lý do khi ô không hợp lệ', async ({ app }) => {
 });
 
 test('dỡ theo cảng rồi dỡ toàn bộ', async ({ app }) => {
-  const start = await app.loadScenario('Phương án chuẩn, cân bằng theo cảng dỡ');
+  const start = await app.loadScenario('Xếp cân bằng theo cảng dỡ');
   await app.button('Dỡ').click();
   await app.button('Dỡ tại Đà Nẵng').click();
   await expect.poll(async () => { const c = await app.cargo(); return c.short + c.long; }).toBeLessThan(start.short + start.long);

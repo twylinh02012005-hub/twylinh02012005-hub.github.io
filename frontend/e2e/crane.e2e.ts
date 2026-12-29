@@ -1,6 +1,6 @@
 import { expect, firstNumber, test } from './support/app';
 
-const SCENARIO = 'Chở vơi, còn nhiều chỗ trống';
+const SCENARIO = 'Điều kiện tải một phần';
 
 test.beforeEach(async ({ app }) => {
   await app.open();
@@ -37,7 +37,7 @@ test('cẩu xếp dần, tạm dừng, tiếp tục rồi xếp xong ngay', asyn
 });
 
 test('đang xếp thì không cho dỡ theo cảng; phương án sai được báo trước khi xếp xong', async ({ app, page }) => {
-  await app.scenarioSelect.selectOption({ label: 'Sai: Hàng nặng trên boong, GM âm' });
+  await app.scenarioSelect.selectOption({ label: 'Sai: Trọng tâm quá cao, GM âm' });
   await app.button('Nạp kịch bản').click();
   await expect(app.status).toContainText(/Phương án không đạt \d+ mục kiểm tra/);
   await app.button('Dỡ').click();

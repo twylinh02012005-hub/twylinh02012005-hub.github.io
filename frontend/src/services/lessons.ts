@@ -203,7 +203,7 @@ export const LESSONS: Lesson[] = [
   },
   {
     id: 'fresh-water',
-    title: 'Bài 9 — Từ biển vào vùng nước ngọt',
+    title: 'Bài 9 — Vào vùng nước ngọt',
     goal: 'Cùng Δ nhưng ρ giảm → ∇ = Δ/ρ tăng, tàu chìm sâu thêm FWA = Δ/(4·TPC) (mm).',
     watch: ['Mớn trung bình trước/sau khi đổi ρ', 'TPC và FWA', 'GM thay đổi nhẹ vì KB, BM đổi'],
     tasks: ['Đổi vùng nước 1,025 → 1,000 trong cửa sổ "Ổn định khi xếp dỡ" và tính FWA bằng tay.'],
@@ -216,7 +216,7 @@ export const LESSONS: Lesson[] = [
   },
   {
     id: 'voyage',
-    title: 'Bài 10 — Chuyến ba cảng, dỡ lần lượt',
+    title: 'Bài 10 — Chuyến đi 3 cảng, dỡ tuần tự',
     goal: 'Mỗi cảng một khu bay, có hàng ở cả hầm và boong. Dỡ lần lượt Đà Nẵng → Hải Phòng → Hồng Kông và theo dõi ổn định sau từng cảng.',
     watch: ['Δ, mớn giảm sau mỗi cảng', 'Chúi thay đổi vì hàng mỗi cảng nằm ở khu bay khác nhau', 'GM₀ tăng hay giảm?'],
     tasks: [
@@ -234,7 +234,7 @@ export const LESSONS: Lesson[] = [
   },
   {
     id: 'practical-plan',
-    title: 'Bài 11 — Xếp nhiều nhất mà vẫn đạt tầm nhìn',
+    title: 'Bài 11 — Phương án xếp dỡ hợp lý',
     goal: `Xếp ${total(PRACTICAL_BOOKINGS)} container, kín hầm và kín boong tới giới hạn tầm nhìn. Cảng tới trước xếp ở trên: Hồng Kông dưới đáy hầm, Hải Phòng ở giữa, Đà Nẵng trên cùng. Tàu đạt mọi tiêu chí ổn định, kể cả sau khi dỡ từng cảng.`,
     watch: ['Số container trên boong và trong hầm', 'GM, độ nghiêng và độ chúi trước và sau khi dỡ hàng'],
     tasks: [

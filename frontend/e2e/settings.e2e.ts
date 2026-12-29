@@ -48,6 +48,6 @@ test('đổi số lát cắt thủy tĩnh thì trang vẫn tính ra kết quả'
   await expect(slices).toHaveValue('16');
   await window.getByRole('button', { name: 'Đóng Thuật toán' }).click();
   await app.instantCrane();
-  await app.loadScenario('Phương án chuẩn, cân bằng theo cảng dỡ');
+  await app.loadScenario('Xếp cân bằng theo cảng dỡ');
   await expect(app.status).toHaveText(/Đạt các tiêu chí|điểm cần lưu ý/);
 });

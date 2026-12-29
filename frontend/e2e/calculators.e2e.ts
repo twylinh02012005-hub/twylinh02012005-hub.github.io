@@ -42,7 +42,7 @@ test('ảnh hưởng thao tác: lượng chiếm nước tăng đúng khối lư
 });
 
 test('bảng tính ổn định: đủ sáu phần và mở được bảng két', async ({ app }) => {
-  await app.loadScenario('Phương án chuẩn, cân bằng theo cảng dỡ');
+  await app.loadScenario('Xếp cân bằng theo cảng dỡ');
   const window = await app.openFromDossier('Bảng tính ổn định', 'Bảng tính ổn định');
   const parts = [
     ['1. Trọng tâm', 'Bảng két: mức đầy'],
@@ -102,7 +102,7 @@ test('bản bố trí chung vẽ đúng hàng trên tàu khi xếp, hoàn tác v
   await app.button('Hoàn tác').click();
   await expectBoxes(0);
 
-  const { short, long } = await app.loadScenario('Phương án chuẩn, cân bằng theo cảng dỡ');
+  const { short, long } = await app.loadScenario('Xếp cân bằng theo cảng dỡ');
   await expect(window.getByText(`Trên tàu: ${short} × 20′, ${long} × 40′`)).toBeVisible();
   await expect(views[0].locator('[data-cargo="hold"]')).not.toHaveCount(0);
   await expect(views[0].locator('[data-cargo="deck"]')).not.toHaveCount(0);
