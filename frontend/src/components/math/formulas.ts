@@ -1,7 +1,8 @@
 import { BLIND_LIMIT } from '../../services/visibility';
 import { HEEL_FAIL, HEEL_WARN, MIN_ROLL_PERIOD, STRENGTH_WARN, TRIM_BY_BOW_WARN } from '../../services/safetyAssessment';
 import { FEEDER_BEAM, FEEDER_DEPTH, FEEDER_DESIGN_DRAFT, FEEDER_LPP, PROPELLER_TOP } from '../../services/shipConstants';
-import { LIGHTSHIP, WEATHER } from '../../services/loadingStability';
+import { LIGHTSHIP } from '../../services/loadingStability';
+import { WEATHER } from '../../services/weatherCriterion';
 import { CONT_40, HOLD_TANK_TOP_Y, ROW_PITCH, STACK_LIMITS, TIER_PITCH } from '../../services/stowage';
 import { DEFAULT_TARGET_LCG } from '../../services/autoStow';
 import { formatNumber } from '../../utils/math';
@@ -103,7 +104,7 @@ export const FORMULAS: FormulaGroup[] = [
     items: [
       { name: 'Chiều cao thế vững', table: `$KM_T$ theo mớn $T$ – ${HYDRO}`, tex: [t`GM = KM_T - KG - FSC`] },
       { name: 'Góc nghiêng cân bằng', tex: [t`\tan\varphi = \dfrac{TCG}{GM}`], note: 'Chỉ dùng khi GM > 0. GM ≤ 0 thì chương trình báo "Mất ổn định".' },
-      { name: 'Chu kỳ lắc ngang (IMO IS Code 2008)', ship: `${L}, ${B} – ${PARTICULARS}`, tex: [t`T_r = \dfrac{2\,C\,B}{\sqrt{GM}},\qquad C = 0{,}373 + 0{,}023\,\dfrac{B}{T} - 0{,}043\,\dfrac{L}{100}`] },
+      { name: 'Chu kỳ lắc ngang (QCVN 21)', ship: `${L}, ${B} – ${PARTICULARS}`, tex: [t`T_r = \dfrac{2\,C\,B}{\sqrt{GM}},\qquad C = 0{,}373 + 0{,}023\,\dfrac{B}{T} - 0{,}043\,\dfrac{L}{100}`] },
       { name: 'Cánh tay đòn ở góc nhỏ và mômen hồi phục', table: `$BM_T$ – ${HYDRO}`, tex: [t`GZ \approx GM\sin\varphi,\qquad GZ \approx \left(GM + \tfrac{1}{2}BM_T\tan^2\varphi\right)\sin\varphi`, t`M_{hp} = \Delta\,GZ`], note: 'Công thức thứ hai dùng cho mạn tàu thẳng đứng.' },
     ],
   },
@@ -130,17 +131,16 @@ export const FORMULAS: FormulaGroup[] = [
     ],
   },
   {
-    title: 'Tiêu chuẩn thời tiết IMO 2.3',
+    title: 'Tiêu chuẩn thời tiết QCVN 21:2025/BGTVT',
     items: [
       { name: 'Cánh tay đòn gió', tex: [t`l_{w1} = \dfrac{P\,A\,Z}{1000\,g\,\Delta},\qquad l_{w2} = 1{,}5\,l_{w1}`], note: `$P$ = ${WEATHER.pressure} N/m²; $A$ là diện tích hứng gió; $Z$ là khoảng cách từ tâm hứng gió tới nửa mớn.` },
-      { name: 'Diện tích hứng gió và tâm của nó', tex: [t`A = \sum A_i,\qquad Z = \dfrac{\sum A_i z_i}{A} - \dfrac{T}{2}`], note: 'Gồm mạn khô, miệng hầm, chồng hàng trên boong, thượng tầng, ống khói và thành mũi.' },
+      { name: 'Diện tích hứng gió và tâm của nó', tex: [t`A = \sum A_i,\qquad Z = \dfrac{\sum A_i z_i}{A} - \dfrac{T}{2}`], note: 'Gồm mạn khô, miệng hầm, chồng hàng trên boong, thượng tầng, ống khói và thành mũi. Khe giữa hai chồng cạnh nhau tính như thành liên tục. Lan can, dây chằng và vật nhỏ: thêm 5% diện tích và 10% mômen tĩnh của thân tàu ở mớn tàu không (1.4.6).' },
       {
-        name: 'Góc lắc về phía gió', table: `$X_1$ theo $B/T$, $X_2$ theo $C_B$, $k_{\\text{bảng}}$ theo $100A_k/(LB)$, $s$ theo $T_r$ – bốn bảng 2.3.4 của IMO IS Code 2008; $C_B$ – ${HYDRO}`, ship: `${L}, ${B} – ${PARTICULARS}`,
+        name: 'Góc lắc về phía gió', table: `$X_1$ theo $B/T$, $X_2$ theo $C_B$, $k$ theo $100A_k/(LB)$, $S$ theo $T_r$ – Bảng 10/2.1.5 của QCVN 21; $C_B$ – ${HYDRO}`, ship: `${L}, ${B} – ${PARTICULARS}`,
         tex: [
-          t`\varphi_1 = 109\,k\,X_1 X_2\sqrt{r\,s},\qquad r = 0{,}73 + 0{,}6\,\dfrac{OG}{T},\qquad OG = KG + FSC - T`,
-          t`k = k_{\text{bảng}}\cdot\min\!\left(1,\ \max\!\left(0{,}82,\ 1 - \dfrac{A_{\text{hàng boong}}}{1{,}35\,L\,B}\right)\right)`,
+          t`\varphi_1 = 109\,k\,X_1 X_2\sqrt{r\,S},\qquad r = \min\!\left(1,\ 0{,}73 + 0{,}6\,\dfrac{OG}{T}\right),\qquad OG = KG + FSC - T`,
         ],
-        note: `$A_k$ = ${WEATHER.bilgeKeelArea} m² là diện tích sống hông. Phần giảm $k$ theo hàng boong là giả thiết của mô hình, không có trong IS Code.`,
+        note: `$A_k$ = ${WEATHER.bilgeKeelArea} m² là diện tích vây giảm lắc. $L$ thay cho chiều dài đường nước. Góc lắc làm tròn đến độ.`,
       },
       {
         name: 'Hai diện tích so sánh',
@@ -150,7 +150,7 @@ export const FORMULAS: FormulaGroup[] = [
         ],
         note: '$\\varphi_{c1}$ và $\\varphi_{c2}$ là hai góc mà đường GZ cắt $l_{w2}$.',
       },
-      { name: 'Điều kiện đạt', tex: [t`b \ge a,\qquad \varphi_0 \le \min(16^\circ,\ 0{,}8\,\varphi_d)`], note: 'Mục QCVN 21 trong chương trình dùng cùng cách tính này.' },
+      { name: 'Điều kiện đạt', tex: [t`b \ge a,\qquad \varphi_0 \le \min(16^\circ,\ 0{,}8\,\varphi_d)`], note: 'QCVN 21:2025/BGTVT, Phần 10, 2.1.2 và 2.1.3.' },
     ],
   },
   {

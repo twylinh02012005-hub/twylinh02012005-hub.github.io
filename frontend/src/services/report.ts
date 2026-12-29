@@ -100,7 +100,7 @@ function sectionHtml(id: ReportSection, d: ReportInput): string {
           badge(!Number.isFinite(c.value) ? 'unknown' : c.pass ? 'pass' : 'fail')];
       });
       const w = d.weather;
-      if (w) rows.push(['Thời tiết IMO 2.3: diện tích b so với a', `${num(w.areaB, 3)} m·rad`, `≥ ${num(w.areaA, 3)} m·rad`, badge(w.pass ? 'pass' : 'fail')]);
+      if (w) rows.push(['Thời tiết QCVN 21: diện tích b so với a', `${num(w.areaB, 3)} m·rad`, `≥ ${num(w.areaA, 3)} m·rad`, badge(w.pass ? 'pass' : 'fail')]);
       return rows.length ? table(['Tiêu chí', 'Tính được', 'Yêu cầu', 'Kết quả'], rows) : '<p>Chưa tính xong tiêu chuẩn ổn định.</p>';
     }
     case 'gz':

@@ -121,7 +121,7 @@ export const LESSONS: Lesson[] = [
     id: 'standard',
     title: 'Bài 2 — Xếp chuẩn theo cảng và khối lượng',
     goal: `Xếp ${total(STANDARD_BOOKINGS)} container cho 3 cảng, kín năm tầng hầm và một tầng boong: cân bằng mạn và chúi, dỡ lần lượt từng cảng không phải đảo chuyển.`,
-    watch: ['KG, GM₀ ≥ 0,15 m', 'Độ chúi gần 0, nghiêng ≈ 0°', 'Các tiêu chí IMO 2.2 và thời tiết 2.3'],
+    watch: ['KG, GM₀ ≥ 0,15 m', 'Độ chúi gần 0, nghiêng ≈ 0°', 'Các tiêu chí IMO 2.2 và thời tiết QCVN 21'],
     tasks: [
       'Mở Mặt cắt bay trong Hồ sơ: kiểm tra mã BBRRTT của một container Hải Phòng trong hầm.',
       'Dỡ một container ở tầng trên cùng của chồng rồi xem bảng "Ảnh hưởng thao tác".',
@@ -137,7 +137,7 @@ export const LESSONS: Lesson[] = [
     id: 'heavy-top',
     ...fromScenario('topheavy', 3),
     goal: 'Hàng nặng trên boong, hàng nhẹ trong hầm: KG cao hơn KM nên GM₀ âm. Tàu trượt mọi tiêu chí ổn định.',
-    watch: ['KG, KM và GM₀ so với bài 2', 'Đường cong GZ nằm dưới trục 0', 'Các tiêu chí IMO 2.2 và thời tiết 2.3'],
+    watch: ['KG, KM và GM₀ so với bài 2', 'Đường cong GZ nằm dưới trục 0', 'Các tiêu chí IMO 2.2 và thời tiết QCVN 21'],
     tasks: [
       'Bấm "Dỡ tại Đà Nẵng" trong mục Cập cảng (các tầng boong từ tầng 84 trở lên). KG giảm bao nhiêu, GM₀ đã dương và các tiêu chí đã đạt chưa?',
       'Nạp lại bài, tính bằng tay GG₁ khi đổi chỗ một container boong nặng w₁ với một container hầm nhẹ w₂: dùng w = w₁ − w₂.',
@@ -148,7 +148,7 @@ export const LESSONS: Lesson[] = [
     id: 'list',
     ...fromScenario('list', 4),
     goal: 'Hàng boong nặng, mạn phải cao hơn mạn trái một tầng: TCG ≠ 0 và GM₀ âm. Công thức φ = arctan(TCG/GM₀) chỉ dùng được khi GM₀ > 0, nên phần mềm báo "Mất ổn định".',
-    watch: ['TCG và dấu của GM₀', 'GZ bị giảm một lượng TCG·cosφ', 'Các tiêu chí IMO 2.2 và thời tiết 2.3'],
+    watch: ['TCG và dấu của GM₀', 'GZ bị giảm một lượng TCG·cosφ', 'Các tiêu chí IMO 2.2 và thời tiết QCVN 21'],
     tasks: [
       'Bấm "Dỡ tại Đà Nẵng" trong mục Cập cảng. TCG còn bao nhiêu, GM₀ đã dương và các tiêu chí đã đạt chưa?',
       'Sau đó dùng chế độ "Di chuyển" chuyển một container sang mạn kia và kiểm tra tanφ₁ = w·d/(Δ·GM).',

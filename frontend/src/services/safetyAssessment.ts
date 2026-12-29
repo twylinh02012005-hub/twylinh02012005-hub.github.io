@@ -65,9 +65,9 @@ export function assessLoading(input: SafetyInput): SafetyAssessment {
   else add('imo', 'stability', failed.length ? 'fail' : 'pass', failed.length
     ? `Đạt ${criteria.length - failed.length}/${criteria.length} tiêu chí ổn định IMO 2.2.`
     : `Đạt ${criteria.length}/${criteria.length} tiêu chí ổn định IMO 2.2.`);
-  if (!weather) add('weather', 'stability', 'unknown', 'Chưa tính xong tiêu chí thời tiết IMO 2.3.');
+  if (!weather) add('weather', 'stability', 'unknown', 'Chưa tính xong tiêu chuẩn thời tiết QCVN 21.');
   else add('weather', 'stability', weather.pass ? 'pass' : 'fail',
-    `${weather.pass ? 'Đạt' : 'Không đạt'} tiêu chí thời tiết IMO 2.3.`);
+    `${weather.pass ? 'Đạt' : 'Không đạt'} tiêu chuẩn thời tiết QCVN 21.`);
 
   const heel = Math.abs(ops.heelDeg);
   const side = ops.heelDeg > 0 ? 'phải' : 'trái';

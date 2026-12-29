@@ -24,17 +24,17 @@ export const SCENARIOS = [
   {id:'nearfull', title:'Điều kiện gần toàn tải', goal:'Hầm kín, hàng boong cao gần tới giới hạn tầm nhìn, mớn khoảng 8 m so với mớn thiết kế 8,6 m. Theo dõi GM, tầm nhìn và mômen uốn.'},
   {id:'multiport', title:'Điều kiện khai thác đa cảng', goal:'Tàu tới Cát Lái đã có hàng quá cảnh đi Hồng Kông ở đáy hầm. Cẩu xếp thêm hàng Hải Phòng và Đà Nẵng lên trên, sau đó dỡ lần lượt ba cảng mà không phải đảo chuyển.'},
   {id:'topheavy', title:'Sai: Trọng tâm quá cao, GM âm', goal:'Hàng nặng nằm trên boong, hàng nhẹ nằm trong hầm. So sánh KG và GM với phương án cân bằng.',
-    wrong:'GM âm nên tàu mất ổn định, không đạt tiêu chí IMO 2.2 và thời tiết 2.3. Chuyển hàng nặng từ boong xuống hầm.'},
+    wrong:'GM âm nên tàu mất ổn định, không đạt tiêu chí IMO 2.2 và thời tiết QCVN 21. Chuyển hàng nặng từ boong xuống hầm.'},
   {id:'list', title:'Sai: Lệch tải ngang, tàu nghiêng mạn phải', goal:'Hàng nặng nằm trên boong và mạn phải cao hơn mạn trái một tầng. Theo dõi GM, TCG và đường cong GZ khi chuyển hàng xuống hầm và sang mạn trái.',
-    wrong:'Tàu nghiêng về mạn phải và mất ổn định, không đạt tiêu chí IMO 2.2 và thời tiết 2.3. Chia đều hàng boong cho hai mạn và chuyển hàng nặng xuống hầm.'},
+    wrong:'Tàu nghiêng về mạn phải và mất ổn định, không đạt tiêu chí IMO 2.2 và thời tiết QCVN 21. Chia đều hàng boong cho hai mạn và chuyển hàng nặng xuống hầm.'},
   {id:'head', title:'Sai: Lệch tải dọc, tàu chúi mũi', goal:'Hàng dồn về phía mũi, hai bay lái để trống, hàng nặng nằm trên boong. So sánh mớn mũi, mớn lái và GM khi chuyển hàng về lái và xuống hầm.',
-    wrong:'Tàu chúi mũi, mớn mũi vượt mớn thiết kế và GM âm, không đạt tiêu chí IMO 2.2 và thời tiết 2.3. Chuyển hàng về các bay phía lái và đưa hàng nặng xuống hầm.'},
+    wrong:'Tàu chúi mũi, mớn mũi vượt mớn thiết kế và GM âm, không đạt tiêu chí IMO 2.2 và thời tiết QCVN 21. Chuyển hàng về các bay phía lái và đưa hàng nặng xuống hầm.'},
   {id:'hog', title:'Sai: Mômen uốn vồng vượt giới hạn', goal:'Hàng dồn về hai đầu tàu, giữa tàu trống, hàng nặng nằm trên boong. Xem phân bố tải trong tab Sức bền dọc và so sánh GM với phương án cân bằng.',
-    wrong:'Mômen vồng vượt giới hạn tham chiếu và GM âm, không đạt tiêu chí IMO 2.2 và thời tiết 2.3. Xếp hàng vào các bay giữa tàu và đưa hàng nặng xuống hầm.'},
+    wrong:'Mômen vồng vượt giới hạn tham chiếu và GM âm, không đạt tiêu chí IMO 2.2 và thời tiết QCVN 21. Xếp hàng vào các bay giữa tàu và đưa hàng nặng xuống hầm.'},
   {id:'vis', title:'Sai: Hàng boong che tầm nhìn buồng lái', goal:'Hàng boong xếp cao tới năm tầng, hầm chỉ có hàng nhẹ. Theo dõi vùng khuất trước mũi và GM khi hạ dần số tầng.',
-    wrong:'Hàng boong che hết mặt biển trước mũi và làm GM âm, không đạt tiêu chí IMO 2.2 và thời tiết 2.3. Hạ thấp các chồng trên boong, chuyển hàng xuống hầm.'},
+    wrong:'Hàng boong che hết mặt biển trước mũi và làm GM âm, không đạt tiêu chí IMO 2.2 và thời tiết QCVN 21. Hạ thấp các chồng trên boong, chuyển hàng xuống hầm.'},
   {id:'fsm', title:'Sai: Két dằn lưng chừng, mặt thoáng lớn', goal:'Két đáy, két đỉnh mạn, két mũi và két lái đều chỉ đầy một nửa, hàng nặng nằm trên boong. So sánh hiệu chỉnh mặt thoáng FSC và GM khi bơm đầy bốn két đáy.',
-    wrong:'Mặt thoáng trong các két lưng chừng làm GM giảm thêm và GM âm, không đạt tiêu chí IMO 2.2 và thời tiết 2.3. Bơm đầy bốn két đáy, bơm cạn các két dằn còn lại.'},
+    wrong:'Mặt thoáng trong các két lưng chừng làm GM giảm thêm và GM âm, không đạt tiêu chí IMO 2.2 và thời tiết QCVN 21. Bơm đầy bốn két đáy, bơm cạn các két dằn còn lại.'},
 ] as const satisfies readonly ScenarioInfo[];
 
 export type ScenarioId = typeof SCENARIOS[number]['id'];
@@ -105,7 +105,7 @@ const plans: Record<CargoCase,CargoPlan> = {
   partial: {hold:[10,18], deck:[5,8], deckTiers:[1,1,1,1,1,1,1,1], holdTiers:3, holdPorts:[0,1], aftward:.05, tanks:DOUBLE_BOTTOM},
   nearfull: {hold:[18,25], deck:[9,15], deckTiers:[3,3,3,2,2,2,2,2], aftward:.06, tanks:['db2','db3']},
   multiport: {hold:[11,21], deck:[6,10], deckTiers:[2,2,2,2,1,1,1,1], holdPorts:[1,3], aftward:.05, tanks:DOUBLE_BOTTOM, transitTiers:2},
-  // Các phương án sai: hàng nặng trên boong, hầm nhẹ và không dằn đáy nên GM âm, trượt cả IMO 2.2 lẫn thời tiết 2.3.
+  // Các phương án sai: hàng nặng trên boong, hầm nhẹ và không dằn đáy nên GM âm, trượt cả IMO 2.2 lẫn thời tiết QCVN 21.
   // Mỗi phương án thêm một lỗi riêng.
   topheavy: {hold:[3,5], deck:[22,26], deckTiers:[3,3,3,2,2,2,2,1], aftward:-.04, deck20:true, tanks:['wing-p','wing-s','forepeak']},
   list: {hold:[5,8], deck:[26,28], deckTiers:[3,3,3,3,2,2,2,2], aftward:-.03, deck20:true, portDeckLower:1, tanks:['wing-p','wing-s','forepeak']},

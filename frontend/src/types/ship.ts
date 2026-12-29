@@ -158,7 +158,7 @@ export interface TankRow {
 
 export interface WindItem {
   /** Loại mặt hứng gió. Phép tính dựa vào mục này, `label` chỉ để hiển thị. */
-  kind: 'hull' | 'hatch' | 'deckCargo' | 'structure';
+  kind: 'hull' | 'hatch' | 'deckCargo' | 'structure' | 'small';
   label: string;
   area: number;
   centroid: number;
@@ -243,10 +243,12 @@ export interface ImoCriterion {
 export interface WeatherResult {
   lw1: number;
   lw2: number;
-  /** Góc nghiêng tĩnh dưới gió ổn định lw1 (°). */
+  /** Góc nghiêng tĩnh dưới gió ổn định lw1 (°), NaN nếu GZ không cắt lw1. */
   phi0: number;
-  /** Góc lắc về phía gió φ1 = 109·k·X1·X2·√(r·s) (°). */
+  /** Góc lắc về phía gió φ1 = 109·k·X1·X2·√(r·s), làm tròn đến độ (°). */
   phi1: number;
+  /** Góc lắc trước khi làm tròn (°). */
+  phi1Exact: number;
   /** Giới hạn trên của diện tích b: min(50°, φf, φc) (°). */
   phi2: number;
   /** Giao điểm thứ nhất của lw2 với GZ (°). */
@@ -265,10 +267,7 @@ export interface WeatherResult {
   X1: number;
   X2: number;
   k: number;
-  /** Hệ số K tra bảng khi chưa xét chồng container trên boong. */
-  kBase: number;
-  /** Tỷ số hiệu chỉnh theo diện tích hứng gió của chồng container. */
-  kCargoFactor: number;
+  /** r = 0,73 + 0,6·OG/d, không lấy lớn hơn 1. */
   r: number;
   s: number;
   OG: number;
@@ -276,25 +275,6 @@ export interface WeatherResult {
   bOverD: number;
   cb: number;
   akRatio: number;
-}
-
-/** Kết quả tiêu chí ổn định thời tiết theo QCVN 21:2016/BGTVT. */
-export interface QcvnWeatherResult {
-  /** Lucht gió quy định theo QCVN 21 (N/m²) */
-  windPressure: number;
-  /** Ląd gió xoay (heeling lever do gió) (m) */
-  lw: number;
-  /** Gói lắc do sóng ước lượng φ₀ (°) */
-  phi0: number;
-  /** Gói tràn mép boong φ₁ (°) */
-  phi1: number;
-  /** Diện tích gió áp mặt chiếu trên mực nước (m·rad) */
-  areaA: number;
-  /** Diện tích khôi phục dưới đường cong GZ (m·rad) */
-  areaB: number;
-  /** Gói nghiêng tối đa cho phép (°) */
-  maxHeelAngle: number;
-  pass: boolean;
 }
 
 /** Tiêu chí đánh giá GZ bổ sung theo IMO IS Code. */

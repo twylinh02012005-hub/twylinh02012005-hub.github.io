@@ -6,11 +6,10 @@ import {
   containerPosition,
   imoCriteria,
   imoGzCriteria,
-  qcvnWeatherCriterion,
   smallAngleTable,
   summarizeMass,
-  weatherCriterion,
 } from './loadingStability';
+import { weatherCriterion } from './weatherCriterion';
 import {
   buildStationPolygons,
   hydrostaticRows,
@@ -30,7 +29,6 @@ import type {
   KnPoint,
   KnRow,
   OpsResult,
-  QcvnWeatherResult,
   SmallAngleRow,
   StrengthLimits,
   StrengthResult,
@@ -45,7 +43,6 @@ export interface DossierData {
   ops: OpsResult | null;
   criteria: ImoCriterion[];
   weather: WeatherResult | null;
-  qcvnWeather: QcvnWeatherResult | null;
   gzCriteria: ImoGzCriterion[];
   /** KN tại lượng chiếm nước của trạng thái xếp hàng (dựng GZ có kể KG_f, TCG). */
   cargoKn: KnPoint[];
@@ -130,7 +127,6 @@ export const EMPTY_DOSSIER: Omit<DossierData, 'knRows' | 'planned'> = {
   ops: null,
   criteria: [],
   weather: null,
-  qcvnWeather: null,
   gzCriteria: [],
   cargoKn: [],
   smallAngle: [],
@@ -168,7 +164,6 @@ export function dossierOf({ table, stations, limits }: HullModel, solved: Solved
     ops,
     criteria: imoCriteria(curve, ops.gm),
     weather: weatherCriterion(curve, ops),
-    qcvnWeather: qcvnWeatherCriterion(curve, ops),
     gzCriteria: imoGzCriteria(curve),
     cargoKn,
     smallAngle: smallAngleTable(curve, ops),

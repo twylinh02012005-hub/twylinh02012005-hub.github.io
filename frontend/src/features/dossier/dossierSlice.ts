@@ -8,7 +8,6 @@ import type {
   KnPoint,
   KnRow,
   OpsResult,
-  QcvnWeatherResult,
   SmallAngleRow,
   StrengthResult,
   WeatherResult,
@@ -49,7 +48,6 @@ export interface DossierState {
   ops: OpsResult | null;
   criteria: ImoCriterion[];
   weather: WeatherResult | null;
-  qcvnWeather: QcvnWeatherResult | null;
   gzCriteria: ImoGzCriterion[];
   cargoKn: KnPoint[];
   smallAngle: SmallAngleRow[];
@@ -72,7 +70,6 @@ const initialState: DossierState = {
   ops: null,
   criteria: [],
   weather: null,
-  qcvnWeather: null,
   gzCriteria: [],
   cargoKn: [],
   smallAngle: [],

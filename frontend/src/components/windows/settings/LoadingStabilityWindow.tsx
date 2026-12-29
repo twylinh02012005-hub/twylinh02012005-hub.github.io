@@ -2,6 +2,7 @@ import { useAppDispatch } from '../../../app/hooks';
 import { useCalmDossier, useCalmStowage } from '../../../hooks/useCalmStowage';
 import { setBallastFill, setDensity } from '../../../features/stowage/stowageSlice';
 import { isUnstable, UNSTABLE_LABEL } from '../../../services/loadingStability';
+import { WEATHER_STANDARD } from '../../../services/weatherCriterion';
 import { WATER_DENSITIES } from '../../../services/shipConstants';
 import { formatNumber } from '../../../utils/math';
 import { FormulaCard, type FormulaTone } from '../../math/FormulaCard';
@@ -15,7 +16,6 @@ export function LoadingStabilityWindow() {
   const dossier = useCalmDossier();
   const stowage = useCalmStowage();
   const ops = dossier.ops;
-  const qcvnWeather = dossier.qcvnWeather;
   const gzCriteria = dossier.gzCriteria;
 
   if (!ops) {
@@ -63,7 +63,7 @@ export function LoadingStabilityWindow() {
         <FormulaCard title="Lượng chiếm nước" tex="\Delta" value={formatNumber(ops.displacement, 0)} unit="t" />
         <FormulaCard title="KG hiệu chỉnh" tex="KG + FSC" value={formatNumber(ops.kgCorr, 2)} unit="m" hint={`thô ${formatNumber(ops.kg, 2)} + FSC ${formatNumber(ops.fsc, 2)}`} />
         <FormulaCard title="GM" tex="GM_0 = KM_T - (KG + FSC)" value={formatNumber(ops.gm, 2)} unit="m" tone={gmTone} hint={`KMt ${formatNumber(ops.kmt, 2)} m`} />
-        <FormulaCard title="Chu kỳ lắc ban đầu" tex="T_{\varphi} = \dfrac{2\,C\,B}{\sqrt{GM_0}}" value={unstable ? '—' : formatNumber(ops.rollPeriod, 1)} unit="s" hint={`IMO, $C$ = ${formatNumber(ops.rollC, 3)}`} />
+        <FormulaCard title="Chu kỳ lắc ban đầu" tex="T_{\varphi} = \dfrac{2\,C\,B}{\sqrt{GM_0}}" value={unstable ? '—' : formatNumber(ops.rollPeriod, 1)} unit="s" hint={`QCVN 21, $C$ = ${formatNumber(ops.rollC, 3)}`} />
         <FormulaCard title="Mớn lái" tex="T_A" value={formatNumber(ops.draftStern, 2)} unit="m" />
         <FormulaCard title="Mớn giữa" tex="T_M" value={formatNumber((ops.draftStern + ops.draftBow) / 2, 2)} unit="m" />
         <FormulaCard title="Mớn mũi" tex="T_F" value={formatNumber(ops.draftBow, 2)} unit="m" />
@@ -121,7 +121,7 @@ export function LoadingStabilityWindow() {
         <section className="rounded-lg border border-slate-200 p-3 dark:border-white/10">
           <div className="flex items-center justify-between gap-3">
             <h3 className="text-xs font-semibold text-slate-700 dark:text-slate-200">
-              Tiêu chí thời tiết — IMO IS Code 2008, 2.3
+              Tiêu chuẩn thời tiết theo {WEATHER_STANDARD}
             </h3>
             <span
               className={`rounded-full px-2 py-0.5 text-[10px] font-semibold ${
@@ -134,48 +134,15 @@ export function LoadingStabilityWindow() {
             </span>
           </div>
           <dl className="mt-2 grid grid-cols-2 gap-x-4 gap-y-1 text-[11px] tabular-nums text-slate-600 dark:text-slate-300">
-            <div className="flex justify-between"><dt><MathText>φ₀ (nghiêng do gió)</MathText></dt><dd><Num value={weather.phi0} digits={1} unit="°" /></dd></div>
-            <div className="flex justify-between"><dt><MathText>φ₁ (góc lắc)</MathText></dt><dd><Num value={weather.phi1} digits={1} unit="°" /></dd></div>
+            <div className="flex justify-between"><dt><MathText>φ₀ / giới hạn</MathText></dt><dd><Num value={weather.phi0} digits={1} unit="°" /> / <Num value={weather.phi0Limit} digits={1} unit="°" /></dd></div>
+            <div className="flex justify-between"><dt><MathText>φ₁ (góc lắc)</MathText></dt><dd><Num value={weather.phi1} digits={0} unit="°" /></dd></div>
             <div className="flex justify-between"><dt><MathText>lw1</MathText></dt><dd><Num value={weather.lw1} digits={3} unit="m" /></dd></div>
             <div className="flex justify-between"><dt><MathText>lw2</MathText></dt><dd><Num value={weather.lw2} digits={3} unit="m" /></dd></div>
             <div className="flex justify-between"><dt><MathText>$a$ (gió)</MathText></dt><dd><Num value={weather.areaA} digits={3} unit="m·rad" /></dd></div>
             <div className="flex justify-between"><dt><MathText>$b$ (khôi phục)</MathText></dt><dd><Num value={weather.areaB} digits={3} unit="m·rad" /></dd></div>
           </dl>
           <p className="mt-2 text-[11px] leading-relaxed text-slate-500 dark:text-slate-400">
-            <MathText>{'φ₀: góc nghiêng dưới gió ổn định lw1; $\\varphi_1 = 109\\,k\\,X_1 X_2\\sqrt{r\\,s}$. Diện tích hứng gió gồm mạn khô, nắp hầm, chồng container trên boong và thượng tầng ($P$ = 504 Pa). Xem chi tiết trong “Bảng tính ổn định”.'}</MathText>
-          </p>
-        </section>
-      )}
-
-      {qcvnWeather && (
-        <section className="rounded-lg border border-slate-200 p-3 dark:border-white/10">
-          <div className="flex items-center justify-between gap-3">
-            <h3 className="text-xs font-semibold text-slate-700 dark:text-slate-200">
-              Tiêu chí thời tiết theo QCVN 21:2016/BGTVT
-            </h3>
-            <span
-              className={`rounded-full px-2 py-0.5 text-[10px] font-semibold ${
-                qcvnWeather.pass
-                  ? 'bg-emerald-500/10 text-emerald-600 dark:text-emerald-400'
-                  : 'bg-rose-500/10 text-rose-600 dark:text-rose-400'
-              }`}
-            >
-              {qcvnWeather.pass ? <MathText>{'Đạt (b ≥ a)'}</MathText> : <MathText>{'Không đạt (b < a)'}</MathText>}
-            </span>
-          </div>
-          <dl className="mt-2 grid grid-cols-2 gap-x-4 gap-y-1 text-[11px] tabular-nums text-slate-600 dark:text-slate-300">
-            <div className="flex justify-between"><dt>Áp suất gió</dt><dd><Num value={qcvnWeather.windPressure} digits={0} unit="N/m²" /></dd></div>
-            <div className="flex justify-between"><dt><MathText>{'$l_w$ (gió xoay)'}</MathText></dt><dd><Num value={qcvnWeather.lw} digits={3} unit="m" /></dd></div>
-            <div className="flex justify-between"><dt><MathText>φ₀ (nghiêng do gió)</MathText></dt><dd><Num value={qcvnWeather.phi0} digits={1} unit="°" /></dd></div>
-            <div className="flex justify-between"><dt><MathText>φ₁ (góc lắc)</MathText></dt><dd><Num value={qcvnWeather.phi1} digits={1} unit="°" /></dd></div>
-            <div className="flex justify-between"><dt>Góc nghiêng tối đa</dt><dd><Num value={qcvnWeather.maxHeelAngle} digits={1} unit="°" /></dd></div>
-            <div className="flex justify-between"><dt><MathText>$a$ (gió)</MathText></dt><dd><Num value={qcvnWeather.areaA} digits={3} unit="m·rad" /></dd></div>
-            <div className="flex justify-between"><dt><MathText>$b$ (khôi phục)</MathText></dt><dd><Num value={qcvnWeather.areaB} digits={3} unit="m·rad" /></dd></div>
-          </dl>
-          <p className="mt-2 text-[11px] leading-relaxed text-slate-500 dark:text-slate-400">
-            <MathText>QCVN 21: áp suất gió 504 N/m², góc nghiêng tối đa cho phép 16° (hoặc góc tràn mép
-            boong, lấy giá trị nhỏ hơn). Điều kiện đạt: diện tích khôi phục b ≥ diện tích gió a và
-            góc nghiêng không vượt quá giới hạn cho phép.</MathText>
+            <MathText>{'φ₀: góc nghiêng dưới gió ổn định lw1; $\\varphi_1 = 109\\,k\\,X_1 X_2\\sqrt{r\\,S}$, làm tròn đến độ. Diện tích hứng gió gồm mạn khô, nắp hầm, chồng container trên boong, thượng tầng và vật nhỏ ($P$ = 504 Pa). Đạt khi b ≥ a và φ₀ không vượt giới hạn. Xem chi tiết trong “Bảng tính ổn định”.'}</MathText>
           </p>
         </section>
       )}

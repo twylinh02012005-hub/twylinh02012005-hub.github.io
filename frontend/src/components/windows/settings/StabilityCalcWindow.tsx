@@ -322,13 +322,13 @@ export function InitialTab({ ops }: { ops: OpsResult }) {
       />
       <FormulaStep
         index="3.6"
-        title="Chu kỳ lắc ngang (IMO IS Code 2008, 2.3.4)"
+        title="Chu kỳ lắc ngang (QCVN 21, Phần 10, 2.1.5)"
         formula={t`T_\varphi = \dfrac{2\,C\,B}{\sqrt{GM_0}},\qquad C = 0{,}373 + 0{,}023\,\dfrac{B}{d} - 0{,}043\,\dfrac{L_{WL}}{100}`}
         substitution={[
           t`C = 0{,}373 + 0{,}023\times\dfrac{${tn(B, 0)}}{${tn(ops.draftMid, 3)}} - 0{,}043\times\dfrac{${tn(L, 0)}}{100} = ${tn(ops.rollC, 4)}`,
           isUnstable(ops.gm) ? t`GM_0 \le 0 \Rightarrow T_\varphi\ \text{không xác định}` : t`T_\varphi = \dfrac{2\times ${tn(ops.rollC, 4)}\times ${tn(B, 0)}}{\sqrt{${tn(ops.gm, 3)}}} = \mathbf{${tn(ops.rollPeriod, 2)}\,\mathrm{s}}`,
         ]}
-        note="Tương đương công thức lý thuyết $T = 2\pi k/\sqrt{g\,GM}$ với bán kính quán tính $k \approx C B\sqrt{g}/\pi$. GM lớn → tàu 'cứng', lắc nhanh, gia tốc lớn lên hàng trên boong; GM nhỏ → lắc chậm, êm nhưng dự trữ ổn định ít."
+        note="$L_{WL}$ lấy bằng $L_{PP}$. Tương đương công thức lý thuyết $T = 2\pi k/\sqrt{g\,GM}$ với bán kính quán tính $k \approx C B\sqrt{g}/\pi$. GM lớn → tàu 'cứng', lắc nhanh, gia tốc lớn lên hàng trên boong; GM nhỏ → lắc chậm, êm nhưng dự trữ ổn định ít."
       />
     </div>
   );
@@ -387,18 +387,18 @@ export function WeatherTab({ curve, stacked }: { curve: ReturnType<typeof cargoG
           lines={[{ label: 'GZ(φ)', color: '#0e7490', fn: curve.gz }, { label: 'lw1', color: '#b45309', dashed: true, fn: () => w.lw1 }, { label: 'lw2 = 1,5·lw1', color: '#7c3aed', fn: () => w.lw2 }]}
           areas={Number.isFinite(w.phiC1) ? [{ label: '$a$', color: '#b45309', from: start, to: w.phiC1, upper: () => w.lw2, lower: curve.gz }, { label: '$b$', color: '#0e7490', from: w.phiC1, to: w.phi2, upper: curve.gz, lower: () => w.lw2 }] : []}
           verticals={[
-            { angle: start, label: 'θw1' },
-            ...(Number.isFinite(w.phiC1) ? [{ angle: w.phiC1, label: 'θw2' }] : []),
-            { angle: w.phiF, label: 'θf' },
-            ...(Number.isFinite(w.phiC2) ? [{ angle: w.phiC2, label: 'θc' }] : []),
+            { angle: start, label: 'φ₀ − φ₁' },
+            ...(Number.isFinite(w.phi0) ? [{ angle: w.phi0, label: 'φ₀' }] : []),
+            { angle: w.phiF, label: 'φf' },
+            ...(Number.isFinite(w.phiC2) ? [{ angle: w.phiC2, label: 'φc' }] : []),
           ]} height={stacked ? 170 : 210} />
         <p className="mt-1 text-[13.2px] text-slate-500 dark:text-slate-400"><MathText>Đồ thị thời tiết dùng GZ hiện tại, lw1, lw2 và diện tích $a$, $b$; kết quả tự tính lại khi thay đổi container, nước dằn hoặc mớn nước.</MathText></p>
       </section>
       <section className={`flex flex-col rounded-lg border border-slate-200 dark:border-white/10 ${stacked ? 'p-2' : 'p-3'}`}>
-        <SectionTitle>Tiêu chuẩn thời tiết IMO 2.3</SectionTitle>
+        <SectionTitle>Tiêu chuẩn thời tiết QCVN 21</SectionTitle>
         <ul className={`flex flex-1 flex-col text-[13.2px] ${stacked ? '[&>li]:min-h-[27px]' : '[&>li]:min-h-8'}`}>
           <li className="flex flex-1 items-center justify-between gap-2 whitespace-nowrap border-t border-slate-200 px-1 tabular-nums dark:border-white/10"><span>Trạng thái</span><PassBadge pass={w.pass} /></li>
-          <li className="flex flex-1 items-center justify-between gap-2 whitespace-nowrap border-t border-slate-200 px-1 tabular-nums dark:border-white/10"><span><MathText>Hệ số $K$</MathText></span><b><Num value={w.k} digits={3} /></b></li>
+          <li className="flex flex-1 items-center justify-between gap-2 whitespace-nowrap border-t border-slate-200 px-1 tabular-nums dark:border-white/10"><span><MathText>Hệ số $k$ giảm lắc</MathText></span><b><Num value={w.k} digits={3} /></b></li>
           <li className="flex flex-1 items-center justify-between gap-2 whitespace-nowrap border-t border-slate-200 px-1 tabular-nums dark:border-white/10"><span><MathText>φ₀ / giới hạn</MathText></span><b><Num value={w.phi0} digits={1} unit="°" /> / <Num value={w.phi0Limit} digits={1} unit="°" /></b></li>
           <li className="flex flex-1 items-center justify-between gap-2 whitespace-nowrap border-t border-slate-200 px-1 tabular-nums dark:border-white/10"><span><MathText>Diện tích $a$</MathText></span><b><Num value={w.areaA} digits={3} unit="m·rad" /></b></li>
           <li className="flex flex-1 items-center justify-between gap-2 whitespace-nowrap border-t border-slate-200 px-1 tabular-nums dark:border-white/10"><span><MathText>Diện tích $b$</MathText></span><b><Num value={w.areaB} digits={3} unit="m·rad" /></b></li>

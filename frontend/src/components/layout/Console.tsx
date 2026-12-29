@@ -385,8 +385,7 @@ export function Readings({ tab, className = 'hidden lg:flex' }: { tab?: Readings
     {row('Góc nghiêng cân bằng',unstable ? <span className="text-rose-600 dark:text-rose-400">{UNSTABLE_LABEL}</span> : fmt(o.heelDeg,1)+'°')}
     {row('Chu kỳ lắc ước tính',!unstable && Number.isFinite(o.rollPeriod)?fmt(o.rollPeriod,1)+' s':'—')}
     {row('GZ lớn nhất',maxGz && angle ? fmt(maxGz.value)+' m ở '+fmt(angle.value,1)+'°':'—')}
-    {row('Hệ số $K$ thời tiết (IMO 2.3)',d.weather ? fmt(d.weather.k,3) : '—')}
-    {row('$K$ tra bảng / hiệu chỉnh hàng boong',d.weather ? fmt(d.weather.kBase,3)+' / '+fmt(d.weather.kCargoFactor,3) : '—')}
+    {row('Hệ số $k$ giảm lắc (QCVN 21)',d.weather ? fmt(d.weather.k,3) : '—')}
     </Fold>}
     {show('weight') && <Fold title="Trọng lượng" bare={!!tab}>
     {row('Lượng chiếm nước Δ',fmt(o.displacement,0)+' t')}
@@ -423,16 +422,15 @@ export function Readings({ tab, className = 'hidden lg:flex' }: { tab?: Readings
         </div>;
       })}
     </Fold>
-    <Fold title="Tiêu chuẩn thời tiết · IMO 2.3">
+    <Fold title="Tiêu chuẩn thời tiết · QCVN 21">
     {whenDone}
     {row('Kết quả mô phỏng',status(weather?.pass))}
     {weather && <>
       {row('Áp suất gió',fmt(weather.windPressure,0)+' N/m²')}
       {row('Diện tích hứng gió',fmt(weather.windArea,1)+' m²')}
-      {row('Hệ số $K$',fmt(weather.k,3))}
-      {row('$K$ tra bảng · hệ số hàng boong',fmt(weather.kBase,3)+' · '+fmt(weather.kCargoFactor,3))}
+      {row('Hệ số $k$ giảm lắc',fmt(weather.k,3))}
       {row('Nghiêng do gió φ₀ / giới hạn',fmt(weather.phi0,1)+'° / '+fmt(weather.phi0Limit,1)+'°')}
-      {row('Góc lắc φ₁',fmt(weather.phi1,1)+'°')}
+      {row('Góc lắc φ₁',fmt(weather.phi1,0)+'°')}
       {row('Diện tích gió $a$',fmt(weather.areaA,3)+' m·rad')}
       {row('Diện tích hồi phục $b$',fmt(weather.areaB,3)+' m·rad')}
       <small><MathText>Điều kiện đạt khi φ₀ không vượt giới hạn và b ≥ a.</MathText></small>

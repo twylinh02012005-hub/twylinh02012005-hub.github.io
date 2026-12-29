@@ -1,29 +1,26 @@
 import { evaluateHydrostatics, type SectionTable } from './hydrostatics';
 import { lcfAt } from './stabilityCurves';
-import { FEEDER_BEAM, FEEDER_DEPTH, FEEDER_LOA, FEEDER_LPP } from './shipConstants';
+import { FEEDER_BEAM, FEEDER_DEPTH, FEEDER_LPP } from './shipConstants';
 import {
   BAY_CENTERS, cargoZ,
-  CONT_40,
   LPP,
   containerCenterHeight,
   displayBayNumber,
   rowCenterX,
-  stackHeight,
   type CargoContainer,
 } from './stowage';
 import { tankConditions, totalCapacity, type TankLoading } from './tanks';
 import { buildGzCurve, firstRoot, maxOf, simpson, type GzCurve } from './gzCurve';
+import { WEATHER } from './weatherCriterion';
+import { windProfile } from './windage';
 import type {
   ImoCriterion,
   ImoGzCriterion,
   KnPoint,
   MassSummary,
   OpsResult,
-  QcvnWeatherResult,
   SmallAngleRow,
-  WeatherResult,
   WeightItem,
-  WindItem,
 } from '../types/ship';
 
 /**
@@ -36,11 +33,10 @@ import type {
  * 5. Chúi:               t = Δ·(LCB − LCG)/(100·MCTC) ;  MCTC = Δ·GM_L/(100·L)
  *                        T_A = T + t·LCF/L ;  T_F = T − t·(L − LCF)/L
  * 6. Nghiêng:            tanφ = TCG/GM₀
- * 7. Chu kỳ lắc (IMO):   T_φ = 2·C·B/√GM₀ ,  C = 0,373 + 0,023·B/d − 0,043·L/100
- * 8. GZ(φ) = KN(φ) − KG_f·sinφ − TCG·cosφ → tiêu chí IMO IS Code 2008 & thời tiết.
+ * 7. Chu kỳ lắc:         T_φ = 2·C·B/√GM₀ ,  C = 0,373 + 0,023·B/d − 0,043·L/100
+ * 8. GZ(φ) = KN(φ) − KG_f·sinφ − TCG·cosφ → tiêu chí IMO IS Code 2008; thời tiết theo QCVN 21 (weatherCriterion.ts).
  */
 
-const G = 9.81;
 const DEG = Math.PI / 180;
 
 /** Góc đổ về mạn nặng khi vẽ tàu mất ổn định (độ). */
@@ -51,26 +47,9 @@ export const UNSTABLE_LABEL = 'Mất ổn định';
 
 /** Tàu không (lightship) của SV Feeder 1200: buồng máy & thượng tầng ở lái. */
 export const LIGHTSHIP = { weight: 6200, kg: 8.2, lcgFromAP: 61.5, tcg: 0 };
+/** Tỷ trọng nước biển, dùng cho mớn tàu không (mớn nhỏ nhất). */
+const SEA_WATER = 1.025;
 export const BALLAST_CAPACITY_M3 = totalCapacity('Nước dằn');
-
-/** Tham số tiêu chí thời tiết (IMO IS Code 2008, phần A, 2.3). */
-export const WEATHER = {
-  /** Áp suất gió P (N/m²). */
-  pressure: 504,
-  /** Tổng diện tích sống hông Ak (m²). */
-  bilgeKeelArea: 32,
-  /** Góc vào nước φf (°): lỗ thông gió hầm hàng không kín thời tiết. */
-  floodAngle: 50,
-};
-
-/** Thượng tầng/ống khói/mũi: diện tích hứng gió cố định (m², tâm cao so với boong). */
-const FIXED_WIND: Array<{ label: string; area: number; aboveDeck: number; z: number }> = [
-  { label: 'Thượng tầng & lầu lái', area: 16 * 15, aboveDeck: 7.5, z: -52 },
-  { label: 'Ống khói', area: 6 * 5, aboveDeck: 17.5, z: -58 },
-  { label: 'Thành mũi (forecastle)', area: 12 * 2.4, aboveDeck: 1.2, z: 66 },
-];
-const HATCH_COAMING_H = 1.65;
-const HATCH_TOTAL_LENGTH = 4 * 26.4;
 
 function volumeAtDraft(table: SectionTable, draft: number): number {
   const result = evaluateHydrostatics(table, draft, 0);
@@ -181,43 +160,6 @@ export function weightTable(
   return { items, tanks };
 }
 
-/** Diện tích hứng gió A và cao độ tâm của nó (phần thân trên nước, nắp hầm, chồng hàng boong, thượng tầng). */
-export function windProfile(
-  containers: CargoContainer[],
-  deckYAt: (z: number) => number,
-  draft: number,
-): { items: WindItem[]; area: number; centroid: number } {
-  const freeboard = Math.max(FEEDER_DEPTH - draft, 0);
-  const items: WindItem[] = [
-    { kind: 'hull', label: 'Mạn khô thân tàu', area: FEEDER_LOA * freeboard, centroid: draft + freeboard / 2 },
-    {
-      kind: 'hatch',
-      label: 'Thành & nắp miệng hầm',
-      area: HATCH_TOTAL_LENGTH * HATCH_COAMING_H,
-      centroid: FEEDER_DEPTH + HATCH_COAMING_H / 2,
-    },
-  ];
-  let deckArea = 0;
-  let deckMoment = 0;
-  for (let bay = 0; bay < BAY_CENTERS.length; bay += 1) {
-    let tiers = 0;
-    for (let row = 0; row < 10; row += 1) tiers = Math.max(tiers, stackHeight(containers, bay, row, 'deck'));
-    if (tiers === 0) continue;
-    const base = deckYAt(BAY_CENTERS[bay]) + HATCH_COAMING_H;
-    const h = tiers * 2.62;
-    const area = CONT_40.l * h;
-    deckArea += area;
-    deckMoment += area * (base + h / 2);
-  }
-  if (deckArea > 0) items.push({ kind: 'deckCargo', label: 'Chồng container trên boong', area: deckArea, centroid: deckMoment / deckArea });
-  for (const fixed of FIXED_WIND) {
-    items.push({ kind: 'structure', label: fixed.label, area: fixed.area, centroid: deckYAt(fixed.z) + fixed.aboveDeck });
-  }
-  const area = items.reduce((s, i) => s + i.area, 0);
-  const centroid = items.reduce((s, i) => s + i.area * i.centroid, 0) / Math.max(area, 1e-9);
-  return { items, area, centroid };
-}
-
 export function computeLoadingStability(
   table: SectionTable,
   containers: CargoContainer[],
@@ -266,13 +208,13 @@ export function computeLoadingStability(
   const tanHeel = isUnstable(gm) ? Math.max(-lean, Math.min(lean, tcg * 10)) : tcg / gm;
   const heelDeg = Math.atan(tanHeel) / DEG;
 
-  // (6) Chu kỳ lắc theo IMO (IS Code 2008, 2.3.4)
+  // (6) Chu kỳ lắc theo QCVN 21:2025/BGTVT, Phần 10, 2.1.5-1
   const rollC = 0.373 + 0.023 * (FEEDER_BEAM / draftMid) - 0.043 * (FEEDER_LPP / 100);
   const rollPeriod = (2 * rollC * FEEDER_BEAM) / Math.sqrt(Math.max(gm, 0.01));
 
   const freeboard = Math.max(FEEDER_DEPTH - draftMid, 0);
   const deckEdgeAngle = Math.atan((2 * freeboard) / FEEDER_BEAM) / DEG;
-  const wind = windProfile(containers, deckYAt, draftMid);
+  const wind = windProfile(containers, deckYAt, draftMid, draftForVolume(table, LIGHTSHIP.weight / SEA_WATER));
 
   const cargo = items.filter((i) => i.group === 'cargoHold' || i.group === 'cargoDeck');
   const cargoWeight = cargo.reduce((s, i) => s + i.weight, 0);
@@ -373,127 +315,6 @@ export function imoGzCriteria(curve: GzCurve): ImoGzCriterion[] {
     { id: 'gzmax', label: max.value > 0 ? `GZ lớn nhất (ở ${max.angle.toFixed(1).replace('.', ',')}°)` : 'GZ lớn nhất', value: max.value, required: 0.2, unit: 'm', pass: max.value >= 0.2 },
     { id: 'rangePositiveStability', label: 'Phạm vi ổn định dương', value: range, required: 30, unit: '°', pass: range >= 30 },
   ];
-}
-
-/* ------------------------------------------------------------------------ */
-/*  Tiêu chí thời tiết — IMO IS Code 2008, phần A, mục 2.3                  */
-/* ------------------------------------------------------------------------ */
-
-function table1D(rows: Array<[number, number]>, x: number): number {
-  if (x <= rows[0][0]) return rows[0][1];
-  for (let i = 1; i < rows.length; i += 1) {
-    const [x1, y1] = rows[i - 1];
-    const [x2, y2] = rows[i];
-    if (x <= x2) return y1 + ((y2 - y1) * (x - x1)) / (x2 - x1);
-  }
-  return rows[rows.length - 1][1];
-}
-
-/** Bảng 2.3.4-1: hệ số X1 theo B/d. */
-export const X1_TABLE: Array<[number, number]> = [
-  [2.4, 1.0], [2.5, 0.98], [2.6, 0.96], [2.7, 0.95], [2.8, 0.93], [2.9, 0.91],
-  [3.0, 0.9], [3.1, 0.88], [3.2, 0.86], [3.3, 0.84], [3.4, 0.82], [3.5, 0.8],
-];
-/** Bảng 2.3.4-2: hệ số X2 theo Cb. */
-export const X2_TABLE: Array<[number, number]> = [
-  [0.45, 0.75], [0.5, 0.82], [0.55, 0.89], [0.6, 0.95], [0.65, 0.97], [0.7, 1.0],
-];
-/** Bảng 2.3.4-3: hệ số k theo Ak·100/(L·B). */
-export const K_TABLE: Array<[number, number]> = [
-  [0, 1.0], [1.0, 0.98], [1.5, 0.95], [2.0, 0.88], [2.5, 0.79], [3.0, 0.74], [3.5, 0.72], [4.0, 0.7],
-];
-/** Bảng 2.3.4-4: hệ số s theo chu kỳ lắc T (s). */
-export const S_TABLE: Array<[number, number]> = [
-  [6, 0.1], [7, 0.098], [8, 0.093], [12, 0.065], [14, 0.053], [16, 0.044], [18, 0.038], [20, 0.035],
-];
-
-export function weatherCriterion(curve: GzCurve, ops: OpsResult): WeatherResult {
-  const d = ops.draftMid;
-  const leverZ = ops.windCentroid - d / 2;
-  const lw1 = (WEATHER.pressure * ops.windArea * leverZ) / (1000 * G * ops.displacement);
-  const lw2 = 1.5 * lw1;
-
-  const phi0 = firstRoot((a) => curve.gz(a) - lw1, -10, curve.maxAngle);
-
-  const bOverD = FEEDER_BEAM / d;
-  const X1 = table1D(X1_TABLE, bOverD);
-  const X2 = table1D(X2_TABLE, ops.cb);
-  const akRatio = (WEATHER.bilgeKeelArea * 100) / (FEEDER_LPP * FEEDER_BEAM);
-  const kBase = table1D(K_TABLE, akRatio);
-  // Hệ số K hiệu dụng được cập nhật theo diện tích hứng gió của chồng hàng
-  // trên boong trong từng kịch bản. K_base vẫn là giá trị tra bảng hình học,
-  // còn K_eff phản ánh phương án Bay Plan đang xét.
-  const deckWindArea = ops.windItems
-    .filter(item => item.kind === 'deckCargo')
-    .reduce((sum, item) => sum + item.area, 0);
-  const kCargoFactor = Math.max(0.82, Math.min(1, 1 - deckWindArea / (FEEDER_LPP * FEEDER_BEAM * 1.35)));
-  const k = kBase * kCargoFactor;
-  const OG = ops.kgCorr - d;
-  const r = 0.73 + (0.6 * OG) / d;
-  const s = table1D(S_TABLE, ops.rollPeriod);
-  const phi1 = 109 * k * X1 * X2 * Math.sqrt(Math.max(r * s, 0));
-
-  const phiC1 = firstRoot((a) => curve.gz(a) - lw2, Number.isFinite(phi0) ? phi0 : 0, curve.maxAngle);
-  const maxPoint = maxOf(curve.gz, 0, curve.maxAngle);
-  const phiC2 = firstRoot((a) => curve.gz(a) - lw2, Math.max(maxPoint.angle, Number.isFinite(phiC1) ? phiC1 : 0), curve.maxAngle);
-  const phiF = WEATHER.floodAngle;
-  const phi2 = Math.min(50, phiF, Number.isFinite(phiC2) ? phiC2 : 90);
-
-  const start = (Number.isFinite(phi0) ? phi0 : 0) - phi1;
-  const areaA = Number.isFinite(phiC1) ? simpson((a) => lw2 - curve.gz(a), start, phiC1) : Number.POSITIVE_INFINITY;
-  const areaB = Number.isFinite(phiC1) ? simpson((a) => curve.gz(a) - lw2, phiC1, phi2) : 0;
-  const phi0Limit = Math.min(16, 0.8 * ops.deckEdgeAngle);
-  const phi0Pass = Number.isFinite(phi0) && phi0 <= phi0Limit;
-
-  return {
-    lw1,
-    lw2,
-    phi0,
-    phi1,
-    phi2,
-    phiC1,
-    phiC2,
-    phiF,
-    areaA,
-    areaB,
-    pass: phi0Pass && areaB >= areaA,
-    phi0Limit,
-    phi0Pass,
-    windPressure: WEATHER.pressure,
-    windArea: ops.windArea,
-    leverZ,
-    X1,
-    X2,
-    k,
-    kBase,
-    kCargoFactor,
-    r,
-    s,
-    OG,
-    rollPeriod: ops.rollPeriod,
-    bOverD,
-    cb: ops.cb,
-    akRatio,
-  };
-}
-
-/**
- * Tiêu chí thời tiết theo QCVN 21:2016/BGTVT (phần ổn định, tương đương IS Code):
- * cùng cách tính lw1/lw2 và cân bằng năng lượng b ≥ a, giới hạn góc nghiêng
- * dưới gió ổn định φ₀ ≤ min(16°, 0,8·φd).
- */
-export function qcvnWeatherCriterion(curve: GzCurve, ops: OpsResult): QcvnWeatherResult {
-  const imo = weatherCriterion(curve, ops);
-  return {
-    windPressure: imo.windPressure,
-    lw: imo.lw1,
-    phi0: imo.phi0,
-    phi1: imo.phi1,
-    areaA: imo.areaA,
-    areaB: imo.areaB,
-    maxHeelAngle: imo.phi0Limit,
-    pass: imo.pass,
-  };
 }
 
 /* ------------------------------------------------------------------------ */

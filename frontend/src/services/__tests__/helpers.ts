@@ -1,8 +1,9 @@
 import { buildFeederHull } from '../containerShip';
 import { buildSectionTable } from '../hydrostatics';
 import {
-  cargoGzCurve, computeLoadingStability, imoCriteria, imoGzCriteria, weatherCriterion,
+  cargoGzCurve, computeLoadingStability, imoCriteria, imoGzCriteria,
 } from '../loadingStability';
+import { weatherCriterion } from '../weatherCriterion';
 import { computeStrength, referenceLimits } from '../longitudinalStrength';
 import { BERTH_DEPTH } from '../shipConstants';
 import { sampleSurfacePoints } from '../pointCloud';

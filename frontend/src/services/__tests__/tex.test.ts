@@ -40,7 +40,7 @@ describe('tách ký hiệu trong câu', () => {
   });
 
   it('số, đơn vị, số hiệu và chữ thường giữ nguyên', () => {
-    for (const text of ['Mớn −0,35 m', '0,055 m·rad', 'Dung tích (m³)', '18.502 t', '504 N/m²', '4–28 t', 'Tiêu chuẩn IMO 2.2', 'Bay 04 · 12 container', 'QCVN 21:2016/BGTVT', 'Hãng GMC', '40 ft', '3 tầng']) {
+    for (const text of ['Mớn −0,35 m', '0,055 m·rad', 'Dung tích (m³)', '18.502 t', '504 N/m²', '4–28 t', 'Tiêu chuẩn IMO 2.2', 'Bay 04 · 12 container', 'QCVN 21:2025/BGTVT', 'Hãng GMC', '40 ft', '3 tầng']) {
       expect(math(text), text).toEqual([]);
       expect(plain(text)).toBe(text);
     }

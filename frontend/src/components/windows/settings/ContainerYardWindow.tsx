@@ -10,7 +10,7 @@ export function ContainerYardWindow() {
   const stowage = useCalmStowage();
 
   const ops = dossier.ops;
-  const qcvnWeather = dossier.qcvnWeather;
+  const weather = dossier.weather;
   const gzCriteria = dossier.gzCriteria;
 
   // Helper render criterion
@@ -109,24 +109,24 @@ export function ContainerYardWindow() {
         </div>
       )}
 
-      {/* QCVN 21 và IMO GZ */}
-      {qcvnWeather && (
+      {/* Thời tiết QCVN 21 */}
+      {weather && (
         <div className="mt-3 rounded-lg border border-slate-200 p-3 dark:border-white/10">
           <h3 className="text-xs font-semibold text-slate-700 dark:text-slate-200 mb-2">
-            Tiêu chí QCVN 21:2016
+            Tiêu chuẩn thời tiết QCVN 21
           </h3>
           <div className="grid grid-cols-2 gap-x-4 gap-y-1 text-[10px]">
             <div className="flex justify-between">
               <span>Áp suất gió</span>
-              <span><Num value={qcvnWeather.windPressure} digits={0} unit="N/m²" /></span>
+              <span><Num value={weather.windPressure} digits={0} unit="N/m²" /></span>
             </div>
             <div className="flex justify-between">
               <span><MathText>φ₀ (nghiêng do gió)</MathText></span>
-              <span><Num value={qcvnWeather.phi0} digits={1} unit="°" /></span>
+              <span><Num value={weather.phi0} digits={1} unit="°" /></span>
             </div>
             <div className="flex justify-between">
               <span>Góc nghiêng tối đa</span>
-              <span><Num value={qcvnWeather.maxHeelAngle} digits={1} unit="°" /></span>
+              <span><Num value={weather.phi0Limit} digits={1} unit="°" /></span>
             </div>
           </div>
         </div>
