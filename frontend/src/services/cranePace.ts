@@ -8,8 +8,18 @@ const CREW_SECONDS = 5.9;
 /** Nhịp chạy của cẩu và xe so với tốc độ thật. Nhanh đến đâu mỗi cẩu vẫn gắp và thả từng container một. */
 export const cranePace = (rate: number, bulk: boolean): number => rate * (bulk ? BULK_BOOST : 1);
 
+/**
+ * Từ tốc độ này, một lượt cẩu chỉ còn vài khung hình nên không vẽ từng container nữa: hàng lên tàu theo nhóm,
+ * hai cẩu đứng ở bay đang làm với nhịp của tốc độ nhanh nhất còn nhìn kịp.
+ */
+export const GROUPED_RATE = 64;
+export const VISIBLE_RATE = 16;
+
+/** Số container hai cẩu làm xong trong một giây. */
+export const cargoPerSecond = (rate: number, bulk: boolean): number => cranePace(rate, bulk) / CREW_SECONDS;
+
 /** Ước tính thời gian hai cẩu xếp cả loạt `count` container (s). */
-export const bulkSeconds = (count: number, rate: number): number => (count * CREW_SECONDS) / cranePace(rate, true);
+export const bulkSeconds = (count: number, rate: number): number => count / cargoPerSecond(rate, true);
 
 export interface MoveRule {
   bay: number;

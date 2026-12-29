@@ -1,5 +1,6 @@
 import { lazy, type ReactNode } from 'react';
 import { Eye, PictureInPicture2, Search } from 'lucide-react';
+import { usePlayerShown } from '../../hooks/useLiftPlayer';
 import { useUi } from '../../hooks/useUi';
 import type { ControlsTab, DockTab, QuickPanelId, ReadingsTab } from '../../features/ui/uiSlice';
 import { LazyBoundary } from '../ui/LazyBoundary';
@@ -63,6 +64,7 @@ export function QuickPanels({ narrow = false }: { narrow?: boolean }) {
   const [controlsTab, setControlsTab] = useUi('controlsTab');
   const [readingsTab, setReadingsTab] = useUi('readingsTab');
   const [dockTab] = useUi('dockTab');
+  const playerShown = usePlayerShown();
 
   const items: { id: QuickPanelId; label: string; icon: ReactNode }[] = [
     { id: 'controls', label: 'bảng điều khiển', icon: <Eye className="size-5" /> },
@@ -71,7 +73,7 @@ export function QuickPanels({ narrow = false }: { narrow?: boolean }) {
   ];
 
   return (
-    <div className={`${narrow ? 'lg:hidden ' : ''}pointer-events-none absolute bottom-14 left-3 right-3 top-3 z-20 flex items-start gap-2`}>
+    <div className={`${narrow ? 'lg:hidden ' : ''}pointer-events-none absolute ${playerShown ? 'bottom-28' : 'bottom-14'} left-3 right-3 top-3 z-20 flex items-start gap-2`}>
       <div className="flex shrink-0 flex-col gap-2">
         {items.filter(({ id }) => !narrow || id !== 'dock').map(({ id, label, icon }) => {
           const text = `${open === id ? 'Ẩn' : 'Hiện'} ${label}`;

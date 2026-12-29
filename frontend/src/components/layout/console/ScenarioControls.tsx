@@ -2,6 +2,7 @@ import { CircleAlert } from 'lucide-react';
 import { useCalmStowage } from '../../../hooks/useCalmStowage';
 import { useScenarioPicker } from '../../../hooks/useScenarioPicker';
 import { SCENARIOS, scenarioWarning } from '../../../services/scenarios';
+import { GROUPED_RATE } from '../../../services/cranePace';
 import { MathText } from '../../math/MathText';
 import { Num } from '../../math/Num';
 import { WarnIcon } from '../../ui/icons';
@@ -33,8 +34,8 @@ export function ScenarioControls() {
       <input type="checkbox" checked={animate} onChange={(e) => setAnimate(e.target.checked)} />
       Xem cẩu xếp khi nạp kịch bản
     </label>
-    {animate && !!speed && <small>Cẩu xếp từng container, khoảng {craneTime} ở tốc độ {speed}×. Có thể bấm Xếp xong ngay trên khung 3D.</small>}
-    {animate && !speed && <small>Chọn tốc độ 1×, 4× hoặc 16× để xem cẩu chạy.</small>}
+    {animate && !!speed && <small>{speed === GROUPED_RATE ? 'Hàng lên tàu theo nhóm' : 'Cẩu xếp từng container'}, khoảng {craneTime} ở tốc độ {speed}×. Dừng hoặc tua trên thanh dưới khung 3D.</small>}
+    {animate && !speed && <small>Chọn tốc độ 1×, 4×, 16× hoặc 64× để xem cẩu chạy.</small>}
     <button className="primary" onClick={apply}>Nạp kịch bản</button>
     {active && <small>Kịch bản gốc · <MathText>{active.title}</MathText>{DRIFT_NOTE[active.drift]}</small>}
     {active && <small>Chi tiết mức đầy từng két nằm trong tab Két và nước dằn.</small>}

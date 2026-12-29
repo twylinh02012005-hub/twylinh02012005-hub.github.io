@@ -11,15 +11,16 @@ export interface LoadingStatus {
   note?: string;
 }
 
-export interface CraneWork { kind: 'load' | 'discharge'; total: number }
+/** `viewing`: đang tua để xem, số liệu là của đúng lúc đang xem. */
+export interface CraneWork { kind: 'load' | 'discharge'; total: number; viewing?: boolean }
 
 /** Các mục chưa đạt. Điều kiện rời bến chỉ xét khi đã làm hàng xong nên bỏ qua trong lúc cẩu chạy. */
 export const notableChecks = (checks: SafetyCheck[], lifting: boolean): SafetyCheck[] =>
   checks.filter((c) => c.level !== 'pass' && !(lifting && c.group === 'departure'));
 
-/** Phương án đang xếp mà kết quả cuối không đạt: báo ngay từ đầu, không đợi cẩu xếp xong. */
+/** Phương án đang xếp mà kết quả cuối không đạt: báo ngay từ đầu, không đợi cẩu xếp xong. Đang tua thì xét lúc đang xem. */
 export const doomedPlan = (lift: CraneWork | null, planned: SafetyAssessment | null): SafetyAssessment | null =>
-  lift && planned?.level === 'fail' ? planned : null;
+  lift && !lift.viewing && planned?.level === 'fail' ? planned : null;
 
 /** `safety`: trạng thái đang có trên tàu; `planned`: trạng thái khi cẩu xếp xong cả phương án. */
 export function loadingStatus(safety: SafetyAssessment | null, planned: SafetyAssessment | null, lift: CraneWork | null): LoadingStatus {
@@ -36,6 +37,7 @@ export function loadingStatus(safety: SafetyAssessment | null, planned: SafetyAs
     const note = !planned ? `Kết quả hiện khi ${working} xong.`
       : planned.level === 'pass' ? 'Phương án này không vi phạm mục nào khi xếp xong.'
         : 'Phương án này không trượt mục nào, nhưng có điểm cần lưu ý khi xếp xong.';
+    if (lift?.viewing) return { tone: 'busy', title: `Đang xem lại lúc ${working} hàng`, checks: notable, note: 'Số liệu là của lúc đang xem.' };
     return { tone: 'busy', title: `Đang ${working} hàng`, checks: notable, note };
   }
   // Đang cẩu một container mà chỉ còn lưu ý lúc rời bến thì chưa có gì để kể ra.
@@ -46,7 +48,8 @@ export function loadingStatus(safety: SafetyAssessment | null, planned: SafetyAs
       tone: 'fail',
       title: `Chưa đạt ${failures} mục kiểm tra`,
       checks: failed,
-      note: working ? `Đang ${working} hàng, kết quả còn thay đổi.` : 'Cần điều chỉnh trước khi tiếp tục làm hàng.',
+      note: lift?.viewing ? 'Số liệu là của lúc đang xem, chưa phải lúc làm xong.'
+        : working ? `Đang ${working} hàng, kết quả còn thay đổi.` : 'Cần điều chỉnh trước khi tiếp tục làm hàng.',
     };
   }
   return { tone: 'unknown', title: 'Chờ dữ liệu', checks: [], note: 'Đang tính toán trạng thái tải.' };

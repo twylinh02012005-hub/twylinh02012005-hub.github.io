@@ -13,6 +13,7 @@ import type {
   WeatherResult,
 } from '../../types/ship';
 import type { CargoContainer } from '../../services/stowage';
+import type { StabilityTrack } from '../../services/liftTimeline';
 import type { PlannedLoading } from '../../services/safetyAssessment';
 
 /** Tóm tắt thông số một trạng thái để lưu trong nhật ký thao tác. */
@@ -55,6 +56,8 @@ export interface DossierState {
   impact: ImpactResult | null;
   /** Trạng thái tải khi cẩu xếp xong cả phương án; null khi không xếp cả loạt. */
   planned: PlannedLoading | null;
+  /** GM dọc theo lượt cẩu trên thanh xem lại; null khi không có lượt nào để xem. */
+  track: StabilityTrack | null;
   impactLog: ImpactLogEntry[];
   /** Số của thao tác mới nhất đã vào nhật ký, để dòng đã xóa không hiện lại khi tính lại. */
   lastLogged: number;
@@ -75,6 +78,7 @@ const initialState: DossierState = {
   blind: null,
   impact: null,
   planned: null,
+  track: null,
   impactLog: [],
   lastLogged: 0,
 };

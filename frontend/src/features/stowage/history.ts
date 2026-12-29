@@ -2,6 +2,7 @@ import { current } from '@reduxjs/toolkit';
 import { formatFixed, formatNumber } from '../../utils/math';
 import { afterLift, cargoAfterLoading } from './rules';
 import type { OperationRecord, OpKind } from '../../services/operations';
+import { leaveReplay } from './player';
 import { say, type StowageState } from './state';
 
 const MAX_LOG = 40;
@@ -19,7 +20,7 @@ function openEntry(state: StowageState, label: string, continues: boolean): void
     id: state.opCounter,
     label,
     before: continues ? afterLift(snapshot) : { containers, tanks: snapshot.tankFills ?? snapshot.ballastFill, density },
-    cut: lift && !continues ? `dừng ở ${lift.index}/${lift.total}` : undefined,
+    cut: lift && !continues ? `dừng ở ${lift.done.length}/${lift.total}` : undefined,
   };
 }
 
@@ -31,6 +32,7 @@ export function record(state: StowageState, kind: OpKind, label: string): void {
   const previous = cargoAfterLoading(snapshot);
   openEntry(state, label, kind === 'load');
   if (kind !== "load") state.lift = null;
+  state.lastRun = null;
   const entry: OperationRecord = { id: state.opCounter, kind, label };
   // Xếp thêm thì hàng của thao tác trước còn chờ cẩu vẫn thuộc trạng thái trước; thao tác khác hủy lượt cẩu nên không tính.
   state.lastOp = { ...entry, prevContainers: kind === 'load' ? previous : snapshot.containers, prevTanks: state.tankFills ?? state.ballastFill, prevDensity: state.density };
@@ -43,6 +45,8 @@ export function record(state: StowageState, kind: OpKind, label: string): void {
 
 /** Ghi nhận trước khi chỉnh nước dằn hoặc tỷ trọng, để hoàn tác riêng mà không đụng tới hàng. */
 export function recordEdit(state: StowageState, kind: 'ballast' | 'density'): void {
+  // Tua lại lượt có bơm nước dằn sẽ trả két về đầu lượt, làm mất lần chỉnh này.
+  if (state.lastRun?.tanks) state.lastRun = null;
   if (state.lastEdit === kind) return;
   const { ballastFill, tankFills, density } = state;
   const label = kind === 'ballast' ? 'Chỉnh nước dằn' : 'Đổi tỷ trọng nước';
@@ -65,6 +69,7 @@ export const ballastChange = (from: number, to: number): string => `${formatNumb
 
 export const historyReducers = {
   undo(state: StowageState) {
+    leaveReplay(state);
     const last = state.history.pop();
     if (!last) {
       say(state, 'Không còn thao tác để hoàn tác.');
@@ -75,6 +80,7 @@ export const historyReducers = {
     openEntry(state, `Hoàn tác: ${label}`, !previous.containers);
     Object.assign(state, previous);
     state.lastEdit = null;
+    if (previous.containers || state.lastRun?.tanks) state.lastRun = null;
     if (previous.containers) {
       state.lift = null;
       state.moveSource = null;

@@ -8,6 +8,7 @@ import { cargoReducers } from './cargo';
 import { craneReducers } from './crane';
 import { historyReducers, labelEdit, recordEdit } from './history';
 import { planReducers } from './plan';
+import { playerReducers } from './player';
 import { finiteIn, initialState, say, type Notice, type PlanMode, type StowageState } from './state';
 
 const stowageSlice = createSlice({
@@ -15,6 +16,7 @@ const stowageSlice = createSlice({
   initialState,
   reducers: {
     ...craneReducers,
+    ...playerReducers,
     ...cargoReducers,
     ...planReducers,
     ...historyReducers,
@@ -76,7 +78,8 @@ const stowageSlice = createSlice({
 });
 
 export const {
-  setCraneSpeed, pauseCrane, completeCrane, landCargo, landCargoAt, landCargoBatch,
+  setCraneSpeed, pauseCrane, completeCrane, landCargo, landCargoAt, landCargoBatch, landNext,
+  seekCrane, closeRun,
   setPlanMode,
   setSelectedPort,
   setCargoOptions,
@@ -109,7 +112,7 @@ export const {
 
 export const selectStowage = (state: RootState): StowageState => state.stowage;
 
-export type { LoadSnapshot, LoggedOperation, Notice, PlanMode, StowageState } from './state';
+export type { CraneSpeed, Lift, LoadSnapshot, LoggedOperation, PastRun, Notice, PlanMode, StowageState } from './state';
 export {
   afterLift, canStack, cargoAfterLoading, cargoInPlacement, hatchClosed, isContainerAccessible, placementTier, rehandledFor,
 } from './rules';

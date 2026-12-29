@@ -29,12 +29,44 @@ export interface LoggedOperation {
   cut?: string;
 }
 
+/**
+ * Lượt cẩu đang chạy hoặc đang xem lại. `done` nối với `queue` là toàn bộ lượt theo thứ tự làm, nên tua chỉ là
+ * dời ranh giới giữa hai danh sách: ở mọi vị trí, container nào cũng có chỗ đỡ.
+ */
+export interface Lift {
+  /** Đã làm xong, theo đúng thứ tự cẩu đặt. */
+  done: CargoContainer[];
+  /** Còn phải làm. */
+  queue: CargoContainer[];
+  total: number;
+  paused: boolean;
+  kind: 'load' | 'discharge';
+  /** Xếp hoặc dỡ cả loạt: vẫn từng container, nhưng cẩu và xe chạy nhanh hơn. */
+  bulk?: boolean;
+  /** Đang tua để xem. Chưa cho sửa hàng, vì hàng trên tàu là của lúc trước chứ không phải kết quả thao tác. */
+  viewing?: boolean;
+  /** Tăng mỗi lần tua, để hai cẩu buông việc đang làm dở. */
+  epoch: number;
+}
+
+/** Lượt cẩu vừa làm xong, giữ lại để tua về xem. Mất khi hàng đổi vì một thao tác khác. */
+export interface PastRun {
+  order: CargoContainer[];
+  kind: Lift['kind'];
+  bulk?: boolean;
+  epoch: number;
+  /** Két lúc đầu lượt, khi lượt này kết thúc bằng việc bơm nước dằn. */
+  tanks?: Pick<StowageState, 'ballastFill' | 'tankFills'>;
+}
+
+/** Nhịp cẩu so với thật; 0 là làm xong ngay. */
+export type CraneSpeed = 1 | 4 | 16 | 64 | 0;
+
 export interface StowageState {
   containers: CargoContainer[];
-  speed: 1 | 4 | 16 | 0;
-  lift: { queue: CargoContainer[]; index: number; total: number; paused: boolean; kind: 'load' | 'discharge';
-    /** Xếp hoặc dỡ cả loạt: vẫn từng container, nhưng cẩu và xe chạy nhanh hơn. */
-    bulk?: boolean } | null;
+  speed: CraneSpeed;
+  lift: Lift | null;
+  lastRun: PastRun | null;
   mode: PlanMode;
   placement: CargoZone | 'auto';
   randomWeight: boolean;
@@ -110,7 +142,7 @@ export function dropStaleRefs(state: StowageState): void {
 
 export const initialState: StowageState = {
   containers: defaultBallast.containers,
-  speed: 1, lift: null,
+  speed: 1, lift: null, lastRun: null,
   mode: 'add', placement: 'auto', randomWeight: false, observing: false,
   selectedPort: 'danang',
   newWeight: 14,

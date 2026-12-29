@@ -3,7 +3,7 @@ import { buildFeederHull } from '../../services/containerShip';
 import { sampleSurfacePoints } from '../../services/pointCloud';
 import { store } from '../../app/store';
 import {
-  applyScenario, clearCargo, dischargePort, landCargo, loadAt, setBallastFill, setBerthDepth, setCraneSpeed, setDensity, undo,
+  applyScenario, clearCargo, dischargePort, landCargo, landNext, loadAt, seekCrane, setBallastFill, setBerthDepth, setCraneSpeed, setDensity, undo,
 } from '../stowage/stowageSlice';
 import { clearImpactLog } from './dossierSlice';
 import { closeWindow, openWindow } from '../windows/windowsSlice';
@@ -154,6 +154,78 @@ describe('bộ tính trạng thái tải', () => {
       while (store.getState().stowage.lift) store.dispatch(landCargo());
       settle();
       expect(log()).toEqual([]);
+    });
+  });
+
+  describe('thanh xem lại', () => {
+    const { dispatch } = store;
+    const start = (id: 'good' | 'topheavy' = 'good') => {
+      dispatch(clearCargo());
+      dispatch(applyScenario({ id, animate: true }));
+      vi.advanceTimersByTime(200);
+    };
+    /** Khoảng cách dài nhất (ms) giữa hai lần ghi kết quả khi hàng đổi liên tục. */
+    const pace = (step: () => void, ms = 3000) => {
+      writes = 0;
+      for (let t = 0; t < ms; t += 25) { step(); vi.advanceTimersByTime(25); }
+      return ms / writes;
+    };
+    afterEach(() => { dispatch(clearCargo()); vi.advanceTimersByTime(200); });
+
+    it('chạy 64× hoặc đang kéo thì tính dày hơn, nhưng không tính mỗi khung hình', () => {
+      start();
+      expect(pace(() => dispatch(landNext(1)))).toBeGreaterThan(800);
+      dispatch(setCraneSpeed(64));
+      const grouped = pace(() => dispatch(landNext(1)));
+      let n = 100;
+      const dragging = pace(() => dispatch(seekCrane(n += 3)));
+      expect(grouped).toBeGreaterThan(200);
+      expect(grouped).toBeLessThan(320);
+      expect(dragging).toBeGreaterThan(130);
+      expect(dragging).toBeLessThan(220);
+    });
+
+    it('thả tay thì số liệu khớp với hàng đang xem', () => {
+      start();
+      for (const n of [400, 30, 222]) dispatch(seekCrane(n));
+      vi.advanceTimersByTime(200);
+      expect(dossier().containers).toBe(store.getState().stowage.containers);
+      expect(dossier().containers).toHaveLength(222);
+      expect(dossier().ops!.gm).toBeCloseTo(dossier().track!.points.reduce((a, b) => (Math.abs(b.at - 222) < Math.abs(a.at - 222) ? b : a)).gm, 1);
+    });
+
+    it('GM dọc theo lượt: đầu và cuối khớp với số trên bảng, chỗ thấp nhất đúng là thấp nhất', () => {
+      start('topheavy');
+      const { track } = dossier();
+      const total = store.getState().stowage.lift!.total;
+      expect([track!.points[0].at, track!.points.at(-1)!.at]).toEqual([0, total]);
+      expect(track!.points.at(-1)!.gm).toBeCloseTo(dossier().planned!.ops.gm, 9);
+      expect(track!.lowest.gm).toBeLessThan(0);
+      dispatch(seekCrane(track!.lowest.at));
+      vi.advanceTimersByTime(200);
+      expect(dossier().ops!.gm).toBeCloseTo(track!.lowest.gm, 9);
+    });
+
+    it('tua không tính lại đường GM, đổi nước dằn thì tính lại, đóng thanh thì bỏ', () => {
+      start();
+      const { track } = dossier();
+      dispatch(seekCrane(50));
+      dispatch(seekCrane(300));
+      vi.advanceTimersByTime(300);
+      expect(dossier().track).toBe(track);
+      dispatch(setBallastFill(0.6));
+      vi.advanceTimersByTime(300);
+      expect(dossier().track!.points[0].gm).not.toBeCloseTo(track!.points[0].gm, 6);
+      dispatch(clearCargo());
+      vi.advanceTimersByTime(300);
+      expect(dossier().track).toBeNull();
+    });
+
+    it('tua không ghi thêm hay sửa dòng nhật ký nào', () => {
+      start();
+      const log = dossier().impactLog;
+      for (const n of [10, 500, 0]) { dispatch(seekCrane(n)); vi.advanceTimersByTime(200); }
+      expect(dossier().impactLog).toEqual(log);
     });
   });
 

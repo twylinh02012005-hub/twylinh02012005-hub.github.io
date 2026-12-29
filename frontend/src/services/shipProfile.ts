@@ -50,12 +50,12 @@ export function profileCells(containers: CargoContainer[], waiting: CargoContain
 
 interface Working {
   containers: CargoContainer[];
-  lift: { queue: CargoContainer[]; index: number; kind: 'load' | 'discharge' } | null;
+  lift: { done: CargoContainer[]; queue: CargoContainer[]; kind: 'load' | 'discharge' } | null;
 }
 
 /** Các bay cẩu đang làm: nơi vừa đặt vài container cuối, hoặc nơi sắp dỡ. */
-export function workingBays({ containers, lift }: Working): number[] {
+export function workingBays({ lift }: Working): number[] {
   if (!lift || !lift.queue.length) return [];
-  const recent = lift.kind === 'load' && lift.index > 0 ? containers.slice(-Math.min(4, lift.index)) : lift.queue.slice(0, 2);
+  const recent = lift.kind === 'load' && lift.done.length ? lift.done.slice(-4) : lift.queue.slice(0, 2);
   return [...new Set(recent.map((c) => c.bay))].sort((a, b) => b - a);
 }

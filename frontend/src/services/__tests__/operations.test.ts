@@ -195,10 +195,13 @@ describe('thao tác liên tiếp', () => {
         () => plan.setPlanMode(pick(['add', 'remove', 'move'] as const)),
         () => plan.setCargoOptions({ feet: pick([20, 40] as const) }),
         () => plan.setHatchOpen(random() < .5),
-        () => plan.setCraneSpeed(pick([0, 1, 4, 16] as const)),
+        () => plan.setCraneSpeed(pick([0, 1, 4, 16, 64] as const)),
         () => plan.landCargo(),
         () => plan.landCargo(),
         () => plan.completeCrane(),
+        () => plan.seekCrane(Math.floor(random() * 1.2 * ((state.lift?.total ?? state.lastRun?.order.length ?? 0) + 1))),
+        () => plan.pauseCrane(),
+        () => plan.landNext(Math.ceil(random() * 30)),
         () => plan.dischargeContainer(pick(state.containers)?.id ?? 0),
         () => plan.moveContainer({ id: pick(state.containers)?.id ?? 0, ...target, half: pick(['bow', 'stern', undefined] as const) }),
         () => plan.dischargePort(pick(['danang', 'haiphong', 'hongkong'] as const)),
@@ -213,17 +216,19 @@ describe('thao tác liên tiếp', () => {
       ])();
       trail.push(`${action.type} ${JSON.stringify(action.payload)}`);
       const before = aboard(state).length;
+      const discharging = (state.lift ?? state.lastRun)?.kind === 'discharge';
       state = reducer(state, action);
       const cargo = aboard(state);
       const where = trail.slice(-4).join('\n');
       expect(new Set(cargo.map(c => c.id)).size, `trùng mã\n${where}`).toBe(cargo.length);
       expect(validateBayPlan(cargo).map(i => i.message), where).toEqual([]);
       expect(brokenRefs(state), where).toEqual([]);
+      if (state.lift) expect(state.lift.done.length + state.lift.queue.length, where).toBe(state.lift.total);
       const water = [state.ballastFill, state.density, state.newWeight, ...Object.values(state.tankFills ?? {})];
       expect(water.every(Number.isFinite), `số hỏng\n${where}`).toBe(true);
       if (state.tankFills) expect(ballastFraction(state.tankFills), `mức dằn lệch với két\n${where}`).toBeCloseTo(state.ballastFill, 6);
-      if (/loadAt|landCargo|completeCrane|setCraneSpeed/.test(action.type) && state.lift?.kind !== 'discharge')
-        expect(cargo.length, `mất hàng\n${where}`).toBeGreaterThanOrEqual(before - (/loadAt/.test(action.type) ? 0 : 1));
+      if (/loadAt|land|completeCrane|setCraneSpeed|seekCrane|pauseCrane/.test(action.type) && !discharging && state.lift?.kind !== 'discharge')
+        expect(cargo.length, `mất hàng\n${where}`).toBeGreaterThanOrEqual(before);
     }
   }, 120_000);
 

@@ -42,6 +42,8 @@ const DEG = Math.PI / 180;
 /** Góc đổ về mạn nặng khi vẽ tàu mất ổn định (độ). */
 const DRAWN_LEAN_MAX = 15;
 /** GM ≤ 0: tàu không giữ được tư thế thẳng, góc TCG/GM và chu kỳ lắc không còn ý nghĩa. */
+/** GM₀ nhỏ nhất đã hiệu chỉnh mặt thoáng (m). */
+export const GM_MIN = 0.15;
 export const isUnstable = (gm: number): boolean => gm <= 0;
 export const UNSTABLE_LABEL = 'Mất ổn định';
 
@@ -297,7 +299,7 @@ export function imoCriteria(curve: GzCurve, gm: number): ImoCriterion[] {
     { id: 'area3040', label: `Diện tích GZ 30–${upper40}°`, value: area3040, required: 0.03, unit: 'm·rad', pass: area3040 >= 0.03 },
     { id: 'gz30', label: 'GZ tại φ ≥ 30°', value: max30.value, required: 0.2, unit: 'm', pass: max30.value >= 0.2 },
     { id: 'phimax', label: 'Góc ứng với GZ max', value: max.angle, required: 25, unit: '°', pass: max.angle >= 25 },
-    { id: 'gm', label: 'GM₀ ban đầu (đã hiệu chỉnh)', value: gm, required: 0.15, unit: 'm', pass: gm >= 0.15 },
+    { id: 'gm', label: 'GM₀ ban đầu (đã hiệu chỉnh)', value: gm, required: GM_MIN, unit: 'm', pass: gm >= GM_MIN },
   ];
 }
 

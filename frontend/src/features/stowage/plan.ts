@@ -8,6 +8,7 @@ import { BERTH_RANGE, DENSITY_RANGE } from '../../services/shipConstants';
 import { stageCargo } from './crane';
 import { record } from './history';
 import { ZONE_TEXT } from './labels';
+import { leaveReplay } from './player';
 import { cargoInPlacement } from './rules';
 import type { SessionWork } from './session';
 import { defaultBallast, finiteIn, initialState, say, type StowageState } from './state';
@@ -43,6 +44,7 @@ export const planReducers = {
   },
   /** Xếp toàn bộ danh sách hàng tự động (thay thế hàng hiện có). */
   runAutoStow(state: StowageState) {
+    leaveReplay(state);
     if (state.bookings.some((b) => b.minWeight > b.maxWeight)) {
       say(state, 'Khối lượng nhỏ nhất đang lớn hơn khối lượng lớn nhất. Sửa danh sách hàng trước khi xếp.');
       return;
@@ -68,6 +70,7 @@ export const planReducers = {
   applyScenario(state: StowageState, action: PayloadAction<{id: ScenarioId; animate: boolean}>) {
     const scenario = SCENARIOS.find(s => s.id === action.payload.id);
     if (!scenario) return;
+    leaveReplay(state);
     const setup = buildScenario(scenario.id);
     const cargo = pickCargo(state, setup.containers, scenario.title);
     if (!cargo) return;
@@ -89,6 +92,7 @@ export const planReducers = {
     const {id,animate} = typeof action.payload === 'string' ? {id:action.payload,animate:true} : action.payload;
     const lesson = LESSONS.find(item => item.id === id);
     if (!lesson) return;
+    leaveReplay(state);
     const setup = lesson.build();
     const cargo = pickCargo(state, setup.containers, lesson.title);
     if (!cargo) return;
@@ -107,6 +111,7 @@ export const planReducers = {
     state.moveSource = null;
   },
   resetStow(state: StowageState) {
+    leaveReplay(state);
     record(state, 'reset', 'Về trạng thái ban đầu: tàu chạy dằn, chưa có hàng');
     state.containers = [];
     state.tankFills = { ...defaultBallast.tankFills };
@@ -119,6 +124,7 @@ export const planReducers = {
     state.hatchOpen = true;
   },
   loadPlan(state: StowageState, action: PayloadAction<{ containers: CargoContainer[]; ballastFill?: number; tankFills?: Record<string, number>; density?: number }>) {
+    leaveReplay(state);
     record(state, 'reset', 'Mở phương án đã lưu');
     state.containers = action.payload.containers;
     openWater(state, action.payload);

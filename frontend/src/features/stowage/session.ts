@@ -1,7 +1,7 @@
 import { isFields, isPlanData, type PlanData } from '../../services/planData';
 import { PORTS } from '../../services/stowage';
 import type { Booking } from '../../services/autoStow';
-import { cargoAfterLoading } from './rules';
+import { afterLift, cargoAfterLoading } from './rules';
 import type { StowageState } from './state';
 
 /** Phần đang làm dở, giữ lại khi tải lại trang. */
@@ -42,9 +42,12 @@ export function readSession(): SessionWork | null {
 
 export function writeSession(state: StowageState): void {
   if (discarded) return;
-  const { ballastFill, tankFills, density, berthDepth, scenarioId, lessonId, bookings, cargoSeed } = state;
+  const { ballastFill, density, berthDepth, scenarioId, lessonId, bookings, cargoSeed } = state;
+  // Đang tua lại thì lưu kết quả của cả lượt, không lưu chỗ đang xem.
+  const end = state.lift?.viewing ? afterLift(state) : null;
+  const tankFills = end && typeof end.tanks === 'object' ? end.tanks : state.tankFills;
   const work: SessionWork = {
-    containers: cargoAfterLoading(state), ballastFill, tankFills, density, berthDepth, scenarioId, lessonId, bookings, cargoSeed,
+    containers: end?.containers ?? cargoAfterLoading(state), ballastFill, tankFills, density, berthDepth, scenarioId, lessonId, bookings, cargoSeed,
   };
   try {
     sessionStorage.setItem(SESSION_KEY, JSON.stringify(work));

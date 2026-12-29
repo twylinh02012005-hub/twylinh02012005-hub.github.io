@@ -37,7 +37,7 @@ persistence.startListening({
 
 // Bản dev của Redux Toolkit duyệt toàn bộ state sau mỗi action. Các nhánh này chứa hàng nghìn container
 // (20 bước hoàn tác) và kết quả tính, duyệt lại mỗi lần cẩu hạ một container sẽ làm hình 3D giật.
-const heavyPaths = ['stowage.containers', 'stowage.lift', 'stowage.history', 'stowage.lastOp', 'stowage.logOp', 'dossier', 'plans'];
+const heavyPaths = ['stowage.containers', 'stowage.lift', 'stowage.lastRun', 'stowage.history', 'stowage.lastOp', 'stowage.logOp', 'dossier', 'plans'];
 
 export const store = configureStore({
   reducer: rootReducer,

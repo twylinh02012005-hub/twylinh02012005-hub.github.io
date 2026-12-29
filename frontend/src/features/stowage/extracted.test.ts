@@ -102,7 +102,7 @@ describe('bấm ô trên sơ đồ bay', () => {
 
   it('container đang chờ cẩu thì không thao tác được', () => {
     const waiting = box(5);
-    const state = withCargo([], { lift: { queue: [waiting], index: 0, total: 1, paused: false, kind: 'load' } });
+    const state = withCargo([], { lift: { done: [], queue: [waiting], epoch: 0, total: 1, paused: false, kind: 'load' } });
     expect(pressBaySlot(state, 'remove', slot, waiting)).toMatchObject({ type: 'refuse', reason: expect.stringContaining('chờ cẩu') });
   });
 });

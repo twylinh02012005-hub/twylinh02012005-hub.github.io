@@ -12,13 +12,14 @@ test.beforeEach(async ({ app }) => {
 test('cẩu xếp dần, tạm dừng, tiếp tục rồi xếp xong ngay', async ({ app, page }) => {
   const cargo = await app.scenarioPreview();
   await app.button('Nạp kịch bản').click();
-  const progress = page.locator('main').getByRole('status').filter({ hasText: /Đang xếp \d+\/\d+ container/ });
+  const player = page.getByRole('group', { name: 'Thanh xem xếp dỡ' });
+  const progress = player.getByRole('status');
   const done = async () => firstNumber(await progress.textContent());
   await expect(progress).toContainText(`/${cargo.short + cargo.long} container`);
   await expect.poll(done, { timeout: 30_000 }).toBeGreaterThan(0);
 
-  await progress.getByRole('button', { name: 'Tạm dừng' }).click();
-  await expect(progress.getByRole('button', { name: 'Tiếp tục' })).toBeVisible();
+  await player.getByRole('button', { name: 'Tạm dừng' }).click();
+  await expect(player.getByRole('button', { name: 'Tiếp tục' })).toBeVisible();
   const paused = await done();
   // Đứng yên phải đo theo thời gian: 60 khung hình là đủ để cẩu 16× hạ thêm nếu chưa dừng.
   await page.evaluate(() => new Promise<void>((resolve) => {
@@ -28,21 +29,21 @@ test('cẩu xếp dần, tạm dừng, tiếp tục rồi xếp xong ngay', asyn
   }));
   expect(await done()).toBe(paused);
 
-  await progress.getByRole('button', { name: 'Tiếp tục' }).click();
+  await player.getByRole('button', { name: 'Tiếp tục' }).click();
   await expect.poll(done, { timeout: 30_000 }).toBeGreaterThan(paused);
-  await progress.getByRole('button', { name: 'Xếp xong ngay' }).click();
-  await expect(progress).toHaveCount(0);
+  await player.getByRole('button', { name: 'Xếp xong ngay' }).click();
+  await expect(progress).toHaveText(/^Đã xếp (\d+)\/\1 container$/);
   await app.expectCargo(cargo);
 });
 
-test('đang xếp thì không cho dỡ theo cảng; phương án sai được báo trước khi xếp xong', async ({ app }) => {
+test('đang xếp thì không cho dỡ theo cảng; phương án sai được báo trước khi xếp xong', async ({ app, page }) => {
   await app.scenarioSelect.selectOption({ label: 'Sai: Trọng tâm quá cao, GM âm' });
   await app.button('Nạp kịch bản').click();
   await expect(app.status).toContainText(/Phương án không đạt \d+ mục kiểm tra/);
   await app.button('Dỡ').click();
   await app.button('Dỡ tại Đà Nẵng').click();
   await expect(app.toast('Chờ cẩu hoàn tất trước khi dỡ theo cảng.')).toBeVisible();
-  await app.button('Hoàn thành lượt cẩu').click();
+  await page.getByRole('group', { name: 'Thanh xem xếp dỡ' }).getByRole('button', { name: 'Xếp xong ngay' }).click();
   await expect(app.status).toContainText(/Chưa đạt \d+ mục kiểm tra/);
 });
 

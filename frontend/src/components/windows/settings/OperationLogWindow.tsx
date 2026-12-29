@@ -24,7 +24,7 @@ export function OperationLogWindow() {
       </p>
       {lift && (
         <p className="text-[11px] font-medium text-cyan-700 dark:text-cyan-300">
-          Cẩu đang {lift.kind === 'discharge' ? 'dỡ' : 'xếp'} {lift.index}/{lift.total} container. Dòng mới nhất ghi kết quả khi cẩu làm xong.
+          Cẩu đang {lift.kind === 'discharge' ? 'dỡ' : 'xếp'} {lift.done.length}/{lift.total} container. Dòng mới nhất ghi kết quả khi cẩu làm xong.
         </p>
       )}
       <ul className="divide-y divide-slate-200 dark:divide-white/10">

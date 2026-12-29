@@ -28,7 +28,7 @@ export function useShipViewer(
   const focusedBayRef = useRef<number | null>(null);
   /** Tư thế đang vẽ; null khi chưa có kết quả tính nào. */
   const poseRef = useRef<Attitude | null>(null);
-  const paceRef = useRef<Pace>({ crane: 1, traffic: 1 });
+  const paceRef = useRef<Pace>({ crane: 1, traffic: 1, share: 0 });
   const governorRef = useRef(new ResolutionGovernor());
 
   useEffect(() => {
@@ -77,7 +77,7 @@ export function useShipViewer(
     if (bundle) bundle.controls.autoRotate = autoRotate;
   }, [autoRotate]);
 
-  useAnimationFrame((delta) => {
+  useAnimationFrame((delta, elapsed) => {
     const bundle = bundleRef.current;
     if (!bundle) return;
     const { controls, camera, port } = bundle;
@@ -105,7 +105,7 @@ export function useShipViewer(
       focusedBayRef.current = focusedBay;
       focusBay(bundle, focusedBay, options.deckYAt);
     }
-    stepCrane(bundle, store, options, paceRef.current, delta, animate);
+    stepCrane(bundle, store, options, paceRef.current, elapsed, animate);
     stepZoom(bundle, delta);
     if (controls.update(delta) || animate) bundle.dirty = true;
     if (!visible || !bundle.dirty) return;

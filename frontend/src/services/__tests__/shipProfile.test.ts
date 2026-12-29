@@ -22,7 +22,7 @@ describe('hình tàu nhìn ngang', () => {
   });
 
   it('chỉ bay cẩu đang làm, và thôi chỉ khi xong', () => {
-    const lift = { queue: cargo.slice(3), index: 3, total: cargo.length, paused: false, kind: 'load' as const };
+    const lift = { done: cargo.slice(0, 3), queue: cargo.slice(3), epoch: 0, total: cargo.length, paused: false, kind: 'load' as const };
     expect(workingBays({ containers: cargo.slice(0, 3), lift }).sort()).toEqual([...new Set(cargo.slice(0, 3).map((c) => c.bay))].sort());
     expect(workingBays({ containers: cargo, lift: null })).toEqual([]);
   });

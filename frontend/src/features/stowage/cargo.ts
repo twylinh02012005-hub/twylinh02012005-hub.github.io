@@ -11,6 +11,7 @@ import { formatNumber } from '../../utils/math';
 import { stageCargo, stageDischarge } from './crane';
 import { ballastChange, record } from './history';
 import { portName } from './labels';
+import { leaveReplay } from './player';
 import {
   cargoAfterLoading,
   hatchClosed,
@@ -25,6 +26,10 @@ import { dropStaleRefs, sailingBallast, say, type StowageState } from './state';
 function loadContainer(state: StowageState, bay: number, row: number, zone: CargoZone, exactTier?: number, requestedHalf?: BayHalf): void {
   if (state.lift?.kind === 'discharge') {
     say(state, 'Chờ cẩu dỡ xong trước khi xếp hàng mới.');
+    return;
+  }
+  if (state.lift?.viewing) {
+    say(state, 'Đang xem lại lúc xếp. Bấm Tiếp tục hoặc Xếp xong ngay rồi mới xếp thêm.');
     return;
   }
   const planned = cargoAfterLoading(state);
@@ -174,6 +179,7 @@ export const cargoReducers = {
     state.moveSource = null;
   },
   clearCargo(state: StowageState) {
+    leaveReplay(state);
     const aboard = state.containers.length;
     if (!aboard && !state.lift) return;
     const ballast = sailingBallast(state.tankFills);

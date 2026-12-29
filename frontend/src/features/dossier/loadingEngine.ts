@@ -1,15 +1,26 @@
 import type { BufferGeometry } from 'three';
 import type { AppStore } from '../../app/store';
 import { hullClearance } from '../../services/clearance';
+import { GROUPED_RATE } from '../../services/cranePace';
 import { buildHullModel, dossierOf, EMPTY_DOSSIER, floatingPose, plannedOf, type HullModel } from '../../services/loadingDossier';
 import { computeLoadingStability } from '../../services/loadingStability';
 import { StabilityClient } from '../../services/stabilityClient';
 import type { OpsResult, PointCloudData } from '../../types/ship';
-import { afterLift, cargoAfterLoading, type LoadSnapshot, type LoggedOperation } from '../stowage/stowageSlice';
+import { afterLift, cargoAfterLoading, type LoadSnapshot, type LoggedOperation, type StowageState } from '../stowage/stowageSlice';
+import { runOf, runSignature, traceRun } from './runTrack';
 import { setDossier, snapshotOf, type ImpactLogEntry } from './dossierSlice';
 
-/** Nhịp tính lại trong lúc cẩu xếp hoặc dỡ cả loạt (ms). */
-const BULK_MS = 1000;
+/**
+ * Khoảng cách ít nhất giữa hai lần tính (ms) khi hàng tự đổi. Chạy nhanh hoặc đang kéo thanh thì hàng đổi nhiều hơn
+ * trong cùng thời gian nên phải tính dày hơn, để số liệu không tụt lại quá xa.
+ */
+const REFRESH_MS = { bulk: 1000, grouped: 250, viewing: 150 };
+
+function refreshEvery({ lift, speed }: StowageState): number {
+  if (lift?.viewing) return REFRESH_MS.viewing;
+  if (!lift?.bulk || lift.paused) return 0;
+  return speed === GROUPED_RATE ? REFRESH_MS.grouped : REFRESH_MS.bulk;
+}
 
 export interface EngineModel {
   cloud: Pick<PointCloudData, 'positions'>;
@@ -31,7 +42,9 @@ function inputsOf({ stowage, settings, windows }: ReturnType<AppStore['getState'
     knOpen: windows.entities.knTable.open,
     // Cẩu xếp thêm từng container không đổi phương án cuối, nên chỉ tính lại khi có thao tác mới.
     batch: lift?.kind === 'load' && lift.total > 1 ? `${stowage.opCounter}/${lift.total}` : null,
-    bulk: !!lift?.bulk && !lift.paused,
+    refresh: refreshEvery(stowage),
+    // Lượt cẩu trên thanh xem lại. Xong thì thứ tự làm thật có thể khác lúc dự kiến nên xét lại một lần.
+    run: lift ? `${stowage.opCounter}/${lift.total}` : stowage.lastRun,
   };
 }
 type Inputs = ReturnType<typeof inputsOf>;
@@ -53,6 +66,9 @@ export function startLoadingEngine(
   let timer: ReturnType<typeof setTimeout> | undefined;
   let due = Infinity;
   let lastRun = -Infinity;
+  /** Lượt cẩu đang có đường GM, hoặc đang được tính. */
+  let traced = '';
+  let stopTrace = () => {};
   /** Số thứ tự phương án đang xếp, để bỏ kết quả của phương án cũ về muộn. */
   let planId = 0;
   /** Thao tác chưa chốt trạng thái "sau": thao tác mới nhất, và các thao tác vừa thêm từ lần tính trước. */
@@ -123,6 +139,20 @@ export function startLoadingEngine(
     }, 'planned');
   }
 
+  function trace({ table }: HullModel, reshaped: boolean): void {
+    const run = runOf(store.getState().stowage);
+    const signature = run ? runSignature(run) : '';
+    if (signature === traced && !reshaped) return;
+    traced = signature;
+    stopTrace();
+    if (!run) {
+      if (store.getState().dossier.track) store.dispatch(setDossier({ track: null }));
+      return;
+    }
+    stopTrace = traceRun(run, ({ containers, tanks, density }) => computeLoadingStability(table, containers, deckYAt, tanks, density)?.gm ?? null,
+      (track) => { store.dispatch(setDossier({ track })); });
+  }
+
   function fillKnTable({ knOpen, density }: Inputs): void {
     if (store.getState().dossier.knRows.length) store.dispatch(setDossier({ knRows: [] }));
     if (!knOpen) return;
@@ -156,6 +186,7 @@ export function startLoadingEngine(
       if (ops) store.dispatch(setDossier({ clearance: clearanceOf(ops, next.berthDepth) }));
     }
     if (changed('batch') || (next.batch && changed('tanks', 'density'))) plan(hull, next);
+    if (changed('run') || (next.run && changed('tanks', 'density'))) trace(hull, reshaped);
     if (changed('knOpen', 'density')) fillKnTable(next);
   }
 
@@ -166,7 +197,7 @@ export function startLoadingEngine(
     if (!keys.length) return;
     // Cẩu đang làm cả loạt thì gom theo nhịp; thao tác của người dùng thì tính ngay sau khi xử lý xong sự kiện.
     const now = performance.now();
-    const wait = next.bulk && keys.every((key) => key === 'containers') ? Math.max(0, lastRun + BULK_MS - now) : 0;
+    const wait = next.refresh && keys.every((key) => key === 'containers') ? Math.max(0, lastRun + next.refresh - now) : 0;
     if (now + wait >= due) return;
     clearTimeout(timer);
     due = now + wait;
@@ -179,6 +210,7 @@ export function startLoadingEngine(
   return () => {
     unsubscribe();
     clearTimeout(timer);
+    stopTrace();
     client?.dispose();
   };
 }

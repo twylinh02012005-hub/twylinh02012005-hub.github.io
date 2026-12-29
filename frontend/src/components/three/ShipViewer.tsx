@@ -2,12 +2,14 @@ import { Box, FileText, Loader2, Maximize2, Minimize2, Waves, TriangleAlert, Vid
 import { useRef } from 'react';
 import type { Object3D } from 'three';
 import { useAppDispatch, useAppSelector } from '../../app/hooks';
-import { completeCrane, pauseCrane } from '../../features/stowage/stowageSlice';
 import { selectSettings, updateSettings } from '../../features/settings/settingsSlice';
 import { useUi } from '../../hooks/useUi';
 import { toggleWindow } from '../../features/windows/windowsSlice';
+import { usePlayerShown } from '../../hooks/useLiftPlayer';
 import { useShipViewer } from '../../hooks/useShipViewer';
 import type { PointCloudData } from '../../types/ship';
+import { LiftPlayer } from './LiftPlayer';
+
 const views = [
   ['perspective', 'Phối cảnh'], ['top', 'Trên'], ['left', 'Trái'], ['right', 'Phải'],
   ['bow', 'Mũi'], ['stern', 'Lái'], ['underwater', 'Dưới nước'],
@@ -22,22 +24,6 @@ export interface ShipViewerProps {
   error: string | null;
 }
 
-/** Khi phóng to, các nút nổi nằm ở mép trái nên thanh tiến độ lùi vào trong. Tiến độ lượt cẩu, luôn thấy trên khung 3D để có thể kết thúc ngay. */
-function LiftProgress({ maximized }: { maximized: boolean }) {
-  const dispatch = useAppDispatch();
-  const lift = useAppSelector((state) => state.stowage.lift);
-  if (!lift || lift.total < 2) return null;
-  const button = 'pointer-events-auto rounded-md px-2.5 py-1 font-semibold';
-  return (
-    <div role="status" className={(maximized ? 'left-16' : 'left-16 lg:left-3') + ' pointer-events-none absolute top-3 flex max-lg:right-16 max-lg:w-fit max-lg:flex-wrap items-center gap-2 rounded-xl border border-slate-300/60 bg-white/95 px-3 py-2 text-xs text-slate-700 shadow-sm dark:border-white/10 dark:bg-slate-900/95 dark:text-slate-200'}>
-      <span className="tabular-nums">{lift.kind === 'discharge' ? 'Đang dỡ' : 'Đang xếp'} {lift.index}/{lift.total} container</span>
-      <progress className="w-24" max={lift.total} value={lift.index} />
-      <button type="button" className={button + ' bg-slate-500/15'} onClick={() => dispatch(pauseCrane())}>{lift.paused ? 'Tiếp tục' : 'Tạm dừng'}</button>
-      <button type="button" className={button + ' bg-cyan-700 text-white'} onClick={() => dispatch(completeCrane())}>{lift.kind === 'discharge' ? 'Dỡ xong ngay' : 'Xếp xong ngay'}</button>
-    </div>
-  );
-}
-
 export function ShipViewer({ deckYAt, setLifted, ship, cloud, loading, error }: ShipViewerProps) {
   const containerRef = useRef<HTMLDivElement>(null);
   const settings = useAppSelector(selectSettings);
@@ -45,6 +31,7 @@ export function ShipViewer({ deckYAt, setLifted, ship, cloud, loading, error }: 
   const waterlineDraft = useAppSelector((state) => (state.settings.showWaterline ? state.dossier.ops?.draftMid : undefined) ?? state.settings.draft);
   const [viewsOpen, setViewsOpen] = useUi('viewsOpen');
   const [maximized, setMaximized] = useUi('viewerMaximized');
+  const playerShown = usePlayerShown();
 
   const dispatch = useAppDispatch();
   const { setView } = useShipViewer(containerRef, {
@@ -67,7 +54,6 @@ export function ShipViewer({ deckYAt, setLifted, ship, cloud, loading, error }: 
   return (
     <div className="relative h-full min-h-0 w-full overflow-hidden">
       <div ref={containerRef} className="absolute inset-0" />
-      <LiftProgress maximized={maximized} />
 
       <div className="pointer-events-none absolute inset-x-0 top-0 flex flex-col items-end gap-2.5 p-3">
         {!viewsOpen ? (
@@ -121,9 +107,11 @@ export function ShipViewer({ deckYAt, setLifted, ship, cloud, loading, error }: 
       </div>
 
       <div className="pointer-events-none absolute inset-x-0 bottom-0 flex items-end gap-3 p-3 text-[11px] text-slate-400">
-        <span className="rounded-md bg-white/70 px-2 py-1 text-slate-600 backdrop-blur dark:bg-slate-950/45 dark:text-slate-400">
-          Rê chuột để xem ô · Bấm để xếp/dỡ · Kéo để xoay · Cuộn để zoom
-        </span>
+        {playerShown ? <div className="min-w-0 flex-1 pr-7"><LiftPlayer /></div> : (
+          <span className="rounded-md bg-white/70 px-2 py-1 text-slate-600 backdrop-blur dark:bg-slate-950/45 dark:text-slate-400">
+            Rê chuột để xem ô · Bấm để xếp/dỡ · Kéo để xoay · Cuộn để zoom
+          </span>
+        )}
       </div>
 
       <button

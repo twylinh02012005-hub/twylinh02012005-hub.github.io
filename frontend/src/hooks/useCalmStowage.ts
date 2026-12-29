@@ -7,6 +7,8 @@ import type { StowageState } from '../features/stowage/stowageSlice';
 /** Trong lúc cẩu làm cả loạt, bảng đổi cùng lúc với kết quả tính mới; quá thời gian này thì đổi luôn, không chờ nữa. */
 const MAX_WAIT_MS = 2000;
 
+const BY_ITSELF: ReadonlySet<keyof StowageState> = new Set(['containers', 'lift', 'lastRun', 'notice']);
+
 interface Shown { stowage: StowageState; dossier: DossierState }
 
 interface CalmView {
@@ -37,8 +39,8 @@ function createCalmView(store: Pick<AppStore, 'getState' | 'subscribe'>): CalmVi
   store.subscribe(() => {
     const next = read();
     const changed = (Object.keys(next.stowage) as (keyof StowageState)[]).filter((key) => next.stowage[key] !== shown.stowage[key]);
-    // Hàng, lượt cẩu và thông báo tự đổi theo cẩu và đồng hồ; các mục khác chỉ đổi khi người dùng thao tác.
-    if (changed.some((key) => key !== 'containers' && key !== 'lift' && key !== 'notice')) return flush(true);
+    // Những mục này tự đổi theo cẩu và đồng hồ; các mục khác chỉ đổi khi người dùng thao tác.
+    if (changed.some((key) => !BY_ITSELF.has(key))) return flush(true);
     if (next.dossier !== shown.dossier) return flush(false);
     // Thông báo có thành phần riêng đọc thẳng store, không bảng nào cần vẽ lại.
     if (changed.every((key) => key === 'notice')) return;
