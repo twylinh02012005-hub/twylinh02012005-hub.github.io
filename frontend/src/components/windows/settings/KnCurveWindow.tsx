@@ -1,6 +1,6 @@
 import { useCalmDossier } from '../../../hooks/useCalmStowage';
 import { useMemo } from 'react';
-import { cargoGzCurve } from '../../../services/loadingStability';
+import { useGzCurve } from '../../../hooks/useGzCurve';
 import { formatFixed } from '../../../utils/math';
 import { Num } from '../../math/Num';
 import { MathText } from '../../math/MathText';
@@ -15,8 +15,8 @@ export function KnCurveWindow() {
 
   // GZ đã trừ hiệu chỉnh mặt thoáng và độ lệch ngang, cùng đường cong với thẻ Ổn định.
   const { ops, cargoKn } = dossier;
+  const curve = useGzCurve();
   const chart = useMemo(() => {
-    const curve = ops && cargoKn.length ? cargoGzCurve(cargoKn, ops) : null;
     const points = curve ? cargoKn.map((p) => ({ angle: p.angle, kn: p.kn, gz: curve.gz(p.angle) })) : [];
     const maxValue = Math.max(
       2,
@@ -32,7 +32,7 @@ export function KnCurveWindow() {
     const gridValues: number[] = [];
     for (let v = -1; v <= yMax; v += 2) gridValues.push(v);
     return { points, yMax, x, y, toPath, gridValues };
-  }, [ops, cargoKn]);
+  }, [curve, cargoKn]);
 
   if (!ops || chart.points.length === 0) {
     return (

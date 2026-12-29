@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useRef } from 'react';
 import { Box3, type BufferGeometry, type Group, type Material, type Mesh, type Texture } from 'three';
-import { store } from '../app/store';
+import { useAppStore } from '../app/hooks';
 import { hatchClosed, type StowageState } from '../features/stowage/stowageSlice';
 import { buildContainerShip, type ContainerShipAssets } from '../services/containerShip';
 import { buildPointCloud, sampleSurfacePoints } from '../services/pointCloud';
@@ -63,6 +63,7 @@ function buildMeta(assets: ContainerShipAssets): ShipModelMeta {
  * mỗi khi mật độ/seed thay đổi (cho phân tích thuỷ tĩnh và lớp phủ điểm).
  */
 export function useShipPointCloud({ pointCount, seed }: ShipPointCloudParams): ShipSceneState {
+  const store = useAppStore();
   const assetsRef = useRef<ContainerShipAssets | null>(null);
   if (!assetsRef.current) {
     assetsRef.current = buildContainerShip();
@@ -85,7 +86,7 @@ export function useShipPointCloud({ pointCount, seed }: ShipPointCloudParams): S
     };
     sync();
     return store.subscribe(sync);
-  }, [assets]);
+  }, [assets, store]);
 
   useEffect(() => {
     const current = assets;

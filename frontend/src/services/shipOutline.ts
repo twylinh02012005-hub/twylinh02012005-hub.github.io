@@ -1,4 +1,4 @@
-import { FORECASTLE, FOREFOOT } from '../../../services/containerShip';
+import { FORECASTLE, FOREFOOT } from './containerShip';
 
 interface ProfilePoint { z: number; y: number }
 

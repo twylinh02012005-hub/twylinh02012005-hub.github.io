@@ -1,5 +1,6 @@
 import type { CargoContainer, CargoZone, PortId } from '../../services/stowage';
 import type { Booking } from '../../services/autoStow';
+import type { LastOperation, OperationRecord } from '../../services/operations';
 import { STANDARD_BOOKINGS } from '../../services/lessons';
 import { buildScenario, HOME_PORT, type ScenarioId } from '../../services/scenarios';
 import { ballastFraction, CONSUMABLE_FILL, TANKS, type TankLoading } from '../../services/tanks';
@@ -12,21 +13,6 @@ export interface Notice {
 }
 
 export type PlanMode = 'add' | 'remove' | 'move';
-export type OpKind = 'load' | 'discharge' | 'shift' | 'auto' | 'port' | 'lesson' | 'reset';
-
-export interface OperationRecord {
-  id: number;
-  kind: OpKind;
-  label: string;
-}
-
-export interface LastOperation extends OperationRecord {
-  /** Danh sách container ngay trước thao tác (để tính trạng thái "trước"). */
-  prevContainers: CargoContainer[];
-  prevTanks: TankLoading;
-  prevDensity: number;
-}
-
 /** Hàng, két và nước tại một thời điểm. */
 export interface LoadSnapshot {
   containers: CargoContainer[];

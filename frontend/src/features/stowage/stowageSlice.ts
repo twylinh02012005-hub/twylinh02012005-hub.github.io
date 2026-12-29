@@ -109,7 +109,7 @@ export const {
 
 export const selectStowage = (state: RootState): StowageState => state.stowage;
 
-export type { LastOperation, LoadSnapshot, LoggedOperation, Notice, PlanMode, StowageState } from './state';
+export type { LoadSnapshot, LoggedOperation, Notice, PlanMode, StowageState } from './state';
 export {
   afterLift, canStack, cargoAfterLoading, cargoInPlacement, hatchClosed, isContainerAccessible, placementTier, rehandledFor,
 } from './rules';

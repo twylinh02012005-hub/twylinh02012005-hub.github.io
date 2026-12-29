@@ -3,10 +3,10 @@ import { useMemo, useRef } from 'react';
 import { useAppSelector } from '../../../app/hooks';
 import { useCalmDossier, useCalmStowage } from '../../../hooks/useCalmStowage';
 import { selectShip } from '../../../features/ship/shipSlice';
-import { useUi } from '../../../features/ui/uiSlice';
+import { useUi } from '../../../hooks/useUi';
+import { useGzCurve } from '../../../hooks/useGzCurve';
 import { useSafetyAssessment } from '../../../hooks/useSafetyAssessment';
 import { LESSONS } from '../../../services/lessons';
-import { cargoGzCurve } from '../../../services/loadingStability';
 import { buildReport, cargoCsv, REPORT_SECTIONS } from '../../../services/report';
 import { SCENARIOS } from '../../../services/scenarios';
 import { Button, SegmentedControl } from '../../ui';
@@ -16,7 +16,7 @@ const inputClass =
 
 /** Xem trước và xuất báo cáo của trạng thái tải đang có trên tàu. */
 export function ReportWindow() {
-  const { ops, criteria, weather, strength, blind, cargoKn } = useCalmDossier();
+  const { ops, criteria, weather, strength, blind } = useCalmDossier();
   const { containers, lift, density, scenarioId, lessonId } = useCalmStowage();
   const shipName = useAppSelector(selectShip).meta?.name ?? 'SV Feeder 1200';
   const safety = useSafetyAssessment();
@@ -27,6 +27,8 @@ export function ReportWindow() {
   const frame = useRef<HTMLIFrameElement>(null);
   const waiting = lift?.queue.length ?? 0;
 
+  const curve = useGzCurve();
+
   const html = useMemo(() => {
     if (!ops || !safety) return null;
     const base = SCENARIOS.find((s) => s.id === scenarioId)?.title ?? LESSONS.find((l) => l.id === lessonId)?.title;
@@ -34,9 +36,9 @@ export function ReportWindow() {
       shipName, voyage, author, sections, containers, waiting, density, ops, criteria, weather, strength, blind, safety,
       scenario: base ? `dựa trên "${base}"` : 'tự xếp',
       date: new Date(),
-      gz: cargoKn.length ? cargoGzCurve(cargoKn, ops).gz : null,
+      gz: curve?.gz ?? null,
     });
-  }, [shipName, voyage, author, sections, containers, waiting, density, ops, criteria, weather, strength, blind, safety, scenarioId, lessonId, cargoKn]);
+  }, [shipName, voyage, author, sections, containers, waiting, density, ops, criteria, weather, strength, blind, safety, scenarioId, lessonId, curve]);
 
   if (!html) return <p className="text-xs text-slate-500">Đang tính trạng thái tải…</p>;
 

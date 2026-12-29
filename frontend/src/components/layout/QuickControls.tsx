@@ -1,8 +1,10 @@
 import { lazy, type ReactNode } from 'react';
 import { Eye, PictureInPicture2, Search } from 'lucide-react';
-import { useUi, type ControlsTab, type DockTab, type QuickPanelId, type ReadingsTab } from '../../features/ui/uiSlice';
+import { useUi } from '../../hooks/useUi';
+import type { ControlsTab, DockTab, QuickPanelId, ReadingsTab } from '../../features/ui/uiSlice';
 import { LazyBoundary } from '../ui/LazyBoundary';
-import { Controls, Readings } from './Console';
+import { Controls } from './console/Controls';
+import { Readings } from './console/Readings';
 
 const BottomDock = lazy(() => import('../windows/BottomDock').then((m) => ({ default: m.BottomDock })));
 

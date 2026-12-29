@@ -19,8 +19,8 @@ import { computeStrength, referenceLimits } from './longitudinalStrength';
 import { blindDistance } from './visibility';
 import type { CargoContainer } from './stowage';
 import type { TankLoading } from './tanks';
-import type { LastOperation } from '../features/stowage/stowageSlice';
-import type { PlannedLoading } from '../features/dossier/dossierSlice';
+import type { LastOperation } from './operations';
+import type { PlannedLoading } from './safetyAssessment';
 import type {
   HydrostaticRow,
   ImoCriterion,

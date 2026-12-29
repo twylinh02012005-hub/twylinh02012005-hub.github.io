@@ -1,7 +1,7 @@
 import { useCalmDossier, useCalmStowage } from '../../../hooks/useCalmStowage';
-import { useUi } from '../../../features/ui/uiSlice';
+import { useUi } from '../../../hooks/useUi';
 import { useId, useMemo } from 'react';
-import { planCargo, sideCargo, type CargoBox } from './arrangementCargo';
+import { planCargo, sideCargo, type CargoBox } from '../../../services/arrangementCargo';
 import { BULKHEADS, HULL_LINE, hullPaths, INK, SternGear, Superstructure, type Scale } from './shipDrawing';
 import { TankTableWindow } from './TankTableWindow';
 import {
@@ -16,7 +16,7 @@ import {
 } from '../../../services/containerShip';
 import { bayCode } from '../../../services/autoStow';
 import { cargoZ, CONT_40, containerColor, HOLD_TANK_TOP_Y, PORTS, ROW_PITCH, rowCenterX, rowsForBay, TIER_PITCH } from '../../../services/stowage';
-import { workingBays } from '../../ui/ShipProfile';
+import { workingBays } from '../../../services/shipProfile';
 import { formatFixed } from '../../../utils/math';
 import { Num } from '../../math/Num';
 import { MathText } from '../../math/MathText';

@@ -1,5 +1,5 @@
 import { useCalmDossier } from '../../../hooks/useCalmStowage';
-import { useUi } from '../../../features/ui/uiSlice';
+import { useUi } from '../../../hooks/useUi';
 import { currentHydrostaticRow, interpolateHydrostatic } from '../../../services/hydrostaticTable';
 import { formatFixed } from '../../../utils/math';
 import { Katex } from '../../math/Katex';

@@ -1,10 +1,10 @@
 import { detailContainer, labelCargo, carrierName } from '../services/containerFinish';
 import * as THREE from 'three';
-import { store } from '../app/store';
+import type { AppStore } from '../app/store';
 import { canStack, cargoAfterLoading, dischargeContainer, loadAt, setNewWeight, type StowageState } from '../features/stowage/stowageSlice';
 import { BAY_CENTERS, nextContainerId, randomCargoWeight, cargoZ, CONT_40, PORTS, ROWS, ROW_PITCH, containerCenterHeight, rowCenterX, topContainer, type CargoContainer } from '../services/stowage';
 import { positionCode, positionCodeSpaced } from '../services/autoStow';
-import type { ViewerOptions } from './useShipViewer';
+import type { ViewerOptions } from './types';
 
 // Intersect the tops of the stacks in ship coordinates, including trim and heel.
 export function pickStack(ray: THREE.Ray, state: StowageState, deckYAt: ViewerOptions['deckYAt']) {
@@ -50,7 +50,7 @@ export function pickStack(ray: THREE.Ray, state: StowageState, deckYAt: ViewerOp
   return result;
 }
 
-export function attachCargoPicker(canvas:HTMLCanvasElement, camera:THREE.Camera,
+export function attachCargoPicker(canvas:HTMLCanvasElement, camera:THREE.Camera, store:AppStore,
   options:()=>ViewerOptions, redraw:()=>void) {
   const tip = document.createElement('div');
   tip.className='pointer-events-none absolute z-10 rounded-lg bg-slate-950/95 px-3 py-2 text-xs leading-5 text-white shadow-xl ring-1 ring-white/20';

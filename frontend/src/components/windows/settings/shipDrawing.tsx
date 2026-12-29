@@ -1,6 +1,6 @@
 import { BRIDGE, buildDisplayHull, FORECASTLE, PROPELLER_AXIS, PROPELLER_TOP } from '../../../services/containerShip';
 import { HULL_SECTION_POINTS, HULL_STATIONS } from '../../../services/hull';
-import { curveThrough, fairBow, fairDeckEdge, sheerLine, splineAround, type Point } from './fairBow';
+import { curveThrough, fairBow, fairDeckEdge, sheerLine, splineAround, type Point } from '../../../services/shipOutline';
 
 /** Nét vẽ các chi tiết trên thân tàu. */
 export const INK = '#0b2239';

@@ -45,6 +45,9 @@ export interface SafetyInput {
   berthDepth: number;
 }
 
+/** Trạng thái tải khi cẩu xếp xong cả phương án: đủ để đánh giá, trừ phần phụ thuộc cầu bến. */
+export type PlannedLoading = Omit<SafetyInput, 'clearance' | 'berthDepth'>;
+
 export interface SafetyAssessment {
   level: CheckLevel;
   checks: SafetyCheck[];

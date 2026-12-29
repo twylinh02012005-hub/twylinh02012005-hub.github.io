@@ -1,6 +1,7 @@
 import { Outlet } from 'react-router';
 import { useAppSelector } from '../app/hooks';
-import { Controls, Readings } from '../components/layout/Console';
+import { Controls } from '../components/layout/console/Controls';
+import { Readings } from '../components/layout/console/Readings';
 import { QuickPanels } from '../components/layout/QuickControls';
 import { Toolbar } from '../components/layout/Toolbar';
 import { LazyBoundary } from '../components/ui/LazyBoundary';

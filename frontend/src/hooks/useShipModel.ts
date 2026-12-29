@@ -1,6 +1,5 @@
 import { useDeferredValue, useEffect } from 'react';
-import { store } from '../app/store';
-import { useAppDispatch, useAppSelector } from '../app/hooks';
+import { useAppDispatch, useAppSelector, useAppStore } from '../app/hooks';
 import { startLoadingEngine } from '../features/dossier/loadingEngine';
 import { setShipModel } from '../features/ship/shipSlice';
 import { useShipPointCloud, type ShipSceneState } from './useShipPointCloud';
@@ -8,6 +7,7 @@ import { useShipPointCloud, type ShipSceneState } from './useShipPointCloud';
 /** Dựng tàu theo mật độ điểm và seed trong cài đặt, ghi thông tin mô hình vào store và chạy bộ tính trên vỏ tàu đó. */
 export function useShipModel(): ShipSceneState {
   const dispatch = useAppDispatch();
+  const store = useAppStore();
   // Giữ thanh trượt mượt: lấy mẫu lại trên giá trị đã defer.
   const pointCount = useDeferredValue(useAppSelector((state) => state.settings.pointCount));
   const seed = useDeferredValue(useAppSelector((state) => state.settings.samplingSeed));
@@ -20,7 +20,7 @@ export function useShipModel(): ShipSceneState {
 
   useEffect(
     () => (cloud ? startLoadingEngine(store, { cloud, hullGeometry, deckYAt }) : undefined),
-    [cloud, hullGeometry, deckYAt],
+    [store, cloud, hullGeometry, deckYAt],
   );
 
   return model;

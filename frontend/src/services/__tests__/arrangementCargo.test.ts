@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { planCargo, sideCargo } from '../../components/windows/settings/arrangementCargo';
+import { planCargo, sideCargo } from '../arrangementCargo';
 import { buildScenario } from '../scenarios';
 import { planColor, type CargoContainer } from '../stowage';
 

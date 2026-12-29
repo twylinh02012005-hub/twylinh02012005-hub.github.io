@@ -11,7 +11,7 @@ import {
   setSelectedPort,
   type PlanMode,
 } from '../../../features/stowage/stowageSlice';
-import { useUi } from '../../../features/ui/uiSlice';
+import { useUi } from '../../../hooks/useUi';
 import {
   BAY_CENTERS,
   PORTS,

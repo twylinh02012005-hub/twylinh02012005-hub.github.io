@@ -4,7 +4,7 @@ import type { Object3D } from 'three';
 import { useAppDispatch, useAppSelector } from '../../app/hooks';
 import { completeCrane, pauseCrane } from '../../features/stowage/stowageSlice';
 import { selectSettings, updateSettings } from '../../features/settings/settingsSlice';
-import { useUi } from '../../features/ui/uiSlice';
+import { useUi } from '../../hooks/useUi';
 import { toggleWindow } from '../../features/windows/windowsSlice';
 import { useShipViewer } from '../../hooks/useShipViewer';
 import type { PointCloudData } from '../../types/ship';

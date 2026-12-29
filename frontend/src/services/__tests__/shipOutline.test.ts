@@ -1,5 +1,5 @@
 import { expect, test } from 'vitest';
-import { fairDeckEdge, splineAround, type Point } from '../../components/windows/settings/fairBow';
+import { fairDeckEdge, splineAround, type Point } from '../shipOutline';
 import { buildDisplayHull } from '../containerShip';
 import { HULL_SECTION_POINTS, HULL_STATIONS } from '../hull';
 

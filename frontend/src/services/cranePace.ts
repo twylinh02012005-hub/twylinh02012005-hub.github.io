@@ -34,3 +34,7 @@ export function nextToMove(queue: readonly CargoContainer[], { bay, zone, kind, 
   const left = queue.filter((c) => c.bay === bay && c.zone === zone && c !== finishing);
   return left.find((c) => !held.includes(c) && !left.some((other) => goesFirst(other, c, kind)));
 }
+
+/** Thời gian ước tính viết cho người đọc: dưới 90 giây làm tròn 5 giây, còn lại theo phút. */
+export const paceText = (seconds: number): string =>
+  seconds < 90 ? `${Math.max(1, Math.round(seconds / 5) * 5)} giây` : `${Math.round(seconds / 60)} phút`;

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { profileCells, workingBays } from '../../components/ui/ShipProfile';
+import { profileCells, workingBays } from '../shipProfile';
 import { buildScenario } from '../scenarios';
 
 const cargo = buildScenario('good').containers;

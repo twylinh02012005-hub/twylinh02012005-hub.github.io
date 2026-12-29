@@ -13,7 +13,7 @@ import type {
   WeatherResult,
 } from '../../types/ship';
 import type { CargoContainer } from '../../services/stowage';
-import type { SafetyInput } from '../../services/safetyAssessment';
+import type { PlannedLoading } from '../../services/safetyAssessment';
 
 /** Tóm tắt thông số một trạng thái để lưu trong nhật ký thao tác. */
 export interface StateSnapshot {
@@ -35,8 +35,6 @@ export interface ImpactLogEntry {
   before: StateSnapshot;
   after: StateSnapshot;
 }
-
-export type PlannedLoading = Omit<SafetyInput, 'clearance' | 'berthDepth'>;
 
 export interface DossierState {
   /** Hàng đã dùng để tính các kết quả bên dưới; có thể chậm hơn hàng đang có trên tàu một nhịp. */

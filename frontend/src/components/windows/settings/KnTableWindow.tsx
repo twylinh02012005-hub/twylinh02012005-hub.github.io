@@ -1,7 +1,6 @@
 import { useCalmDossier } from '../../../hooks/useCalmStowage';
-import { useMemo } from 'react';
+import { useGzCurve } from '../../../hooks/useGzCurve';
 import { KN_TABLE_ANGLES } from '../../../services/knTable';
-import { cargoGzCurve } from '../../../services/loadingStability';
 import type { KnRow } from '../../../types/ship';
 import { Katex } from '../../math/Katex';
 import { Num } from '../../math/Num';
@@ -10,8 +9,8 @@ import { MathText } from '../../math/MathText';
 const cell = 'whitespace-nowrap px-2 py-1 text-right first:text-left';
 
 export function KnTableWindow() {
-  const { ops, cargoKn, knRows } = useCalmDossier();
-  const curve = useMemo(() => (ops && cargoKn.length ? cargoGzCurve(cargoKn, ops) : null), [ops, cargoKn]);
+  const { ops, knRows } = useCalmDossier();
+  const curve = useGzCurve();
   if (!ops || !curve || knRows.length === 0) return <p className="text-xs text-slate-500 dark:text-slate-400"><MathText>Đang tính bảng KN…</MathText></p>;
 
   const current: KnRow = { displacement: ops.displacement, draft: ops.draftMid, kn: KN_TABLE_ANGLES.map(curve.kn) };

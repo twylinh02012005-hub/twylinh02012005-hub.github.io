@@ -1,6 +1,6 @@
 import { useMemo } from 'react';
 import { useAppSelector } from '../../../app/hooks';
-import { useUi } from '../../../features/ui/uiSlice';
+import { useUi } from '../../../hooks/useUi';
 import { TANKS, tankConditions, soundingTable, totalCapacity, type TankGroup } from '../../../services/tanks';
 import { formatNumber } from '../../../utils/math';
 import { Select } from '../../ui';

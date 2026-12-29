@@ -1,0 +1,55 @@
+import { useAppDispatch } from '../../../app/hooks';
+import * as plan from '../../../features/stowage/stowageSlice';
+import { openWindow } from '../../../features/windows/windowsSlice';
+import { useCalmStowage } from '../../../hooks/useCalmStowage';
+import { useQuickLoad } from '../../../hooks/useQuickLoad';
+import { PORTS, ROUTE } from '../../../services/stowage';
+import { formatNumber } from '../../../utils/math';
+import { MathText } from '../../math/MathText';
+import { Choices } from './Choices';
+
+/** Thẻ Thao tác: chọn kiểu làm hàng, rồi các tùy chọn của kiểu đó. */
+export function OperationControls() {
+  const dispatch = useAppDispatch();
+  const { observing, mode, history } = useCalmStowage();
+  return <>
+    <div className="strip"><button onClick={() => dispatch(plan.undo())} disabled={!history.length} className="disabled:opacity-45" title="Hoàn tác thao tác trước">↶ Hoàn tác</button></div>
+    <Choices value={observing ? 'view' : mode} options={[['add', 'Xếp'], ['remove', 'Dỡ'], ['view', 'Quan sát']]}
+      onChange={(next) => dispatch(next === 'view' ? plan.setCargoOptions({ observing: true }) : plan.setPlanMode(next))} />
+    {observing ? <button onClick={() => dispatch(openWindow('loadingStability'))}>Xem trạng thái tải</button>
+      : mode === 'remove' ? <DischargeOptions /> : <LoadOptions />}
+  </>;
+}
+
+function DischargeOptions() {
+  const dispatch = useAppDispatch();
+  return <>
+    <button onClick={() => dispatch(openWindow('stowagePlan'))}>Chọn ô để dỡ</button>
+    {PORTS.map((p) => <button key={p.id} onClick={() => dispatch(plan.dischargePort(p.id))}>Dỡ tại {p.name}</button>)}
+  </>;
+}
+
+function LoadOptions() {
+  const dispatch = useAppDispatch();
+  const { feet, placement, randomWeight, newWeight, origin, selectedPort, colorBy } = useCalmStowage();
+  const loadOne = useQuickLoad();
+  return <>
+    <label>Kích thước container</label>
+    <Choices value={feet} options={[[20, '20 feet'], [40, '40 feet']]} onChange={(next) => dispatch(plan.setCargoOptions({ feet: next }))} />
+    {feet === 20 && <small>1 TEU · chọn nửa mũi hoặc nửa lái trên sơ đồ bay</small>}
+    <label>Xếp hàng</label>
+    <Choices value={placement} options={[['auto', 'Tự động'], ['hold', 'Hầm'], ['deck', 'Boong']]}
+      onChange={(next) => dispatch(plan.setCargoOptions({ placement: next }))} />
+    <label>Khối lượng <b><MathText>{`${randomWeight ? '4–28' : formatNumber(newWeight, 1)} t`}</MathText></b></label>
+    <input type="range" aria-label="Khối lượng" min="4" max="30" disabled={randomWeight} value={newWeight} onChange={(e) => dispatch(plan.setNewWeight(+e.target.value))} />
+    <span><input type="checkbox" checked={randomWeight} id="randomWeight" onChange={(e) => dispatch(plan.setCargoOptions({ randomWeight: e.target.checked }))} /> <label htmlFor="randomWeight">Ngẫu nhiên mỗi lần xếp</label></span>
+    <label>Cảng xếp<input value={origin} onChange={(e) => dispatch(plan.setCargoOptions({ origin: e.target.value }))} /></label>
+    <label>Cảng dỡ</label>
+    <div className="grid grid-cols-2 gap-1">{PORTS.map((p) => <button key={p.id} aria-pressed={selectedPort === p.id} onClick={() => dispatch(plan.setSelectedPort(p.id))}><i style={{ background: p.color }} />{p.name}</button>)}</div>
+    <label>Màu container theo</label>
+    <Choices value={colorBy} options={[['port', 'Cảng dỡ'], ['weight', 'Khối lượng']]} onChange={(next) => dispatch(plan.setColorBy(next))} />
+    <small>{colorBy === 'weight' ? <MathText>{'Xanh nhạt → đỏ đậm theo w (t).'}</MathText> : `Thứ tự dỡ: ${ROUTE}`}</small>
+    <button className="primary" onClick={loadOne}>+ Xếp một container</button>
+    <button onClick={() => dispatch(openWindow('stowagePlan'))}>Chọn vị trí trên sơ đồ</button>
+  </>;
+}

@@ -2,8 +2,8 @@ import { useCalmDossier } from '../../../hooks/useCalmStowage';
 import clsx from 'clsx';
 import { useAppDispatch } from '../../../app/hooks';
 import { clearImpactLog } from '../../../features/dossier/dossierSlice';
-import { FEEDER_LPP } from '../../../services/shipConstants';
 import type { ImpactResult } from '../../../types/ship';
+import { approximateImpact } from '../../../services/impactEstimate';
 import { isUnstable, UNSTABLE_LABEL } from '../../../services/loadingStability';
 import { formatFixed, formatNumber } from '../../../utils/math';
 import { FormulaStep, SectionTitle } from '../../math/FormulaStep';
@@ -13,32 +13,9 @@ import { Num } from '../../math/Num';
 import { MathText } from '../../math/MathText';
 
 const t = String.raw;
-const L = FEEDER_LPP;
-const DEG = Math.PI / 180;
 
 const th = 'px-1.5 py-1 text-right font-semibold text-slate-600 dark:text-slate-300';
 const td = 'px-1.5 py-0.5 text-right tabular-nums';
-
-/** Kết quả tính gần đúng theo các công thức "xếp/dỡ/di chuyển vật nhỏ" dựa trên trạng thái trước. */
-function approximate(impact: ImpactResult) {
-  const { base: b, after: a, loaded, discharged, shifted } = impact;
-  const wl = loaded.weight;
-  const wd = discharged.weight;
-  const ws = shifted.weight;
-  const dW = wl - wd;
-  const disp = b.displacement + dW;
-  const sink = dW / (100 * b.tpc);
-  const kg = (b.displacement * b.kg + wl * loaded.vcg - wd * discharged.vcg + ws * shifted.dz) / disp;
-  const lcf = b.lcfFromAP;
-  const trimMoment = wl * (lcf - loaded.lcgFromAP) - wd * (lcf - discharged.lcgFromAP) - ws * shifted.dx;
-  const dTrim = trimMoment / (100 * b.mctc);
-  const dTA = sink + (dTrim * lcf) / L;
-  const dTF = sink - (dTrim * (L - lcf)) / L;
-  const gm = a.kmt - kg - a.fsc;
-  const tcg = (b.displacement * b.tcg + wl * loaded.tcg - wd * discharged.tcg + ws * shifted.dy) / disp;
-  const heel = Math.atan(tcg / Math.max(gm, 0.05)) / DEG;
-  return { wl, wd, ws, dW, disp, sink, kg, lcf, trimMoment, dTrim, dTA, dTF, gm, tcg, heel };
-}
 
 /** Câu báo két đổi khối lượng cùng thao tác, vd. khi nạp kịch bản; bỏ qua sai lệch làm tròn. */
 const tankChange = (name: string, delta: number) =>
@@ -115,7 +92,7 @@ export function OperationImpactWindow() {
 
 function ImpactDetail({ impact }: { impact: ImpactResult }) {
   const { before: b, base, after: a, loaded, discharged, shifted } = impact;
-  const ap = approximate(impact);
+  const ap = approximateImpact(impact);
   const small = Math.abs(ap.dW) + ap.ws <= 0.1 * base.displacement;
   const water = [
     tankChange('Nước dằn', a.ballastWeight - b.ballastWeight),

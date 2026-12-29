@@ -1,8 +1,8 @@
 import { useCalmDossier } from '../../../hooks/useCalmStowage';
-import { useMemo, type ReactNode } from 'react';
+import { useGzCurve } from '../../../hooks/useGzCurve';
+import type { ReactNode } from 'react';
 import { FEEDER_BEAM as B, FEEDER_DEPTH, FEEDER_LPP as L } from '../../../services/shipConstants';
 import { firstRoot } from '../../../services/gzCurve';
-import { cargoGzCurve } from '../../../services/loadingStability';
 import type { WeightGroup } from '../../../types/ship';
 import { Katex } from '../../math/Katex';
 import { n, out, p } from '../../math/tex';
@@ -37,8 +37,8 @@ function Step({ index, title, tex, children }: { index: number; title: string; t
 
 /** Tab "Cách tính": từng bước từ trọng lượng đến kết luận, thay số theo trạng thái tải hiện tại. */
 export function CalcStepsWindow() {
-  const { ops, cargoKn, criteria, weather, strength } = useCalmDossier();
-  const curve = useMemo(() => (ops && cargoKn.length ? cargoGzCurve(cargoKn, ops) : null), [ops, cargoKn]);
+  const { ops, criteria, weather, strength } = useCalmDossier();
+  const curve = useGzCurve();
   if (!ops) return <p className="text-xs text-slate-500">Đang tính trạng thái tải…</p>;
 
   const rows = GROUPS.map(([group, label]) => {

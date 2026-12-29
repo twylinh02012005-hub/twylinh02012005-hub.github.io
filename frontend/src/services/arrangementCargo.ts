@@ -1,4 +1,4 @@
-import { occupies, planColor, rowsForTier, type BayHalf, type CargoContainer, type CargoZone } from '../../../services/stowage';
+import { occupies, planColor, rowsForTier, type BayHalf, type CargoContainer, type CargoZone } from './stowage';
 
 /** Một ô hàng trên bản bố trí chung. Bỏ trống `half` khi container 40 ft phủ cả hai nửa bay. */
 export interface CargoBox {

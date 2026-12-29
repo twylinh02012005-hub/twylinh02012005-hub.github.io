@@ -1,7 +1,8 @@
 import { current } from '@reduxjs/toolkit';
 import { formatFixed, formatNumber } from '../../utils/math';
 import { afterLift, cargoAfterLoading } from './rules';
-import { say, type OperationRecord, type OpKind, type StowageState } from './state';
+import type { OperationRecord, OpKind } from '../../services/operations';
+import { say, type StowageState } from './state';
 
 const MAX_LOG = 40;
 const MAX_UNDO = 20;

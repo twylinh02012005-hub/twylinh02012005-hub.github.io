@@ -1,7 +1,7 @@
 import { ShipViewer } from '../components/three/ShipViewer';
 import { ViewerBoundary } from '../components/three/ViewerBoundary';
 import { BottomDock } from '../components/windows/BottomDock';
-import { useUi } from '../features/ui/uiSlice';
+import { useUi } from '../hooks/useUi';
 import { useHatchShortcut } from '../hooks/useHatchShortcut';
 import { useShipModel } from '../hooks/useShipModel';
 

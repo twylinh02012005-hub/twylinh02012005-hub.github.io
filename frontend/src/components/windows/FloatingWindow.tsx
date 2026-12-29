@@ -1,6 +1,5 @@
 import clsx from 'clsx';
 import { Maximize2, Minimize2, PanelRight, X } from 'lucide-react';
-import { useEffect } from 'react';
 import { createPortal } from 'react-dom';
 import { useAppDispatch } from '../../app/hooks';
 import { windowCatalog } from '../../features/windows/windowCatalog';
@@ -11,6 +10,7 @@ import {
   toggleMaximizeWindow,
   type WindowInstance,
 } from '../../features/windows/windowsSlice';
+import { useEscapeKey } from '../../hooks/useEscapeKey';
 import { useWindowDrag } from '../../hooks/useWindowDrag';
 import { LazyBoundary } from '../ui/LazyBoundary';
 import { windowRegistry } from './windowRegistry';
@@ -44,14 +44,7 @@ export function FloatingWindow({ instance }: FloatingWindowProps) {
   const toggleMaximize = () => dispatch(toggleMaximizeWindow(instance.id));
 
   // Esc thoát chế độ toàn màn hình.
-  useEffect(() => {
-    if (!maximized) return;
-    const onKeyDown = (event: KeyboardEvent) => {
-      if (event.key === 'Escape') dispatch(toggleMaximizeWindow(instance.id));
-    };
-    window.addEventListener('keydown', onKeyDown);
-    return () => window.removeEventListener('keydown', onKeyDown);
-  }, [maximized, instance.id, dispatch]);
+  useEscapeKey(maximized, toggleMaximize);
 
   return createPortal(
     <section
