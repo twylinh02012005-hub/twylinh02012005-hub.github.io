@@ -13,7 +13,7 @@ const TONES: Record<StatusTone, [Icon: typeof CircleAlert, colors: string]> = {
 /** Thẻ tóm tắt trạng thái tải. `listed`: các mục đã liệt kê ngay bên dưới thẻ nên không nhắc lại. */
 export function StatusCard({ status: { tone, title, checks, note }, listed = false }: { status: LoadingStatus; listed?: boolean }) {
   const [Icon, colors] = TONES[tone];
-  const line = 'text-[11px] opacity-90';
+  const line = 'text-[12px] opacity-90';
   return (
     <div role="status" className={`flex items-start gap-2 rounded-md px-3 py-2.5 ${colors}`}>
       <Icon className="mt-0.5 size-4 shrink-0" />

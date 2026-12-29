@@ -9,7 +9,7 @@ export function ItemsTable({ items }: { items: OpsResult['items'] }) {
   const sum = sumMoments(items);
   return (
     <div className={`max-h-[320px] ${tableBox}`}>
-      <table className="w-full min-w-[600px] border-collapse text-[11px]">
+      <table className="w-full min-w-[600px] border-collapse text-[12px]">
         <thead className={thead}>
           <tr>
             <th className={thText}>Hạng mục</th>
@@ -27,7 +27,7 @@ export function ItemsTable({ items }: { items: OpsResult['items'] }) {
             <tr key={item.id} className={stripe}>
               <td className={tdText}>
                 <MathText>{item.label}</MathText>
-                {item.count ? <span className="text-slate-400"> ({item.count})</span> : null}
+                {item.count ? <span className="text-slate-500 dark:text-slate-400"> ({item.count})</span> : null}
               </td>
               <td className={td}><Num value={item.weight} digits={1} fixed /></td>
               <td className={td}><Num value={item.lcgFromAP} fixed /></td>

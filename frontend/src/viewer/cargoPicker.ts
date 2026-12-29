@@ -1,15 +1,15 @@
 import { detailContainer, labelCargo, carrierName } from '../services/containerFinish';
 import * as THREE from 'three';
 import type { AppStore } from '../app/store';
-import { canStack, cargoAfterLoading, dischargeContainer, loadAt, setNewWeight, type StowageState } from '../features/stowage/stowageSlice';
+import { addingPicks, canStack, cargoAfterLoading, dischargeContainer, loadAt, pickableCargo, setNewWeight, type StowageState } from '../features/stowage/stowageSlice';
 import { BAY_CENTERS, nextContainerId, randomCargoWeight, cargoZ, CONT_40, PORTS, ROWS, ROW_PITCH, containerCenterHeight, rowCenterX, topContainer, type CargoContainer } from '../services/stowage';
 import { positionCode, positionCodeSpaced } from '../services/autoStow';
 import type { ViewerOptions } from './types';
 
 // Intersect the tops of the stacks in ship coordinates, including trim and heel.
 export function pickStack(ray: THREE.Ray, state: StowageState, deckYAt: ViewerOptions['deckYAt']) {
-  if (ray.direction.y >= -0.0001 || (state.lift && state.mode !== "add") || state.observing || state.mode === 'move') return null;
-  if (state.lift) state = {...state, containers: cargoAfterLoading(state)};
+  if (ray.direction.y >= -0.0001 || (state.lift && state.mode !== 'add' && !addingPicks(state.lift)) || state.observing || state.mode === 'move') return null;
+  if (state.lift) state = {...state, containers: state.mode === 'add' ? cargoAfterLoading(state) : pickableCargo(state)};
   const adding = state.mode === 'add';
   let result: {cargo: CargoContainer; blocked: boolean} | null = null;
   let nearest = Infinity;

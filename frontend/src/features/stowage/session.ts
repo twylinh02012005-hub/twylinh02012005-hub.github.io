@@ -2,11 +2,12 @@ import { isFields, isPlanData, type PlanData } from '../../services/planData';
 import { PORTS } from '../../services/stowage';
 import type { Booking } from '../../services/autoStow';
 import { afterLift, cargoAfterLoading } from './rules';
-import type { StowageState } from './state';
+import type { EmptyBallast, StowageState } from './state';
 
 /** Phần đang làm dở, giữ lại khi tải lại trang. */
 export interface SessionWork extends PlanData {
   berthDepth?: number;
+  emptyBallast?: EmptyBallast;
   scenarioId?: string;
   lessonId?: string | null;
   bookings?: Booking[];
@@ -25,11 +26,12 @@ export function readSession(): SessionWork | null {
   try {
     const parsed: unknown = JSON.parse(sessionStorage.getItem(SESSION_KEY) ?? 'null');
     if (!isPlanData(parsed)) return null;
-    const { berthDepth, scenarioId, lessonId, bookings, cargoSeed } = parsed as PlanData & Record<string, unknown>;
+    const { berthDepth, emptyBallast, scenarioId, lessonId, bookings, cargoSeed } = parsed as PlanData & Record<string, unknown>;
     const { containers, ballastFill, tankFills, density } = parsed;
     return {
       containers, ballastFill, tankFills, density,
       berthDepth: typeof berthDepth === 'number' ? berthDepth : undefined,
+      emptyBallast: emptyBallast === 'sea' || emptyBallast === 'berth' ? emptyBallast : undefined,
       scenarioId: typeof scenarioId === 'string' ? scenarioId : undefined,
       lessonId: typeof lessonId === 'string' ? lessonId : null,
       bookings: Array.isArray(bookings) && bookings.every(isBooking) ? bookings : undefined,
@@ -42,12 +44,12 @@ export function readSession(): SessionWork | null {
 
 export function writeSession(state: StowageState): void {
   if (discarded) return;
-  const { ballastFill, density, berthDepth, scenarioId, lessonId, bookings, cargoSeed } = state;
+  const { ballastFill, density, berthDepth, emptyBallast, scenarioId, lessonId, bookings, cargoSeed } = state;
   // Đang tua lại thì lưu kết quả của cả lượt, không lưu chỗ đang xem.
   const end = state.lift?.viewing ? afterLift(state) : null;
   const tankFills = end && typeof end.tanks === 'object' ? end.tanks : state.tankFills;
   const work: SessionWork = {
-    containers: end?.containers ?? cargoAfterLoading(state), ballastFill, tankFills, density, berthDepth, scenarioId, lessonId, bookings, cargoSeed,
+    containers: end?.containers ?? cargoAfterLoading(state), ballastFill, tankFills, density, berthDepth, emptyBallast, scenarioId, lessonId, bookings, cargoSeed,
   };
   try {
     sessionStorage.setItem(SESSION_KEY, JSON.stringify(work));

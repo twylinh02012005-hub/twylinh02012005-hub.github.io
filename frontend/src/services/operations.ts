@@ -3,6 +3,9 @@ import type { TankLoading } from './tanks';
 
 export type OpKind = 'load' | 'discharge' | 'shift' | 'auto' | 'port' | 'lesson' | 'reset';
 
+/** Loại thao tác ghi trong nhật ký, gồm cả chỉnh nước và hoàn tác. */
+export type LogKind = OpKind | 'ballast' | 'density' | 'undo';
+
 export interface OperationRecord {
   id: number;
   kind: OpKind;

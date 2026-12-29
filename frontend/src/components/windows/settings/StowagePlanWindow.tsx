@@ -1,9 +1,10 @@
 import { useCallback } from 'react';
 import { useAppDispatch, useAppStore } from '../../../app/hooks';
-import { planClick, setFocusedBay, setNewWeight } from '../../../features/stowage/stowageSlice';
+import { pickableCargo, planClick, setFocusedBay, setNewWeight } from '../../../features/stowage/stowageSlice';
 import { useCalmStowage } from '../../../hooks/useCalmStowage';
 import { useUi } from '../../../hooks/useUi';
 import { randomCargoWeight } from '../../../services/stowage';
+import { CraneNote } from '../../cargo/CraneNote';
 import { HatchSwitch } from './stowagePlan/HatchSwitch';
 import { PlanControls } from './stowagePlan/PlanControls';
 import { PlanGrid } from './stowagePlan/PlanGrid';
@@ -40,8 +41,9 @@ export function StowagePlanWindow() {
     <div className="space-y-3">
       <HatchSwitch open={stowage.hatchOpen} />
       <PlanControls mode={stowage.mode} />
-      <p className="text-[11px] text-slate-500 dark:text-slate-400">{planHint(stowage)}</p>
-      <PlanGrid containers={stowage.containers} source={stowage.moveSource} onPick={pick} />
+      <p className="text-[12px] text-slate-600 dark:text-slate-300">{planHint(stowage)}</p>
+      {stowage.mode === 'remove' && <CraneNote />}
+      <PlanGrid containers={pickableCargo(stowage)} source={stowage.moveSource} onPick={pick} />
       <StackSection bay={bay} onPick={showBay} />
       <PortTotals containers={stowage.containers} />
     </div>

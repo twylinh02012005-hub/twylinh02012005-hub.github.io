@@ -23,7 +23,7 @@ const Sample = ({ children }: { children?: ReactNode }) => <>
 export function BayNotes({ bay, view }: { bay: number; view: BayView }) {
   const { issues, onboard, selected, showEmpty, emptyBay, toggleEmpty, pending, loading } = view;
   return (
-    <aside aria-label="Ghi chú sơ đồ bay" className="basis-full space-y-1.5 text-[11.5px] leading-normal text-slate-600 dark:text-slate-300 [@container_(max-height:340px)_and_(min-width:900px)]:max-w-[280px] [@container_(max-height:340px)_and_(min-width:900px)]:flex-1 [@container_(max-height:340px)_and_(min-width:900px)]:basis-[200px]">
+    <aside aria-label="Ghi chú sơ đồ bay" className="basis-full space-y-1.5 text-[12.5px] leading-normal text-slate-600 dark:text-slate-300 [@container_(max-height:340px)_and_(min-width:900px)]:max-w-[280px] [@container_(max-height:340px)_and_(min-width:900px)]:flex-1 [@container_(max-height:340px)_and_(min-width:900px)]:basis-[200px]">
       {issues.length > 0 && <p className="font-semibold text-red-600 dark:text-red-300"><WarnIcon /> {issues.length} vị trí sai quy tắc xếp. <MathText>{issues[0].message}</MathText></p>}
       <p><b>Bay {bayCode(bay)}:</b> {onboard.length} container, <Num value={onboard.reduce((sum, c) => sum + c.weight, 0)} digits={1} unit="t" /></p>
       {selected && <p className="text-cyan-700 dark:text-cyan-300">Đang chọn {positionCodeSpaced(selected)}, {selected.feet ?? 40} ft, <Num value={selected.weight} digits={1} unit="t" /></p>}

@@ -1,11 +1,10 @@
 import { Pause, Play, RotateCcw, SkipBack, SkipForward, StepBack, StepForward, X, type LucideIcon } from 'lucide-react';
-import type { CraneSpeed } from '../../features/stowage/stowageSlice';
 import { useLiftPlayer } from '../../hooks/useLiftPlayer';
+import { CRANE_SPEEDS } from '../../services/cranePace';
 import type { GmTone } from '../../services/liftTimeline';
 import { formatFixed } from '../../utils/math';
 import { MathText } from '../math/MathText';
 
-const SPEEDS: [CraneSpeed, string][] = [[1, '1×'], [4, '4×'], [16, '16×'], [64, '64×']];
 const TONES: Record<GmTone, string> = {
   good: 'bg-emerald-500/70',
   low: 'bg-amber-500',
@@ -64,19 +63,19 @@ export function LiftPlayer() {
         <i aria-hidden className="order-3 h-0 basis-full @2xl:hidden" />
         <p className="order-4 min-w-0 flex-1 tabular-nums @2xl:order-2">
           <span role="status">{state} {done}/{total} container</span>
-          <span className="block text-[11px] text-slate-500 dark:text-slate-400">{place}{left && ` · còn khoảng ${left}`}</span>
+          <span className="block text-[12px] text-slate-600 dark:text-slate-300">{place}{left && ` · còn khoảng ${left}`}</span>
         </p>
         {lowest && (
           <button type="button" title="Tua tới lúc GM thấp nhất" onClick={() => player.seek(lowest.at)}
-            className={`order-5 rounded-md px-2 py-1 text-[11px] hover:bg-cyan-500/15 ${FOCUS}`}>
+            className={`order-5 rounded-md px-2 py-1 text-[12px] hover:bg-cyan-500/15 ${FOCUS}`}>
             <MathText>{`GM thấp nhất ${formatFixed(lowest.gm)} m`}</MathText>
           </button>
         )}
         <div role="group" aria-label="Tốc độ cẩu" className="order-2 ml-auto flex rounded-lg bg-slate-500/10 p-0.5 @2xl:order-6 @2xl:ml-0">
-          {SPEEDS.map(([value, label]) => (
+          {CRANE_SPEEDS.map((value) => (
             <button key={value} type="button" aria-pressed={speed === value} onClick={() => player.setSpeed(value)}
               className={`rounded-md px-1.5 py-1 font-medium @2xl:px-2 tabular-nums hover:bg-cyan-500/15 aria-pressed:bg-cyan-700 aria-pressed:text-white ${FOCUS}`}>
-              {label}
+              {value}×
             </button>
           ))}
         </div>

@@ -20,7 +20,7 @@ export function WeatherSummary({ weather: w }: { weather: WeatherResult }) {
         <h3 className="text-xs font-semibold text-slate-700 dark:text-slate-200">Tiêu chuẩn thời tiết theo {WEATHER_STANDARD}</h3>
         <PassBadge pass={w.pass} />
       </div>
-      <dl className="mt-2 grid gap-x-4 gap-y-1 text-[11px] tabular-nums text-slate-600 @min-[420px]:grid-cols-2 dark:text-slate-300">
+      <dl className="mt-2 grid gap-x-4 gap-y-1 text-[12px] tabular-nums text-slate-600 @min-[420px]:grid-cols-2 dark:text-slate-300">
         {rows.map(([label, value, digits, unit, limit]) => (
           <div key={label} className="flex justify-between gap-2">
             <dt><MathText>{label}</MathText></dt>
@@ -28,7 +28,7 @@ export function WeatherSummary({ weather: w }: { weather: WeatherResult }) {
           </div>
         ))}
       </dl>
-      <p className="mt-2 text-[11px] leading-relaxed text-slate-500 dark:text-slate-400">
+      <p className="mt-2 text-[12px] leading-relaxed text-slate-600 dark:text-slate-300">
         <MathText>{'φ₀: góc nghiêng dưới gió ổn định lw1; $\\varphi_1 = 109\\,k\\,X_1 X_2\\sqrt{r\\,S}$, làm tròn đến độ. Diện tích hứng gió gồm mạn khô, nắp hầm, chồng container trên boong, thượng tầng và vật nhỏ ($P$ = 504 Pa). Đạt khi b ≥ a và φ₀ không vượt giới hạn. Xem chi tiết trong “Bảng tính ổn định”.'}</MathText>
       </p>
     </section>

@@ -50,7 +50,7 @@ export function BaySection({ bay, half, view, labels, compact, large }: BaySecti
       <svg viewBox={`0 0 ${VIEW_W} ${viewH.toFixed(0)}`} preserveAspectRatio="xMinYMin meet"
         // Thu theo chiều cao bảng để boong, hầm và tổng tải luôn hiện trọn, không phải cuộn.
         style={compact ? undefined : { maxHeight: SVG_H }}
-        className="block w-full text-slate-500 dark:text-slate-400" aria-label={'Bay ' + code}>
+        className="block w-full text-slate-600 dark:text-slate-300" aria-label={'Bay ' + code}>
         <defs><clipPath id={clipId}><polygon points={outline} /><rect x={hatch.x} y={0} width={hatch.width} height={hatch.height} /></clipPath></defs>
         <polygon points={shape} className="fill-slate-100 dark:fill-slate-800/60" stroke="currentColor" strokeWidth="1.2" strokeLinejoin="round" />
         {/* Nắp hầm: nét liền khi đóng, nét đứt khi mở */}

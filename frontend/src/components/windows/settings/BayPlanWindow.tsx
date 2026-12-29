@@ -36,7 +36,7 @@ export function BayPlanWindow() {
   return (
     <div className="space-y-3">
       <BayPlanControls />
-      <p className="text-[11px] text-slate-500 dark:text-slate-400"><MathText>{bayHint(click, selected)}</MathText></p>
+      <p className="text-[12px] text-slate-600 dark:text-slate-300"><MathText>{bayHint(click, selected)}</MathText></p>
 
       <div className="flex flex-wrap items-center gap-1.5">
         <Button variant="outline" size="sm" active={focus === 'all'} onClick={() => setFocus('all')}>Tất cả bay</Button>
@@ -55,7 +55,7 @@ export function BayPlanWindow() {
         <SelectedCargo item={selected} accessible={isContainerAccessible(stowage, selected)} moving={click === 'move'} onMove={() => setClick('move')} />
       )}
 
-      <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-[11px] text-slate-500 dark:text-slate-400">
+      <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-[12px] text-slate-600 dark:text-slate-300">
         {PORTS.map((port) => <span key={port.id} className="inline-flex items-center gap-1.5"><PortDot color={port.color} />{port.name}</span>)}
         <span className="ml-auto">Mã vị trí BBRRTT (ISO 9711): BB bay · RR hàng · TT tầng. Nhìn từ lái về mũi.</span>
       </div>

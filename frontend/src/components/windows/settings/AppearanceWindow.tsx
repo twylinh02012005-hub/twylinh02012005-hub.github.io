@@ -49,7 +49,7 @@ export function AppearanceWindow() {
       <div className="flex items-center justify-between gap-3 rounded-lg border border-slate-200 px-3 py-2.5 dark:border-white/10">
         <div>
           <p className="text-xs font-medium text-slate-700 dark:text-slate-200">Tự xoay mô hình</p>
-          <p className="text-[11px] text-slate-500 dark:text-slate-400">
+          <p className="text-[12px] text-slate-600 dark:text-slate-300">
             Chỉ bật vòng lặp khi cần thiết.
           </p>
         </div>

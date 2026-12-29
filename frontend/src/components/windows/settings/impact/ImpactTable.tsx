@@ -29,7 +29,7 @@ export function ImpactTable({ impact: { before: b, after: a } }: { impact: Impac
   ];
 
   return (
-    <div className={tableBox}><table className="w-full min-w-[440px] border-collapse text-[11px]">
+    <div className={tableBox}><table className="w-full min-w-[440px] border-collapse text-[12px]">
       <thead className="bg-slate-100 dark:bg-slate-800">
         <tr>
           <th className={thText}>Thông số</th>
@@ -50,7 +50,7 @@ export function ImpactTable({ impact: { before: b, after: a } }: { impact: Impac
               <td className={clsx(td, 'font-semibold', Math.abs(delta) >= 0.5 * 10 ** -digits && (delta > 0 ? 'text-sky-700 dark:text-sky-400' : 'text-orange-700 dark:text-orange-400'))}>
                 <Num value={delta} digits={digits} signed fixed />
               </td>
-              <td className="px-1.5 py-0.5 text-slate-400"><MathText>{note}</MathText></td>
+              <td className="px-1.5 py-0.5 text-slate-500 dark:text-slate-400"><MathText>{note}</MathText></td>
             </tr>
           );
         })}

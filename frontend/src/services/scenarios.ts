@@ -6,6 +6,9 @@ import { TANKS, totalCapacity } from './tanks';
 /** Cảng xếp hàng của mô hình. Hàng có cảng xếp khác là hàng quá cảnh, đã nằm trên tàu khi cập cầu. */
 export const HOME_PORT = 'Cát Lái';
 
+/** Cảng xếp chọn được, đều nằm trước Đà Nẵng trên tuyến nên hợp với mọi cảng dỡ. */
+export const LOAD_PORTS = [HOME_PORT, 'Hiệp Phước', 'Cái Mép', 'Quy Nhơn', 'Singapore', 'Port Klang', 'Laem Chabang', 'Sihanoukville'] as const;
+
 export interface ScenarioInfo {
   id: string;
   title: string;
@@ -16,22 +19,22 @@ export interface ScenarioInfo {
 
 /** Phương án xếp dỡ hoàn chỉnh (sơ đồ bay và mức két). Phương án sai có `wrong` và tên bắt đầu bằng "Sai:". */
 export const SCENARIOS = [
-  {id:'ballast', title:'Tàu chạy dằn, chưa có hàng', goal:'Bắt đầu với tàu rỗng. Theo dõi mớn mũi, mớn lái và GM khi thêm lô hàng đầu tiên.'},
-  {id:'good', title:'Xếp cân bằng theo cảng dỡ', goal:'Hai mạn có tải bằng nhau, hàng boong thấp dần về mũi. Dùng phương án này làm mốc so sánh.'},
-  {id:'deadweight', title:'Điều kiện tải giới hạn theo trọng tải', goal:'Hàng nặng, trung bình 18 t/TEU. Nhiều chồng trong hầm chạm giới hạn tải khi tàu mới dùng khoảng hai phần ba chỗ. Tàu không cần nước dằn; theo dõi GM và mômen uốn.'},
-  {id:'cubic', title:'Điều kiện tải giới hạn theo dung tích', goal:'Hàng nhẹ và container rỗng, trung bình 5 t/TEU. Hàng boong chạm giới hạn tầm nhìn khi mớn còn thấp, nên két đáy và két mạn được bơm đầy để đủ mớn.'},
-  {id:'partial', title:'Điều kiện tải một phần', goal:'Tàu chở ba tầng hầm và một tầng boong hàng nhẹ, còn nhiều chỗ trống. Bốn két đáy bơm đầy để giữ mớn và độ chúi.'},
-  {id:'nearfull', title:'Điều kiện gần toàn tải', goal:'Hầm kín, hàng boong cao gần tới giới hạn tầm nhìn, mớn khoảng 8 m so với mớn thiết kế 8,6 m. Theo dõi GM, tầm nhìn và mômen uốn.'},
-  {id:'multiport', title:'Điều kiện khai thác đa cảng', goal:'Tàu tới Cát Lái đã có hàng quá cảnh đi Hồng Kông ở đáy hầm. Cẩu xếp thêm hàng Hải Phòng và Đà Nẵng lên trên, sau đó dỡ lần lượt ba cảng mà không phải đảo chuyển.'},
-  {id:'topheavy', title:'Sai: Trọng tâm quá cao, GM âm', goal:'Hàng nặng nằm trên boong, hàng nhẹ nằm trong hầm. So sánh KG và GM với phương án cân bằng.',
+  {id:'ballast', title:'Tàu không hàng, chạy dằn', goal:'Bắt đầu với tàu rỗng. Theo dõi mớn mũi, mớn lái và GM khi thêm lô hàng đầu tiên.'},
+  {id:'good', title:'Phương án chuẩn, cân bằng theo cảng dỡ', goal:'Hai mạn có tải bằng nhau, hàng boong thấp dần về mũi. Dùng phương án này làm mốc so sánh.'},
+  {id:'deadweight', title:'Hàng nặng, đủ tải khi còn chỗ trống', goal:'Hàng nặng, trung bình 18 t/TEU. Nhiều chồng trong hầm chạm giới hạn tải khi tàu mới dùng khoảng hai phần ba chỗ. Tàu không cần nước dằn; theo dõi GM và mômen uốn.'},
+  {id:'cubic', title:'Hàng nhẹ, hết chỗ khi chưa đủ tải', goal:'Hàng nhẹ và container rỗng, trung bình 5 t/TEU. Hàng boong chạm giới hạn tầm nhìn khi mớn còn thấp, nên két đáy và két mạn được bơm đầy để đủ mớn.'},
+  {id:'partial', title:'Chở vơi, còn nhiều chỗ trống', goal:'Tàu chở ba tầng hầm và một tầng boong hàng nhẹ, còn nhiều chỗ trống. Bốn két đáy bơm đầy để giữ mớn và độ chúi.'},
+  {id:'nearfull', title:'Gần đầy tải', goal:'Hầm kín, hàng boong cao gần tới giới hạn tầm nhìn, mớn khoảng 8 m so với mớn thiết kế 8,6 m. Theo dõi GM, tầm nhìn và mômen uốn.'},
+  {id:'multiport', title:'Ghé nhiều cảng, có hàng quá cảnh', goal:'Tàu tới Cát Lái đã có hàng quá cảnh đi Hồng Kông ở đáy hầm. Cẩu xếp thêm hàng Hải Phòng và Đà Nẵng lên trên, sau đó dỡ lần lượt ba cảng mà không phải đảo chuyển.'},
+  {id:'topheavy', title:'Sai: Hàng nặng trên boong, GM âm', goal:'Hàng nặng nằm trên boong, hàng nhẹ nằm trong hầm. So sánh KG và GM với phương án cân bằng.',
     wrong:'GM âm nên tàu mất ổn định, không đạt tiêu chí IMO 2.2 và thời tiết QCVN 21. Chuyển hàng nặng từ boong xuống hầm.'},
-  {id:'list', title:'Sai: Lệch tải ngang, tàu nghiêng mạn phải', goal:'Khối lượng xếp đúng tầng nhưng boong mạn phải cao hơn mạn trái một tầng. Theo dõi TCG và góc nghiêng khi chuyển hàng sang mạn trái.',
+  {id:'list', title:'Sai: Hàng lệch mạn, tàu nghiêng phải', goal:'Khối lượng xếp đúng tầng nhưng boong mạn phải cao hơn mạn trái một tầng. Theo dõi TCG và góc nghiêng khi chuyển hàng sang mạn trái.',
     wrong:'Tàu nghiêng về mạn phải quá 3°, dù vẫn đạt tiêu chí IMO 2.2 và thời tiết QCVN 21. Chia đều hàng boong cho hai mạn.'},
-  {id:'head', title:'Sai: Lệch tải dọc, tàu chúi mũi', goal:'Hàng và nước dằn dồn về phía mũi, bay sát lái để trống. So sánh mớn mũi, mớn lái khi rút két mũi và khi chuyển hàng về lái.',
+  {id:'head', title:'Sai: Hàng dồn về mũi, tàu chúi mũi', goal:'Hàng và nước dằn dồn về phía mũi, bay sát lái để trống. So sánh mớn mũi, mớn lái khi rút két mũi và khi chuyển hàng về lái.',
     wrong:'Tàu chúi mũi, mớn mũi vượt mớn thiết kế và chân vịt chưa ngập hết, dù GM vẫn đủ. Rút két mũi và chuyển hàng về các bay phía lái.'},
-  {id:'hog', title:'Sai: Mômen uốn vồng vượt giới hạn', goal:'Hàng và nước dằn dồn về hai đầu tàu, giữa tàu trống. Xem phân bố tải trong tab Sức bền dọc.',
+  {id:'hog', title:'Sai: Hàng dồn hai đầu, thân tàu uốn vồng', goal:'Hàng và nước dằn dồn về hai đầu tàu, giữa tàu trống. Xem phân bố tải trong tab Sức bền dọc.',
     wrong:'Mômen vồng vượt giới hạn tham chiếu, dù tàu vẫn đạt mọi mục ổn định. Rút két mũi, két lái và xếp hàng vào các bay giữa tàu.'},
-  {id:'vis', title:'Sai: Hàng boong che tầm nhìn buồng lái', goal:'Hàng boong nhẹ nhưng xếp cao tới năm tầng. Theo dõi vùng khuất trước mũi khi hạ dần số tầng.',
+  {id:'vis', title:'Sai: Hàng boong cao, che tầm nhìn buồng lái', goal:'Hàng boong nhẹ nhưng xếp cao tới năm tầng. Theo dõi vùng khuất trước mũi khi hạ dần số tầng.',
     wrong:'Hàng boong che hết mặt biển trước mũi, dù tàu vẫn đạt mọi mục ổn định. Hạ thấp các chồng trên boong, nhất là ở các bay phía mũi.'},
   {id:'fsm', title:'Sai: Két dằn lưng chừng, mặt thoáng lớn', goal:'Két đáy, két đỉnh mạn, két mũi và két lái đều chỉ đầy một nửa. So sánh hiệu chỉnh mặt thoáng FSC và GM khi bơm đầy bốn két đáy.',
     wrong:'Mặt thoáng trong các két lưng chừng làm GM còn dưới 0,15 m, không đạt tiêu chí IMO 2.2. Bơm đầy bốn két đáy, bơm cạn các két dằn còn lại.'},

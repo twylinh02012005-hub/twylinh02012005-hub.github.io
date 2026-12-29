@@ -7,7 +7,7 @@ export const INK = '#0b2239';
 /** Vách ngang kín nước: trước phòng máy, giữa các hầm và vách chống va (z, m từ giữa tàu). */
 export const BULKHEADS = [-45.7, -18.9, 7.9, 34.7, 61.5];
 /** Đường bao thân tàu, vẽ sau cùng để nét không bị két hay hàng che. */
-export const HULL_LINE = { fill: 'none', className: 'stroke-[#0b2239] dark:stroke-slate-300', strokeWidth: 2.2, strokeLinejoin: 'round', pointerEvents: 'none' } as const;
+export const HULL_LINE = { fill: 'none', className: 'stroke-[#0b2239] dark:stroke-slate-300', strokeWidth: 2.4, strokeLinejoin: 'round', vectorEffect: 'non-scaling-stroke', pointerEvents: 'none' } as const;
 
 /** Tỷ lệ của bản vẽ: đổi vị trí dọc `z`, cao độ và khoảng cách từ tim tàu (m) sang px. */
 export interface Scale {
@@ -41,6 +41,12 @@ function hullLines(): HullLines {
   return lines;
 }
 
+/** Góc lái ở mặt bằng lượn tròn chừng này (m). */
+const QUARTER = 1.8;
+/** Bề dày be chắn sóng vẽ trên mặt bằng, và con trạch thấp hơn mép boong (m). */
+const BULWARK = 0.5;
+const STRAKE_DROP = 0.9;
+
 /** Đường bao trơn của thân tàu ở hình chiếu đứng và mặt bằng, dạng thuộc tính `d` của SVG. */
 export function hullPaths({ x, h, w }: Scale) {
   const { deck, keel, deckAt } = hullLines();
@@ -53,10 +59,22 @@ export function hullPaths({ x, h, w }: Scale) {
   const rail = sheer.slice(step).map(side);
   const bottom = fairBow(keel, deck[deck.length - 1]).slice(0, -1).reverse().map(side);
   const edge = fairDeckEdge(deck);
-  const plan = [...edge.map(([z, half]): Point => [x(z), w(-half)]), ...[...edge].reverse().map(([z, half]): Point => [x(z), w(half)])];
+  const around = (inset: number) => {
+    const z0 = edge[0][0] + inset;
+    const half = edge[0][1] - inset;
+    const tip = edge[edge.length - 1][0] - 1.6 * inset;
+    const starboard: Point[] = [[z0, half - QUARTER], [z0, half], ...edge.slice(1).map(([z, y]): Point => [Math.min(z, tip), Math.max(y - inset, 0.3)])];
+    const points = [...starboard.map(([z, y]): Point => [x(z), w(-y)]), ...[...starboard].reverse().map(([z, y]): Point => [x(z), w(y)])];
+    return `M${at(points[0])}${splineAround(points).map(([, control, to]) => `Q${at(control)} ${at(to)}`).join('')}Z`;
+  };
+  const strake = sheer.slice(0, step).map(({ z, y }) => side({ z, y: y - STRAKE_DROP }));
   return {
     profile: `M${at(main[0])}${curveThrough(main)}L${at(rail[0])}${curveThrough(rail)}L${at(bottom[0])}${curveThrough(bottom)}Z`,
-    plan: `M${at(plan[0])}${splineAround(plan).map(([, control, to]) => `Q${at(control)} ${at(to)}`).join('')}Z`,
+    /** Con trạch chạy dọc dưới mép boong. */
+    strake: `M${at(strake[0])}${curveThrough(strake)}`,
+    plan: around(0),
+    /** Mặt trong be chắn sóng. */
+    bulwark: around(BULWARK),
     deckAt,
   };
 }

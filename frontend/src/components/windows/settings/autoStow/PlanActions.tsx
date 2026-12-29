@@ -15,16 +15,16 @@ export function PlanActions({ bookings }: { bookings: Booking[] }) {
   return (
     <section>
       <SectionTitle>2. Lập sơ đồ bay</SectionTitle>
-      <p className="text-[11px] leading-relaxed text-slate-500 dark:text-slate-400">
+      <p className="text-[12px] leading-relaxed text-slate-600 dark:text-slate-300">
         Phần mềm tự chọn ô cho từng container và lập sơ đồ bay cân bằng ngang, dọc.
       </p>
       {placement !== 'auto' && (
-        <p className="mt-1 text-[11px] font-medium text-amber-700 dark:text-amber-300">
+        <p className="mt-1 text-[12px] font-medium text-amber-700 dark:text-amber-300">
           Đang chọn chỉ xếp {placement === 'hold' ? 'vào hầm' : 'lên boong'} (mục Xếp hàng trong bảng Thao tác). Chọn Tự động để xếp cả hai.
         </p>
       )}
       {reversed.length > 0 && (
-        <p role="alert" className="mt-1 text-[11px] font-medium text-rose-700 dark:text-rose-300">
+        <p role="alert" className="mt-1 text-[12px] font-medium text-rose-700 dark:text-rose-300">
           Khối lượng nhỏ nhất đang lớn hơn lớn nhất ở hàng đi {reversed.join(', ')}. Sửa lại để xếp được.
         </p>
       )}

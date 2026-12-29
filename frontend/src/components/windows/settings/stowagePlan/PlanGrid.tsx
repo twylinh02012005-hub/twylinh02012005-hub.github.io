@@ -43,7 +43,7 @@ export function PlanGrid({ containers, source, onPick }: {
   const stacks = useMemo(() => planStacks(containers), [containers]);
   return (
     <div className="overflow-x-auto">
-      <svg viewBox={`0 0 ${VIEW_W} ${VIEW_H}`} className="block w-full min-w-[560px]" role="img" aria-label="Sơ đồ xếp dỡ theo cảng">
+      <svg viewBox={`0 0 ${VIEW_W} ${VIEW_H}`} className="block w-full min-w-[500px]" role="img" aria-label="Sơ đồ xếp dỡ theo cảng">
         {stacks.map((stack) => (
           <PlanCell key={`${stack.bay}:${stack.row}`} stack={stack} source={source?.bay === stack.bay && source.row === stack.row} onPick={onPick} />
         ))}

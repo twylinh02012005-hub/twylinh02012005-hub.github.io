@@ -28,9 +28,9 @@ export function FormulaStep({ index, title, formula, substitution, note, tone = 
         tone === 'default' && 'border-slate-200 dark:border-white/10',
       )}
     >
-      <div className="flex items-baseline gap-2 text-[11px] font-semibold text-slate-700 dark:text-slate-200">
+      <div className="flex items-baseline gap-2 text-[12px] font-semibold text-slate-700 dark:text-slate-200">
         {index !== undefined && (
-          <span className="rounded bg-slate-900/5 px-1.5 py-0.5 tabular-nums text-[10px] text-slate-500 dark:bg-white/10 dark:text-slate-400">
+          <span className="rounded bg-slate-900/5 px-1.5 py-0.5 tabular-nums text-[11.5px] text-slate-500 dark:bg-white/10 dark:text-slate-400">
             {index}
           </span>
         )}
@@ -40,7 +40,7 @@ export function FormulaStep({ index, title, formula, substitution, note, tone = 
       {subs.map((tex, i) => (
         <Katex key={i} tex={tex} block className="text-[12.5px] text-slate-600 dark:text-slate-300" />
       ))}
-      {note && <p className="mt-0.5 text-[10.5px] leading-relaxed text-slate-500 dark:text-slate-400"><MathText>{note}</MathText></p>}
+      {note && <p className="mt-0.5 text-[12px] leading-relaxed text-slate-600 dark:text-slate-300"><MathText>{note}</MathText></p>}
     </div>
   );
 }
@@ -49,7 +49,7 @@ export function PassBadge({ pass, labels = ['Đạt', 'Không đạt'] }: { pass
   return (
     <span
       className={clsx(
-        'inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-[10px] font-semibold',
+        'inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-[11.5px] font-semibold',
         pass
           ? 'bg-emerald-500/10 text-emerald-700 dark:text-emerald-400'
           : 'bg-rose-500/10 text-rose-700 dark:text-rose-400',

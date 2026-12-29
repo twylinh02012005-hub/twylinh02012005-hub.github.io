@@ -12,7 +12,7 @@ export function HydroTableInterpWindow() {
   const { rows, ops } = useCalmDossier();
   const [chosen, setChosen] = useUi('interpDraft');
   const table = ops && interpolateHydrostatic(rows, chosen ?? ops.draftMid);
-  if (!ops || !table) return <p className="text-xs text-slate-500 dark:text-slate-400">Chưa có dữ liệu thủy tĩnh.</p>;
+  if (!ops || !table) return <p className="text-xs text-slate-600 dark:text-slate-300">Chưa có dữ liệu thủy tĩnh.</p>;
 
   // Chưa chọn mớn khác thì dùng thẳng kết quả của trạng thái tải, trùng với bảng thông số bên phải.
   const row = chosen === null ? { ...table, ...currentHydrostaticRow(ops) } : table;
@@ -29,7 +29,7 @@ export function HydroTableInterpWindow() {
 
   return (
     <div className="space-y-3">
-      <p className="text-[11px] leading-relaxed text-slate-500 dark:text-slate-400">
+      <p className="text-[12px] leading-relaxed text-slate-600 dark:text-slate-300">
         <MathText>Bảng thủy tĩnh của tàu đang mô phỏng, ρ</MathText> <Num value={ops.density} digits={3} unit="t/m³" fixed />. Dòng tô xanh là mớn đang tra; mặc định là mớn hiện tại của tàu.
       </p>
       <HydroRowsTable rows={rows} current={row} maxHeight="max-h-[260px]" follow={chosen} />
@@ -47,10 +47,10 @@ export function HydroTableInterpWindow() {
         <Button size="sm" variant="outline" disabled={chosen === null} onClick={() => setChosen(null)}>
           <MathText>{`Về mớn hiện tại (${formatFixed(ops.draftMid, 2)} m)`}</MathText>
         </Button>
-        <dl className="grid grid-cols-2 gap-2 text-[11px] tabular-nums">
+        <dl className="grid grid-cols-2 gap-2 text-[12px] tabular-nums">
           {results.map(([label, value]) => (
             <div key={label} className="rounded-lg bg-slate-900/5 px-2.5 py-1.5 dark:bg-white/[0.03]">
-              <dt className="text-slate-500 dark:text-slate-400"><MathText>{label}</MathText></dt>
+              <dt className="text-slate-600 dark:text-slate-300"><MathText>{label}</MathText></dt>
               <dd className="text-xs font-semibold text-slate-800 dark:text-slate-100"><MathText>{value}</MathText></dd>
             </div>
           ))}

@@ -172,10 +172,10 @@ describe('bộ tính trạng thái tải', () => {
     };
     afterEach(() => { dispatch(clearCargo()); vi.advanceTimersByTime(200); });
 
-    it('chạy 64× hoặc đang kéo thì tính dày hơn, nhưng không tính mỗi khung hình', () => {
+    it('chạy 20× hoặc đang kéo thì tính dày hơn, nhưng không tính mỗi khung hình', () => {
       start();
       expect(pace(() => dispatch(landNext(1)))).toBeGreaterThan(800);
-      dispatch(setCraneSpeed(64));
+      dispatch(setCraneSpeed(20));
       const grouped = pace(() => dispatch(landNext(1)));
       let n = 100;
       const dragging = pace(() => dispatch(seekCrane(n += 3)));

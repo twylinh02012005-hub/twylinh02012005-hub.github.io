@@ -2,7 +2,7 @@ import { useId } from 'react';
 import { cargoZ, CONT_40, containerCenterHeight, planColor, type CargoContainer, type CargoZone } from '../../../../services/stowage';
 import type { TankSpec } from '../../../../services/tanks';
 import { BULKHEADS, HULL_LINE } from '../drawing/shipDrawing';
-import { Block, SternGear, Superstructure } from '../drawing/ShipParts';
+import { AftRail, Block, HullTrim, StationScale, SternGear, Superstructure } from '../drawing/ShipParts';
 import { ap, HULL_CLASS, outline, PLAN_CENTER, PLAN_H, PROFILE_H, px, py, SCALE, SX, SY, VIEW_W } from './layout';
 import { TankShape } from './TankShape';
 
@@ -36,18 +36,21 @@ export function TankProfile({ tanks, fills, selected, onSelect, cargo, colorBy }
       <defs><clipPath id={clip}><path d={hull.profile} /></clipPath></defs>
       <SternGear scale={SCALE} />
       <Superstructure scale={SCALE} />
-      <path d={hull.profile} className={HULL_CLASS} strokeWidth="2.2" strokeLinejoin="round" />
+      <AftRail scale={SCALE} />
+      <path d={hull.profile} className={HULL_CLASS} strokeWidth="2.4" strokeLinejoin="round" />
       {/* Thành miệng hầm và nắp hầm: tầng hàng trên cùng trong hầm nằm lọt trong thành này */}
       {HATCHES.map((z) => <Block key={z} scale={SCALE} z={[z - COAMING.half, z + COAMING.half]} y={[hull.deckAt(z), hull.deckAt(z) + COAMING.top]} fill="#cbd6e1" line={false} />)}
       <Boxes cargo={cargo} zone="hold" colorBy={colorBy} />
       {HATCHES.map((z) => <Block key={z} scale={SCALE} z={[z - COAMING.half, z + COAMING.half]} y={[hull.deckAt(z) + COAMING.top, hull.deckAt(z) + COAMING.cover]} fill="#335e78" line={false} />)}
       <Boxes cargo={cargo} zone="deck" colorBy={colorBy} />
       {BULKHEADS.map((z) => <line key={z} x1={px(z)} x2={px(z)} y1={py(0)} y2={py(hull.deckAt(z))} className="stroke-[#0b2239] dark:stroke-slate-300" strokeWidth="1.3" />)}
-      <text textAnchor="middle" fontSize="7" fontWeight="700" className="fill-slate-600 dark:fill-slate-200">
+      <text textAnchor="middle" fontSize="8" fontWeight="700" className="fill-slate-600 dark:fill-slate-200">
         <tspan x={ap(21.7)} y={py(11.4)}>BUỒNG</tspan><tspan x={ap(21.7)} y={py(10.2)}>MÁY</tspan>
       </text>
       {tanks.map((tank) => <TankShape key={tank.id} tank={tank} view="profile" clip={clip} fill={fills.get(tank.id)} active={tank.id === selected} onSelect={onSelect} />)}
+      <g className="text-[#0b2239] dark:text-slate-300"><HullTrim scale={SCALE} strake={hull.strake} line="currentColor" withAnchor={false} /></g>
       <path d={hull.profile} {...HULL_LINE} />
+      <StationScale scale={SCALE} y={244} />
     </svg>
   );
 }
@@ -59,7 +62,7 @@ export function TankPlan({ tanks, fills, selected, onSelect }: ViewProps) {
   return (
     <svg viewBox={`0 0 ${VIEW_W} ${PLAN_H}`} className="block w-full" aria-label="Mặt bằng các két">
       <defs><clipPath id={clip}><path d={hull.plan} /></clipPath></defs>
-      <path d={hull.plan} className={HULL_CLASS} strokeWidth="2.2" strokeLinejoin="round" />
+      <path d={hull.plan} className={HULL_CLASS} strokeWidth="2.4" strokeLinejoin="round" />
       {tanks.map((tank) => <TankShape key={tank.id} tank={tank} view="plan" clip={clip} fill={fills.get(tank.id)} active={tank.id === selected} onSelect={onSelect} />)}
       <line x1={px(-75)} x2={px(75)} y1={PLAN_CENTER} y2={PLAN_CENTER} stroke="#475569" strokeOpacity=".55" strokeDasharray="7 4" pointerEvents="none" />
       <path d={hull.plan} {...HULL_LINE} />

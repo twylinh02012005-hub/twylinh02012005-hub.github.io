@@ -22,17 +22,17 @@ export function ImpactFormulas({ impact }: { impact: ImpactResult }) {
         Giải thích bằng công thức (lấy trạng thái trước làm cơ sở)
       </SectionTitle>
       {base !== before && (
-        <p className="text-[11px] text-slate-600 dark:text-slate-300">
+        <p className="text-[12px] text-slate-600 dark:text-slate-300">
           <MathText>{`Két và nước đã đổi cùng lúc với hàng. Các công thức dưới đây tính từ trạng thái trước với két và nước mới (Δ = ${formatNumber(base.displacement, 1)} t, KG = ${formatNumber(base.kg, 3)} m) để chỉ thấy ảnh hưởng của hàng.`}</MathText>
         </p>
       )}
       {!small && (
-        <p className="rounded-md bg-amber-500/10 px-2 py-1 text-[11px] text-amber-800 dark:text-amber-300">
+        <p className="rounded-md bg-amber-500/10 px-2 py-1 text-[12px] text-amber-800 dark:text-amber-300">
           <MathText>Khối lượng thay đổi lớn (&gt; 10 % Δ): các công thức “vật nhỏ” chỉ cho xu hướng; dùng cột “Sau” (tính lại từ thủy
           tĩnh) làm kết quả chính thức.</MathText>
         </p>
       )}
-      <p className="text-[10.5px] leading-relaxed text-slate-500 dark:text-slate-400">
+      <p className="text-[12px] leading-relaxed text-slate-600 dark:text-slate-300">
         <MathText>Ký hiệu: w_L — hàng xếp thêm, w_D — hàng dỡ, w_S — hàng di chuyển (Δz, Δx, Δy là độ dời trọng tâm); $z$, $x$, $y$ là toạ
         độ trọng tâm nhóm hàng (từ ky, từ AP, + mạn phải). LCF =</MathText> <Num value={ap.lcf} unit="m" /> <MathText>từ AP: vật đặt sau LCF ($x &lt; LCF$) làm tàu chúi lái thêm. Giá trị “chính xác” là kết quả tính lại từ thủy tĩnh.</MathText>
       </p>
@@ -94,7 +94,7 @@ export function ImpactFormulas({ impact }: { impact: ImpactResult }) {
           substitution={isUnstable(a.gm) ? t`GM_{0,1} \le 0 \Rightarrow \text{không xác định}` : t`T_{\varphi 1} = \dfrac{2\times ${tn(a.rollC, 4)}\times ${tn(FEEDER_BEAM, 0)}}{\sqrt{${tn(a.gm, 3)}}} = \mathbf{${tn(a.rollPeriod, 2)}\,\mathrm{s}}\quad(T_{\varphi 0} = ${tn(whenUpright(base, base.rollPeriod), 2)}\,\mathrm{s})`}
         />
       </div>
-      <p className="text-[10.5px] leading-relaxed text-slate-500 dark:text-slate-400">
+      <p className="text-[12px] leading-relaxed text-slate-600 dark:text-slate-300">
         <MathText>Quy luật: xếp hàng cao hơn G hoặc dỡ hàng thấp hơn G làm G nâng lên, GM₀ giảm, tàu lắc chậm hơn; xếp phía sau LCF làm
         tàu chúi lái; đặt lệch về một mạn sinh góc nghiêng tỉ lệ nghịch với GM₀.</MathText>
       </p>

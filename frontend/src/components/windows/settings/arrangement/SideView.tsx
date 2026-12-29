@@ -5,8 +5,8 @@ import { CONT_40, HOLD_TANK_TOP_Y, TIER_PITCH } from '../../../../services/stowa
 import { formatFixed } from '../../../../utils/math';
 import { SvgMath } from '../../../math/SvgMath';
 import { BULKHEADS, HULL_LINE, INK } from '../drawing/shipDrawing';
-import { SternGear, Superstructure } from '../drawing/ShipParts';
-import { EMPTY, H, HATCH_TOP, outline, S, SCALE, span, VIEW_W, X } from './layout';
+import { AftRail, HullTrim, StationScale, SternGear, Superstructure } from '../drawing/ShipParts';
+import { EMPTY, H, HATCH_TOP, outline, S, SCALE, span, VIEW_W, WATER_W, X } from './layout';
 import { BayLabel, CargoRect, DimensionArrow, HeightLine, WidthLine } from './marks';
 
 /** Một tầng hàng của một bay; tầng càng đầy màu càng đậm. */
@@ -20,22 +20,27 @@ export function SideView({ cargo, draft, working, aboard }: { cargo: CargoBox[];
   const hull = outline();
   const clip = useId().replace(/:/g, '');
   const arrow = `${clip}-arrow`;
+  const shade = `${clip}-shade`;
   const summerY = H(FEEDER_DESIGN_DRAFT);
   const draftY = H(draft);
   // Hai mớn gần nhau thì đẩy nhãn mớn hiện tại ra để chữ không chồng.
   const draftLabelY = draftY >= summerY ? Math.max(draftY, summerY + 13) : Math.min(draftY, summerY - 13);
 
   return (
-    <svg viewBox={'0 0 ' + VIEW_W + ' 284'} className="block w-full" role="img" aria-label={`Bản bố trí chung nhìn bên, trên tàu có ${aboard}`}>
+    <svg viewBox={'0 0 ' + VIEW_W + ' 306'} className="block w-full" role="img" aria-label={`Bản bố trí chung nhìn bên, trên tàu có ${aboard}`}>
       <defs>
         <clipPath id={clip}><path d={hull.profile} /></clipPath>
         <DimensionArrow id={arrow} />
+        <linearGradient id={shade} x1="0" x2="0" y1="0" y2="1">
+          <stop offset="0" stopColor="#fff" stopOpacity=".22" /><stop offset=".45" stopColor="#fff" stopOpacity="0" /><stop offset="1" stopColor="#04121f" stopOpacity=".3" />
+        </linearGradient>
       </defs>
       {/* Mặt nước ở mớn hiện tại, vẽ sau thân tàu */}
-      <rect x="0" y={draftY} width="958" height={284 - draftY} fill="#38a3c7" fillOpacity=".16" />
+      <rect x="0" y={draftY} width={WATER_W} height={278 - draftY} fill="#38a3c7" fillOpacity=".16" />
 
       <SternGear scale={SCALE} />
       <Superstructure scale={SCALE} />
+      <AftRail scale={SCALE} />
 
       {/* Nắp hầm và các ô container trên boong */}
       {BAY_CENTERS.map((z, bay) => {
@@ -56,6 +61,8 @@ export function SideView({ cargo, draft, working, aboard }: { cargo: CargoBox[];
         <rect x="0" y="0" width={VIEW_W} height="284" fill={HULL_PAINT.topside} />
         <rect x="0" y={H(FEEDER_DESIGN_DRAFT + 0.35)} width={VIEW_W} height="284" fill={HULL_PAINT.boottop} />
         <rect x="0" y={H(FEEDER_DESIGN_DRAFT - 0.3)} width={VIEW_W} height="284" fill={HULL_PAINT.bottom} />
+        {/* Đổ bóng nhẹ cho thấy vỏ cong */}
+        <rect x="0" y={H(18.5)} width={VIEW_W} height={18.5 * S} fill={`url(#${shade})`} />
         {/* Vách ngăn giữa các hầm và đáy hầm */}
         {BULKHEADS.map((z) => <line key={z} x1={X(z)} x2={X(z)} y1={H(2)} y2={H(15)} stroke="#fff" strokeOpacity=".5" strokeDasharray="5 4" />)}
         <line x1={X(-45.7)} x2={X(61.5)} y1={H(2)} y2={H(2)} stroke="#fff" strokeOpacity=".5" strokeDasharray="5 4" />
@@ -65,11 +72,13 @@ export function SideView({ cargo, draft, working, aboard }: { cargo: CargoBox[];
         {[4, 3, 2, 1].map((hold, i) => <text key={hold} x={X(-32.3 + i * 26.8)} y={H(11.2)} textAnchor="middle" fontSize="12" fontWeight="600"
           fill="#fff" stroke={INK} strokeOpacity=".75" strokeWidth="3" strokeLinejoin="round" paintOrder="stroke">Hầm {hold}</text>)}
       </g>
+      <HullTrim scale={SCALE} strake={hull.strake} line="#fff" />
       <path d={hull.profile} {...HULL_LINE} />
+      <StationScale scale={SCALE} y={282} />
 
       {/* Mớn nước */}
-      <line x1="6" x2="958" y1={summerY} y2={summerY} stroke="#f59e0b" strokeWidth="1.4" strokeDasharray="7 5" />
-      <line x1="6" x2="958" y1={draftY} y2={draftY} stroke="#0891b2" strokeWidth="1.6" />
+      <line x1="6" x2={WATER_W} y1={summerY} y2={summerY} stroke="#f59e0b" strokeWidth="1.4" strokeDasharray="7 5" />
+      <line x1="6" x2={WATER_W} y1={draftY} y2={draftY} stroke="#0891b2" strokeWidth="1.6" />
       <SvgMath x={0} y={summerY - 4} fontSize={11.5} bold className="text-amber-700 dark:text-amber-400">{`Thiết kế ${formatFixed(FEEDER_DESIGN_DRAFT, 2)} m`}</SvgMath>
       <SvgMath x={0} y={draftLabelY + (draftY >= summerY ? 12 : -4)} fontSize={11.5} bold className="text-cyan-700 dark:text-cyan-300">{`Giữa tàu ${formatFixed(draft, 2)} m`}</SvgMath>
 

@@ -1,10 +1,10 @@
 import { expect, firstNumber, test } from './support/app';
 
-const SCENARIO = 'Điều kiện tải một phần';
+const SCENARIO = 'Chở vơi, còn nhiều chỗ trống';
 
 test.beforeEach(async ({ app }) => {
   await app.open();
-  await app.button('16×').click();
+  await app.button('10×').click();
   await app.controls.getByRole('checkbox', { name: 'Xem cẩu xếp khi nạp kịch bản' }).check();
   await app.scenarioSelect.selectOption({ label: SCENARIO });
 });
@@ -21,7 +21,7 @@ test('cẩu xếp dần, tạm dừng, tiếp tục rồi xếp xong ngay', asyn
   await player.getByRole('button', { name: 'Tạm dừng' }).click();
   await expect(player.getByRole('button', { name: 'Tiếp tục' })).toBeVisible();
   const paused = await done();
-  // Đứng yên phải đo theo thời gian: 60 khung hình là đủ để cẩu 16× hạ thêm nếu chưa dừng.
+  // Đứng yên phải đo theo thời gian: 60 khung hình là đủ để cẩu 10× hạ thêm nếu chưa dừng.
   await page.evaluate(() => new Promise<void>((resolve) => {
     let left = 60;
     const tick = () => { left -= 1; if (left) requestAnimationFrame(tick); else resolve(); };
@@ -37,7 +37,7 @@ test('cẩu xếp dần, tạm dừng, tiếp tục rồi xếp xong ngay', asyn
 });
 
 test('đang xếp thì không cho dỡ theo cảng; phương án sai được báo trước khi xếp xong', async ({ app, page }) => {
-  await app.scenarioSelect.selectOption({ label: 'Sai: Trọng tâm quá cao, GM âm' });
+  await app.scenarioSelect.selectOption({ label: 'Sai: Hàng nặng trên boong, GM âm' });
   await app.button('Nạp kịch bản').click();
   await expect(app.status).toContainText(/Phương án không đạt \d+ mục kiểm tra/);
   await app.button('Dỡ').click();

@@ -23,7 +23,7 @@ export function WeatherTab({ curve, stacked }: { curve: GzCurve; stacked?: boole
             { angle: w.phiF, label: 'φf' },
             ...(Number.isFinite(w.phiC2) ? [{ angle: w.phiC2, label: 'φc' }] : []),
           ]} ratio={stacked ? 0.3 : 0.375} />
-        <p className="mt-1 text-[13.2px] text-slate-500 dark:text-slate-400"><MathText>Đồ thị thời tiết dùng GZ hiện tại, lw1, lw2 và diện tích $a$, $b$; kết quả tự tính lại khi thay đổi container, nước dằn hoặc mớn nước.</MathText></p>
+        <p className="mt-1 text-[13.2px] text-slate-600 dark:text-slate-300"><MathText>Đồ thị thời tiết dùng GZ hiện tại, lw1, lw2 và diện tích $a$, $b$; kết quả tự tính lại khi thay đổi container, nước dằn hoặc mớn nước.</MathText></p>
       </section>
       <section className={`flex flex-col rounded-lg border border-slate-200 dark:border-white/10 ${stacked ? 'p-2' : 'p-3'}`}>
         <SectionTitle>Tiêu chuẩn thời tiết QCVN 21</SectionTitle>

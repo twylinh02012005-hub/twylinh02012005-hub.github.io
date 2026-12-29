@@ -20,7 +20,7 @@ export function CargoSummary({ containers }: { containers: CargoContainer[] }) {
         <Button variant="outline" size="sm" onClick={() => dispatch(openWindow('stowagePlan'))}><LayoutGrid className="size-3.5" />Sơ đồ xếp dỡ chi tiết</Button>
       )}>Hàng trên tàu</SectionTitle>
       <div className={tableBox}>
-        <table className="w-full border-collapse text-[11px] text-slate-600 dark:text-slate-300">
+        <table className="w-full border-collapse text-[12px] text-slate-600 dark:text-slate-300">
           <thead className="bg-slate-100 dark:bg-slate-800">
             <tr><th className={thText}>Cảng dỡ</th><th className={th}>Container</th><th className={th}>TEU</th><th className={th}>Khối lượng (t)</th></tr>
           </thead>

@@ -25,7 +25,7 @@ export function SmallTab({ ops }: { ops: OpsResult }) {
           note="Kể đến tâm nghiêng dịch lên khi góc tăng — khớp tốt khi mép boong chưa ngập."
         />
       </div>
-      <table className="w-full border-collapse overflow-hidden rounded-lg border border-slate-200 text-[11px] dark:border-white/10">
+      <table className="w-full border-collapse overflow-hidden rounded-lg border border-slate-200 text-[12px] dark:border-white/10">
         <thead className="bg-slate-100 dark:bg-slate-800">
           <tr>
             <th className="px-1.5 py-1 text-left font-semibold text-slate-600 dark:text-slate-300"><MathText>φ (°)</MathText></th>
@@ -53,7 +53,7 @@ export function SmallTab({ ops }: { ops: OpsResult }) {
         title="Thí dụ tại φ = 5°"
         formula={t`GZ = ${tn(ops.gm, 3)}\times\sin 5^\circ = ${tn(ops.gm * Math.sin((5 * Math.PI) / 180), 4)}\,\mathrm{m},\quad M_h = ${tn(ops.displacement, 0)}\times ${tn(ops.gm * Math.sin((5 * Math.PI) / 180), 4)} = ${tn(ops.displacement * ops.gm * Math.sin((5 * Math.PI) / 180), 0)}\,\mathrm{t\cdot m}`}
       />
-      <p className="text-[10.5px] leading-relaxed text-slate-500 dark:text-slate-400">
+      <p className="text-[12px] leading-relaxed text-slate-600 dark:text-slate-300">
         <MathText>GZ thực tính từ KN (quay mặt cắt) không kể TCG. Chênh lệch vài % ở góc rất nhỏ đến từ hai cách tích phân khác nhau (bảng
         tiết diện ngang cho KM và quay mặt cắt cho KN) trên cùng đám mây điểm vỏ; càng nghiêng lớn,</MathText> <MathText>{'$GM_0\\sin\\varphi$'}</MathText> càng sai lệch vì
         tâm nghiêng không còn cố định.

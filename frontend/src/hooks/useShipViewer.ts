@@ -28,7 +28,7 @@ export function useShipViewer(
   const focusedBayRef = useRef<number | null>(null);
   /** Tư thế đang vẽ; null khi chưa có kết quả tính nào. */
   const poseRef = useRef<Attitude | null>(null);
-  const paceRef = useRef<Pace>({ crane: 1, traffic: 1, share: 0 });
+  const paceRef = useRef<Pace>({ crane: 1, traffic: 1 });
   const governorRef = useRef(new ResolutionGovernor());
 
   useEffect(() => {

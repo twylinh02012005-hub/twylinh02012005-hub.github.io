@@ -27,7 +27,7 @@ export function ShipParticularsWindow() {
 
   return (
     <div className="space-y-3">
-      <p className="text-xs text-slate-500 dark:text-slate-400">
+      <p className="text-xs text-slate-600 dark:text-slate-300">
         <b className="text-slate-800 dark:text-slate-100">{name}</b> · tàu container mẫu. Đây là các số mà phần mềm đang dùng để dựng hình và tính toán.
       </p>
       {[...groups, ...(current ? [current] : [])].map((group) => (

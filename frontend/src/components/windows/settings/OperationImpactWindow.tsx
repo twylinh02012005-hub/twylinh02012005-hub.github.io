@@ -15,7 +15,7 @@ export function OperationImpactWindow() {
           <ImpactFormulas impact={impact} />
         </>
       ) : (
-        <p className="text-xs text-slate-500 dark:text-slate-400">
+        <p className="text-xs text-slate-600 dark:text-slate-300">
           Chưa có thao tác nào. Hãy xếp, dỡ hoặc di chuyển container (Sơ đồ xếp dỡ, Mặt cắt bay) hoặc dỡ hàng tại cảng — cửa
           sổ này sẽ cho thấy các thông số ổn định thay đổi ra sao và vì sao.
         </p>

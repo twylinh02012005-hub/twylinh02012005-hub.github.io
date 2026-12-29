@@ -27,19 +27,19 @@ export function TankTableWindow() {
         <b>{tankCode(tank.id)}</b> · {tank.name} · {tank.position} · <Num value={tank.capacity} digits={0} unit="m³" /> · Thước đầy <Num value={tank.soundingFull} digits={1} unit="m" fixed />
         {fill !== undefined && <> · Đang chứa <Num value={fill * 100} digits={0} unit="%" />, <Num value={fill * tank.capacity} digits={0} unit="m³" /></>}
       </p>
-      <ul className="flex flex-wrap gap-x-4 gap-y-1 text-[11px] text-slate-600 dark:text-slate-300">
+      <ul className="flex flex-wrap gap-x-4 gap-y-1 text-[12px] text-slate-600 dark:text-slate-300">
         <li>Bấm vào két để tra dung tích.</li>
         <li><b>DB</b> két đáy</li><li><b>SB</b> két mạn</li><li><b>WING</b> két đỉnh mạn</li><li><b>P</b> trái, <b>S</b> phải</li>
         <li><b>FO</b> dầu nặng, <b>DO</b> dầu nhẹ, <b>LO</b> dầu nhờn, <b>FW</b> nước ngọt, <b>TN</b> két trực nhật</li>
         <li>Két phòng máy vẽ theo vị trí quy ước.</li>
       </ul>
-      <div className="grid grid-cols-2 sm:grid-cols-4 gap-2 text-[11px]">
+      <div className="grid grid-cols-2 sm:grid-cols-4 gap-2 text-[12px]">
         {GROUPS.map((group) => (
           <div
             key={group}
             className="rounded-lg bg-slate-900/5 px-3 py-2 dark:bg-white/5"
           >
-            <p className="text-slate-500 dark:text-slate-400">{group}</p>
+            <p className="text-slate-600 dark:text-slate-300">{group}</p>
             <p className="mt-0.5 text-sm font-semibold tabular-nums text-slate-800 dark:text-slate-100">
               <Num value={totalCapacity(group)} digits={0} unit="m³" />
             </p>
@@ -58,7 +58,7 @@ export function TankTableWindow() {
           options={TANKS.map((item) => ({ value: item.id, label: `${item.name} · ${formatNumber(item.capacity, 0)} m³` }))}
           onChange={setTankId}
         />
-        <p className="mt-1.5 text-[11px] text-slate-500 dark:text-slate-400">
+        <p className="mt-1.5 text-[12px] text-slate-600 dark:text-slate-300">
           {tank.group} · {tank.position} · dung tích <Num value={tank.capacity} digits={0} unit="m³" /> · thước đầy{' '}
           <Num value={tank.soundingFull} digits={1} unit="m" /> <MathText>· ρ</MathText> <Num value={tank.specificGravity} digits={3} unit="t/m³" />
         </p>
@@ -66,7 +66,7 @@ export function TankTableWindow() {
 
       <SoundingTable tank={tank} />
 
-      <p className="text-[11px] leading-relaxed text-slate-500 dark:text-slate-400">
+      <p className="text-[12px] leading-relaxed text-slate-600 dark:text-slate-300">
         Tổng dung tích nước dằn <Num value={totalCapacity('Nước dằn')} digits={0} unit="m³" />, nhiên liệu{' '}
         <Num value={totalCapacity('Nhiên liệu')} digits={0} unit="m³" />. Thể tích theo thước đo suy từ hình học
         két (két hộp tuyến tính, két mũi/mạn thuôn theo hệ số mũ từng két).

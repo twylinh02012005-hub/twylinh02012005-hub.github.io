@@ -231,6 +231,10 @@ export function ballastFraction(fills: Record<string, number>): number {
     .reduce((sum, t) => sum + t.capacity * (fills[t.id] ?? 0), 0) / totalCapacity('Nước dằn');
 }
 
+/** Khối lượng nước dằn trong các két (t). */
+export const ballastTonnes = (fills: Record<string, number>): number => TANKS.filter((t) => t.group === 'Nước dằn')
+  .reduce((sum, t) => sum + t.capacity * (fills[t.id] ?? 0) * t.specificGravity, 0);
+
 /** Đủ mặt mọi két dằn, mức trong khoảng 0–1; két không ghi thì coi là rỗng. */
 export function completeFills(fills: Record<string, number>): Record<string, number> {
   const ballast = TANKS.filter((t) => t.group === 'Nước dằn').map((t) => [t.id, 0]);

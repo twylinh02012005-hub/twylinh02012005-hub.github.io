@@ -27,18 +27,18 @@ test('đổi số điểm đám mây: giữ giá trị mới, trang vẫn có k�
   await expect(app.status).toHaveText(/Đạt các tiêu chí|điểm cần lưu ý/);
 });
 
-test('phím H đóng mở nắp hầm, không ăn khi đang gõ trong ô nhập', async ({ app, page }) => {
+test('phím H đóng mở nắp hầm, không ăn khi đang chọn cảng xếp', async ({ app, page }) => {
   await app.button('Chọn vị trí trên sơ đồ').click();
   const hatch = app.window('Sơ đồ xếp dỡ theo cảng').getByRole('switch', { name: 'Mở nắp hầm' });
   await expect(hatch).toHaveAttribute('aria-checked', 'true');
   await page.keyboard.press('h');
   await expect(hatch).toHaveAttribute('aria-checked', 'false');
 
-  const origin = app.controls.getByRole('textbox', { name: 'Cảng xếp' });
+  const origin = app.controls.getByRole('combobox', { name: 'Cảng xếp' });
   await origin.focus();
-  await page.keyboard.press('End');
+  // Trong danh sách, gõ chữ là nhảy tới cảng bắt đầu bằng chữ đó.
   await page.keyboard.press('h');
-  await expect(origin).toHaveValue(/h$/);
+  await expect(origin).toHaveValue('Hiệp Phước');
   await expect(hatch).toHaveAttribute('aria-checked', 'false');
   await origin.blur();
   await page.keyboard.press('h');

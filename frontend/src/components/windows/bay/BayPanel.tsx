@@ -26,7 +26,7 @@ export function BayPanel({ large, expanded, onResize }: { large: boolean; expand
             key={value}
             type="button"
             onClick={() => dispatch(setPlanMode(value))}
-            className={`rounded-md border px-2 py-1 text-[11px] ${
+            className={`rounded-md border px-2 py-1 text-[12px] ${
               mode === value
                 ? 'border-sky-500 bg-sky-500/10 text-sky-700 dark:text-sky-300'
                 : 'border-slate-300 text-slate-600 dark:border-white/10 dark:text-slate-300'
@@ -48,7 +48,7 @@ export function BayPanel({ large, expanded, onResize }: { large: boolean; expand
               title={`Bay ${bayCode(bay)} (40 ft)`}
               aria-pressed={shown}
               onClick={() => showBay(bay)}
-              className={`rounded-md border px-2.5 py-1 tabular-nums text-[11px] ${
+              className={`rounded-md border px-2.5 py-1 tabular-nums text-[12px] ${
                 shown
                   ? 'border-amber-500 bg-amber-400 font-semibold text-slate-900'
                   : 'border-slate-300 bg-slate-100 text-slate-600 dark:border-white/10 dark:bg-slate-800 dark:text-slate-300'
@@ -59,7 +59,7 @@ export function BayPanel({ large, expanded, onResize }: { large: boolean; expand
           );
         })}
         <button type="button" aria-pressed={bayView === 'work'} onClick={() => setBayView(bayView === 'work' ? 'diagram' : 'work')}
-          className="ml-2 rounded-md border border-slate-300 px-2.5 py-1 text-[11px] text-slate-600 aria-pressed:border-sky-500 aria-pressed:bg-sky-500/10 aria-pressed:text-sky-700 dark:border-white/10 dark:text-slate-300 dark:aria-pressed:text-sky-300" title="Trình tự xếp dỡ theo từng bay">Trình tự</button>
+          className="ml-2 rounded-md border border-slate-300 px-2.5 py-1 text-[12px] text-slate-600 aria-pressed:border-sky-500 aria-pressed:bg-sky-500/10 aria-pressed:text-sky-700 dark:border-white/10 dark:text-slate-300 dark:aria-pressed:text-sky-300" title="Trình tự xếp dỡ theo từng bay">Trình tự</button>
         {onResize && <button className="ml-auto text-xs text-cyan-600 dark:text-cyan-300" onClick={onResize}>{expanded ? 'Thu gọn' : 'Mở rộng'}</button>}
       </div>
       {bayView === 'work' ? <WorkPlanTable onPickBay={showBay} /> : <BayDiagram bay={selectedBay} large={large} />}

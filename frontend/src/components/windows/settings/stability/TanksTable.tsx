@@ -7,7 +7,7 @@ import { stripe, td, tdText, th, thText } from '../../../ui/tableStyles';
 export function TanksTable({ tanks }: { tanks: OpsResult['tanks'] }) {
   return (
     <div className="mt-2 overflow-x-auto">
-      <table className="w-full min-w-[440px] border-collapse text-[11px]">
+      <table className="w-full min-w-[440px] border-collapse text-[12px]">
         <thead className="bg-slate-100 dark:bg-slate-800">
           <tr>
             <th className={thText}>Két</th>

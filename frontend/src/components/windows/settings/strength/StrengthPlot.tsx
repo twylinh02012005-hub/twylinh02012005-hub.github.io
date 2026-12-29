@@ -45,7 +45,7 @@ export function StrengthPlot({ title, unit, series, span, wide, signs, children 
     // Ba hàng (số liệu, chú giải, hình) dùng chung lưới cha nên thẳng hàng giữa các khung.
     <figure className="row-span-3 grid min-w-0 grid-rows-subgrid gap-y-2 rounded-lg border border-slate-200 p-2.5 dark:border-white/10">
       <div className={`text-[13.2px] leading-snug text-slate-600 dark:text-slate-300 ${wide ? 'flex flex-wrap gap-x-6' : ''}`}>{children}</div>
-      <figcaption className="flex flex-wrap content-start items-center gap-x-3 text-[12px] text-slate-600 dark:text-slate-300">
+      <figcaption className="flex flex-wrap content-start items-center gap-x-3 text-[12.5px] text-slate-600 dark:text-slate-300">
         <b><MathText>{`${title} (${unit})`}</MathText></b>
         {series.filter((s) => s.label).map((s) => <span key={s.label} className="inline-flex items-center gap-1"><LineSwatch color={s.color} dash={s.dash} />{s.label}</span>)}
       </figcaption>
@@ -54,7 +54,7 @@ export function StrengthPlot({ title, unit, series, span, wide, signs, children 
           <ChartGrid frame={frame} font={font - 1} xTicks={STATIONS.map((value, i) => ({ value, label: stationLabel(value, i) }))}
             yTicks={yAxis.ticks.map((value) => ({ value, label: formatNumber(value, 0) }))} />
           {signs?.map((text, i) => (
-            <text key={text} x={pad.left + 5} y={i ? height - pad.bottom - 5 : pad.top + font} fontSize={font - 1} fill="currentColor" className="text-slate-500 dark:text-slate-400">{text}</text>
+            <text key={text} x={pad.left + 5} y={i ? height - pad.bottom - 5 : pad.top + font} fontSize={font - 1} fill="currentColor" className="text-slate-600 dark:text-slate-300">{text}</text>
           ))}
           {series.map((s, index) => (
             <path key={index} d={linePath(frame, s.y.map((v, i) => [s.x[i], v]))} fill="none" stroke={s.color} strokeWidth="1.8" strokeDasharray={s.dash} />

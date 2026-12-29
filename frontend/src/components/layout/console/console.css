@@ -1,4 +1,4 @@
-.console{height:100%;overflow:auto;padding:12px;background:white;font-size:12px;flex-direction:column;gap:9px;accent-color:#0891b2;scrollbar-width:thin}
+.console{height:100%;overflow:auto;padding:12px;background:white;font-size:13px;flex-direction:column;gap:9px;accent-color:#0891b2;scrollbar-width:thin}
 .console:not(.hidden){display:flex}
 .dark .console{background:#101b2c;color:#dbe7f4;color-scheme:dark}
 .console>*{flex-shrink:0}
@@ -10,7 +10,7 @@
 .dark .console h2{color:#67e8f9}
 .console h2:first-child{border:0;margin:0;padding:0}
 .console b{float:right}
-.console small{font-size:11px;opacity:.82}
+.console small{font-size:12px;opacity:.9}
 .console i{display:inline-block;width:11px;height:11px;border-radius:3px;margin-right:6px}
 .console .strip{display:flex;gap:4px;text-align:center}
 .console .strip>*{flex:1}
@@ -32,7 +32,7 @@
 .console .draft-cards div{background:#8499b51a;padding:7px 0;border-radius:6px}
 .console .draft-cards strong{display:block;font-size:20px;font-variant-numeric:tabular-nums}
 
-.console.readings{gap:7px;padding:12px;font-size:12px}
+.console.readings{gap:7px;padding:12px;font-size:13px}
 .console.readings h2{font-size:14px;letter-spacing:0;text-transform:none;color:inherit;padding-top:17px;margin:10px 0 5px}
 .console.readings h2:first-child{padding-top:0;margin-top:0}
 .readings .reading strong{flex-shrink:0;max-width:60%}
@@ -41,7 +41,7 @@
 .dark .readings summary{color:#67e8f9}
 .readings details>div{padding:3px 0}
 .readings .check-list{display:grid;gap:8px;margin-top:7px;padding:10px;border:1px solid #8499b54d;border-radius:8px}
-.readings h3{font-weight:700;font-size:12px}
+.readings h3{font-weight:700;font-size:13px}
 .readings .criterion{border-top:1px solid #8499b533;padding-top:7px}
 .readings .criterion small{font-variant-numeric:tabular-nums}
 

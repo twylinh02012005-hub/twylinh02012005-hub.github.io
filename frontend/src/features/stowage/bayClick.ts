@@ -1,5 +1,5 @@
 import { randomCargoWeight, type BayHalf, type CargoContainer, type CargoZone } from '../../services/stowage';
-import { cargoAfterLoading, isContainerAccessible, placementTier } from './rules';
+import { addingPicks, cargoAfterLoading, isContainerAccessible, pickableCargo, placementTier } from './rules';
 import type { PlanMode, StowageState } from './state';
 
 /** Một ô trên sơ đồ mặt cắt bay. */
@@ -26,8 +26,8 @@ export function pressBaySlot(state: StowageState, action: BayAction, { bay, half
       type: 'select',
       id: item.id,
       then: action !== 'remove' ? NONE
-        : state.lift ? refuse('Chờ cẩu hoàn tất trước khi dỡ.')
-          : !isContainerAccessible(state, item) ? refuse('Dỡ hàng phía trên hoặc trên nắp hầm trước.')
+        : state.lift && !addingPicks(state.lift) ? refuse('Chờ cẩu hoàn tất trước khi dỡ.')
+          : !isContainerAccessible({ ...state, containers: pickableCargo(state) }, item) ? refuse('Dỡ hàng phía trên hoặc trên nắp hầm trước.')
             : { type: 'discharge' },
     };
   }

@@ -12,12 +12,12 @@ import { Button } from '../../../ui';
 import { PortDot } from '../../../ui/PortDot';
 
 const Fact = ({ label, children }: { label: string; children: ReactNode }) => (
-  <div><dt className="text-slate-500 dark:text-slate-400"><MathText>{label}</MathText></dt><dd>{children}</dd></div>
+  <div><dt className="text-slate-600 dark:text-slate-300"><MathText>{label}</MathText></dt><dd>{children}</dd></div>
 );
 
 function LoadFacts({ ops }: { ops: OpsResult }) {
   return (
-    <dl className="mt-2 grid grid-cols-2 gap-x-4 gap-y-1 text-[11px] tabular-nums text-slate-600 sm:grid-cols-5 dark:text-slate-300">
+    <dl className="mt-2 grid grid-cols-2 gap-x-4 gap-y-1 text-[12px] tabular-nums text-slate-600 sm:grid-cols-5 dark:text-slate-300">
       <Fact label="Δ"><Num value={ops.displacement} digits={0} unit="t" /></Fact>
       <Fact label="T_A / T_F (m)"><Num value={ops.draftStern} fixed /> / <Num value={ops.draftBow} fixed /></Fact>
       <Fact label="KG / FSC (m)"><Num value={ops.kg} fixed /> / <Num value={ops.fsc} fixed /></Fact>
@@ -41,7 +41,7 @@ export function CurrentLoad({ ports }: { ports: PortCargo[] }) {
       )}>
         Trạng thái hiện tại
       </SectionTitle>
-      <div className="flex flex-wrap gap-x-4 gap-y-1 text-[11px]">
+      <div className="flex flex-wrap gap-x-4 gap-y-1 text-[12px]">
         {ports.filter((p) => p.count > 0).map((port) => (
           <span key={port.id} className="inline-flex items-center gap-1.5">
             <PortDot color={port.color} />

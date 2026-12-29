@@ -49,6 +49,31 @@ test('phóng to khung 3D: các bảng bên ẩn đi, mở lại bằng nút nổ
   await expect(app.readings).toBeVisible();
 });
 
+test('khung 3D phóng to: Chọn ô để dỡ mở sơ đồ bên cạnh, bấm liền nhiều ô thì cẩu dỡ lần lượt', async ({ app, page }) => {
+  await app.open();
+  await app.instantCrane();
+  const cargo = await app.loadScenario('Chở vơi, còn nhiều chỗ trống');
+  await app.button('5×').click();
+  await app.button('Dỡ').click();
+  await page.getByRole('button', { name: 'Phóng to khung 3D, ẩn các bảng' }).click();
+  await page.getByRole('button', { name: 'Hiện bảng điều khiển' }).click();
+  await app.button('Chọn ô để dỡ').click();
+  const plan = app.window('Sơ đồ xếp dỡ theo cảng');
+  await expect(plan).toBeVisible();
+  // Khung 3D thu lại nên sơ đồ không che cảnh.
+  const [scene, panel] = [(await page.locator('main canvas').boundingBox())!, (await plan.boundingBox())!];
+  expect(scene.x + scene.width).toBeLessThanOrEqual(panel.x + 1);
+
+  const cells = plan.getByRole('img', { name: 'Sơ đồ xếp dỡ theo cảng' }).locator('rect.cursor-pointer');
+  for (const cell of [32, 33, 34]) await cells.nth(cell).click();
+  const progress = page.getByRole('group', { name: 'Thanh xem xếp dỡ' }).getByRole('status');
+  await expect(progress).toContainText('/3 container');
+  await expect(progress).toHaveText(/^Đã dỡ 3\/3/, { timeout: 60_000 });
+  const total = cargo.short + cargo.long;
+  await page.getByRole('button', { name: 'Thu nhỏ khung 3D, hiện các bảng' }).click();
+  await app.expectTotal(total - 3);
+});
+
 test.describe('hình vẽ thật', () => {
   // Khung nhỏ nhất vẫn còn đủ ba cột, vì vẽ bằng CPU tốn theo số điểm ảnh.
   test.use({ draw3d: true, viewport: { width: 1024, height: 600 } });

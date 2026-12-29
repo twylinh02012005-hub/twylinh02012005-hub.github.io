@@ -12,6 +12,7 @@ import type {
   StrengthResult,
   WeatherResult,
 } from '../../types/ship';
+import type { LogKind } from '../../services/operations';
 import type { CargoContainer } from '../../services/stowage';
 import type { StabilityTrack } from '../../services/liftTimeline';
 import type { PlannedLoading } from '../../services/safetyAssessment';
@@ -32,6 +33,7 @@ export interface StateSnapshot {
 
 export interface ImpactLogEntry {
   opId: number;
+  kind: LogKind;
   label: string;
   before: StateSnapshot;
   after: StateSnapshot;

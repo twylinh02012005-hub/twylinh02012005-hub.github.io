@@ -27,7 +27,7 @@ export const TankShape = memo(function TankShape({ tank, view, clip, fill, activ
   const percent = fill === undefined ? '' : `${formatNumber(fill * 100, 0)}%`;
   const code = tankCode(tank.id);
   const ballast = tank.group === 'Nước dằn';
-  const size = ballast ? 10.5 : 8;
+  const size = ballast ? 11.5 : 9;
   const twoLines = width < 60 && percent !== '' && height > 24;
   const title = `${tank.name}: ${percent ? `đầy ${percent}, ` : ''}dung tích ${formatNumber(tank.capacity, 0)} m³`;
   const middle = top + height / 2 + size * 0.36;

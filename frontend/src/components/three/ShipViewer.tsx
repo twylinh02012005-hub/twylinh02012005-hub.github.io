@@ -68,7 +68,7 @@ export function ShipViewer({ deckYAt, setLifted, ship, cloud, loading, error }: 
         </button>
       </div>
 
-      <div className="pointer-events-none absolute inset-x-0 bottom-0 flex items-end gap-3 p-3 text-[11px] text-slate-400">
+      <div className="pointer-events-none absolute inset-x-0 bottom-0 flex items-end gap-3 p-3 text-[12px] text-slate-500 dark:text-slate-400">
         {playerShown ? <div className="min-w-0 flex-1 pr-7"><LiftPlayer /></div> : (
           <span className="rounded-md bg-white/90 px-2 py-1 text-slate-600 dark:bg-slate-900/90 dark:text-slate-300">
             Rê chuột để xem ô · Bấm để xếp/dỡ · Kéo để xoay · Cuộn để zoom

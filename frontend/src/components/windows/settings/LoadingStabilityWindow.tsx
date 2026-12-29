@@ -20,7 +20,7 @@ export function LoadingStabilityWindow() {
   const { ops, criteria, gzCriteria, weather } = useCalmDossier();
   if (!ops) {
     return (
-      <p className="text-xs text-slate-500 dark:text-slate-400">
+      <p className="text-xs text-slate-600 dark:text-slate-300">
         Chưa tính được trạng thái xếp dỡ. Hãy chắc chắn mớn nước nằm trong thân tàu.
       </p>
     );
@@ -31,12 +31,12 @@ export function LoadingStabilityWindow() {
       <LoadInputs ballastWeight={ops.ballastWeight} />
       <StabilityCards ops={ops} />
       <CriteriaBox title="Ổn định nguyên vẹn — tiêu chuẩn IMO (IS Code)">
-        <CriteriaList items={criteria} className="space-y-1.5 text-[11px]" />
+        <CriteriaList items={criteria} className="space-y-1.5 text-[12px]" />
       </CriteriaBox>
       {weather && <WeatherSummary weather={weather} />}
       {gzCriteria.length > 0 && (
         <CriteriaBox title="Tiêu chí đánh giá GZ bổ sung (IMO IS Code)">
-          <CriteriaList items={gzCriteria} className="space-y-1.5 text-[11px]" />
+          <CriteriaList items={gzCriteria} className="space-y-1.5 text-[12px]" />
         </CriteriaBox>
       )}
       <div className="grid grid-cols-2 gap-2">
@@ -44,7 +44,7 @@ export function LoadingStabilityWindow() {
           <div key={tex} className="rounded-lg bg-slate-900/5 px-3 py-2 dark:bg-white/5"><Katex tex={tex} className="text-xs" /></div>
         ))}
       </div>
-      <p className="text-[11px] leading-relaxed text-slate-500 dark:text-slate-400">
+      <p className="text-[12px] leading-relaxed text-slate-600 dark:text-slate-300">
         Thêm, dỡ hoặc di chuyển container trên sơ đồ xếp dỡ thì các số ở đây tính lại ngay; thân tàu trên cảnh 3D cũng chìm, chúi và nghiêng theo kết quả.
       </p>
     </div>

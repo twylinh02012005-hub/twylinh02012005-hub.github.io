@@ -3,7 +3,7 @@ import { containerColor, PORTS } from '../../../../services/stowage';
 /** Số container trên tàu và ý nghĩa màu. */
 export function CargoLegend({ aboard, colorBy, waiting, leaving }: { aboard: string; colorBy: 'port' | 'weight'; waiting: number; leaving: number }) {
   return (
-    <div className="flex flex-wrap items-center gap-x-4 gap-y-1 text-[11px] text-slate-600 dark:text-slate-300">
+    <div className="flex flex-wrap items-center gap-x-4 gap-y-1 text-[12px] text-slate-600 dark:text-slate-300">
       <span className="font-semibold">Trên tàu: {aboard}</span>
       {colorBy === 'port'
         ? PORTS.map(({ id, name, color }) => <span key={id} className="flex items-center gap-1.5"><i className="size-2.5 rounded-sm" style={{ background: color }} />{name}</span>)

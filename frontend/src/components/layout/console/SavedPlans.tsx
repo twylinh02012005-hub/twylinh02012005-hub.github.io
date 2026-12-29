@@ -15,7 +15,7 @@ export function SavedPlans() {
         {plans.length === 0 && <small>Chưa có phương án nào được lưu.</small>}
         {plans.map((item, index) => (
           <div key={`${item.name}-${index}`} className="flex items-center justify-between gap-1 py-0.5">
-            <span className="truncate text-[11px]">{item.name}</span>
+            <span className="truncate text-[12px]">{item.name}</span>
             <span className="flex gap-1">
               <button onClick={() => load(item)}>Mở</button>
               <button onClick={() => remove(index)} title="Xóa phương án này" aria-label={`Xóa phương án ${item.name}`} className="grid place-items-center"><X aria-hidden className="size-3.5" /></button>

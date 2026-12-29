@@ -34,12 +34,12 @@ export function SafetyReadings() {
     <Fold title="Kiểm tra an toàn">
       <StatusCard status={status} listed />
       {stale && <small role="status">Đang tính lại theo hàng mới…</small>}
-      <ul className="space-y-1 text-[11px]">
+      <ul className="space-y-1 text-[12px]">
         {notable.map((c) => <CheckItem key={c.id} check={c} />)}
         {ready && notable.length === 0 && <li className="flex gap-1.5 text-emerald-700 dark:text-emerald-400"><LevelIcon level="pass" className="mt-px" /><span>Không có cảnh báo về trạng thái tải.</span></li>}
       </ul>
       <Details summary={`Tất cả ${checks.length} mục kiểm tra`}>
-        <ul className="mt-1 space-y-1 text-[11px]">{checks.map((c) => <CheckItem key={c.id} check={c} />)}</ul>
+        <ul className="mt-1 space-y-1 text-[12px]">{checks.map((c) => <CheckItem key={c.id} check={c} />)}</ul>
       </Details>
     </Fold>
     <Fold title="Tiêu chuẩn ổn định · IMO 2.2">

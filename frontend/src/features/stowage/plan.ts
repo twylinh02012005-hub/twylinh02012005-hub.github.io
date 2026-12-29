@@ -137,12 +137,13 @@ export const planReducers = {
   },
   /** Mở lại phần đang làm dở sau khi tải lại trang. */
   restoreSession(state: StowageState, action: PayloadAction<SessionWork>) {
-    const { containers, ballastFill, tankFills, density, berthDepth, scenarioId, lessonId, bookings, cargoSeed } = action.payload;
+    const { containers, ballastFill, tankFills, density, berthDepth, emptyBallast, scenarioId, lessonId, bookings, cargoSeed } = action.payload;
     state.containers = containers;
     openWater(state, { ballastFill, tankFills, density });
     state.scenarioId = SCENARIOS.find((s) => s.id === scenarioId)?.id;
     state.lessonId = LESSONS.find((l) => l.id === lessonId)?.id ?? null;
     if (berthDepth !== undefined) state.berthDepth = finiteIn(berthDepth, BERTH_RANGE.min, BERTH_RANGE.max, state.berthDepth);
+    if (emptyBallast) state.emptyBallast = emptyBallast;
     if (bookings) state.bookings = bookings.map(cleanBooking);
     if (cargoSeed !== undefined && Number.isFinite(cargoSeed)) state.cargoSeed = cargoSeed;
     if (containers.length) say(state, `Đã mở lại phương án đang làm (${containers.length} container).`);

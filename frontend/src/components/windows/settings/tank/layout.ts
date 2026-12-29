@@ -13,7 +13,7 @@ export const ap = (lcg: number) => px(lcg - FEEDER_LPP / 2);
 
 /** Đường cơ bản trong hình chiếu đứng, đủ chỗ cho cột radar phía trên. */
 const PROFILE_BASE = 238;
-export const PROFILE_H = 246;
+export const PROFILE_H = 268;
 export const py = (height: number) => PROFILE_BASE - height * SY;
 export const PLAN_CENTER = 100;
 export const PLAN_H = 200;

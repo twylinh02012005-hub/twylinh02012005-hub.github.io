@@ -10,7 +10,7 @@ import { MathText } from '../math/MathText';
 const statusMeta: Record<StabilityStatus, { label: string; className: string; tone: FormulaTone }> = {
   unknown: {
     label: 'Chờ dữ liệu',
-    className: 'bg-slate-500/10 text-slate-500 dark:text-slate-400',
+    className: 'bg-slate-500/10 text-slate-600 dark:text-slate-300',
     tone: 'default',
   },
   positive: {
@@ -42,11 +42,11 @@ export function Inspector() {
       <div className="flex items-center justify-between gap-2 border-b border-slate-200 px-3.5 py-3 dark:border-white/10">
         <div>
           <h2 className="text-sm font-semibold text-slate-800 dark:text-slate-100">Thuỷ tĩnh</h2>
-          <p className="text-[11px] text-slate-500 dark:text-slate-400">
+          <p className="text-[12px] text-slate-600 dark:text-slate-300">
             Tích phân theo lát cắt
           </p>
         </div>
-        <span className={`rounded-full px-2 py-1 text-[10px] font-semibold ${meta.className}`}>
+        <span className={`rounded-full px-2 py-1 text-[11.5px] font-semibold ${meta.className}`}>
           <MathText>{meta.label}</MathText>
         </span>
       </div>
@@ -121,7 +121,7 @@ export function Inspector() {
             />
           </>
         ) : (
-          <div className="grid h-full place-items-center px-6 text-center text-xs text-slate-500 dark:text-slate-400">
+          <div className="grid h-full place-items-center px-6 text-center text-xs text-slate-600 dark:text-slate-300">
             Chưa có kết quả. Hạ mớn nước xuống dưới boong để bắt đầu tích phân.
           </div>
         )}

@@ -29,7 +29,7 @@ export function GzTab({ ops, curve, stacked }: { ops: OpsResult; curve: GzCurve;
           markers={curve.gz(maxPoint) <= 0 ? [] : [{ angle: maxPoint, value: curve.gz(maxPoint), label: `GZmax ${formatFixed(curve.gz(maxPoint), 2)} m` }]}
           ratio={stacked ? 0.3 : 0.375}
         />
-        <p className="mt-1 text-[13.2px] text-slate-500 dark:text-slate-400"><MathText>{'Đường liền: $GZ = KN - KG_{hc}\\sin\\varphi - |TCG|\\cos\\varphi$, với TCG ='}</MathText> <Num value={ops.tcg} digits={3} unit="m" fixed /><MathText>. Đường đứt: tiếp tuyến tại gốc, độ dốc bằng GM₀.</MathText> {Number.isFinite(zeroAngle) ? <MathText>{`Góc GZ triệt tiêu ≈ ${formatNumber(zeroAngle, 0)}°.`}</MathText> : curve.gz(maxPoint) > 0 ? <MathText>{'GZ còn dương đến hết 80°.'}</MathText> : <MathText>{'GZ không dương ở mọi góc.'}</MathText>}</p>
+        <p className="mt-1 text-[13.2px] text-slate-600 dark:text-slate-300"><MathText>{'Đường liền: $GZ = KN - KG_{hc}\\sin\\varphi - |TCG|\\cos\\varphi$, với TCG ='}</MathText> <Num value={ops.tcg} digits={3} unit="m" fixed /><MathText>. Đường đứt: tiếp tuyến tại gốc, độ dốc bằng GM₀.</MathText> {Number.isFinite(zeroAngle) ? <MathText>{`Góc GZ triệt tiêu ≈ ${formatNumber(zeroAngle, 0)}°.`}</MathText> : curve.gz(maxPoint) > 0 ? <MathText>{'GZ còn dương đến hết 80°.'}</MathText> : <MathText>{'GZ không dương ở mọi góc.'}</MathText>}</p>
       </section>
       <section className={`flex flex-col rounded-lg border border-slate-200 dark:border-white/10 ${stacked ? 'p-2' : 'p-3'}`}>
         <SectionTitle>Tiêu chuẩn ổn định nguyên vẹn IMO (IS Code 2008)</SectionTitle>

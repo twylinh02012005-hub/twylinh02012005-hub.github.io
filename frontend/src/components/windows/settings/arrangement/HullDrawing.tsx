@@ -16,7 +16,7 @@ function MainFacts() {
     <dl className="grid grid-cols-3 gap-2 sm:grid-cols-5 text-center">
       {FACTS.map(([name, value, digits]) => (
         <div key={name} className="rounded-lg bg-slate-500/10 px-2 py-1.5">
-          <dt className="text-[11px] text-slate-500 dark:text-slate-400"><MathText>{name}</MathText></dt>
+          <dt className="text-[12px] text-slate-600 dark:text-slate-300"><MathText>{name}</MathText></dt>
           <dd className="text-sm font-semibold tabular-nums text-slate-800 dark:text-slate-100"><Num value={value} digits={digits} unit="m" fixed /></dd>
         </div>
       ))}
@@ -43,7 +43,7 @@ export function HullDrawing() {
       <MainFacts />
       <CargoLegend aboard={aboard} colorBy={colorBy} waiting={waiting?.length ?? 0} leaving={lift?.kind === 'discharge' ? lift.queue.length : 0} />
       <div className="overflow-x-auto">
-        <div className="mx-auto min-w-[720px] max-w-[1080px] space-y-4">
+        <div className="mx-auto min-w-[720px] max-w-[1500px] space-y-4">
           <section>
             <h3 className={heading}>Nhìn bên, mũi phía phải</h3>
             <SideView cargo={side} draft={draft} working={working} aboard={aboard} />
@@ -54,7 +54,7 @@ export function HullDrawing() {
           </section>
         </div>
       </div>
-      <p className="text-[11px] text-slate-500 dark:text-slate-400">
+      <p className="text-[12px] text-slate-600 dark:text-slate-300">
         Hình vẽ đúng tỷ lệ theo mô hình 3D. Mũi thẳng đứng, không quả lê; phần tính thủy tĩnh vẫn dùng dáng vỏ gốc. Container là hàng đang có trên tàu, đổi theo từng lượt xếp và dỡ; ô nét đứt xám là chỗ trống trên boong. Nhìn bên: tầng càng đầy màu càng đậm. Nhìn bằng: thấy container trên cùng của mỗi chồng, màu nhạt là hàng trong hầm. Số phía trên là số bay 40 ft, màu cam là bay cẩu đang làm.
       </p>
     </div>

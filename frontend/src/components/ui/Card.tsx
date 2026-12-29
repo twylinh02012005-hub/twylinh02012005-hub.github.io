@@ -51,7 +51,7 @@ export function Card({
             {subtitle && (
               <p
                 className={clsx(
-                  'truncate text-[11px] text-slate-500 dark:text-slate-400',
+                  'truncate text-[12px] text-slate-600 dark:text-slate-300',
                   !compact && 'mt-0.5',
                 )}
               >
@@ -70,7 +70,7 @@ export function Card({
                   aria-controls={bodyId}
                   aria-label={collapsed ? 'Bung ra' : 'Thu gọn'}
                   title={collapsed ? 'Bung ra' : 'Thu gọn'}
-                  className="rounded-md p-1 text-slate-400 transition-colors hover:bg-slate-900/5 hover:text-slate-700 dark:hover:bg-white/10 dark:hover:text-white"
+                  className="rounded-md p-1 text-slate-500 dark:text-slate-400 transition-colors hover:bg-slate-900/5 hover:text-slate-700 dark:hover:bg-white/10 dark:hover:text-white"
                 >
                   <ChevronDown
                     className={clsx('size-4 transition-transform', collapsed && '-rotate-90')}

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { bulkSeconds, cargoPerSecond, paceText } from '../cranePace';
+import { CRANE_SPEEDS, bulkSeconds, cargoPerSecond, cranePace, paceText } from '../cranePace';
 import { gmTone, runMarks, stabilityTrack, stepsAroundLowest, toneSpans, trackSteps } from '../liftTimeline';
 import type { CargoContainer } from '../stowage';
 
@@ -37,8 +37,13 @@ it('vạch: chỗ bắt đầu lượt bay mới hoặc đổi vùng, không tí
   expect(runMarks([])).toEqual([]);
 });
 
+it('không tốc độ nào vượt quá nhịp mắt còn theo kịp từng container', () => {
+  for (const speed of CRANE_SPEEDS) for (const bulk of [true, false]) expect(cranePace(speed, bulk)).toBeLessThanOrEqual(20);
+  expect(Math.max(...CRANE_SPEEDS)).toBe(20);
+});
+
 it('thời gian ước tính tỷ lệ nghịch với tốc độ', () => {
-  expect(bulkSeconds(1000, 16) / bulkSeconds(1000, 64)).toBeCloseTo(4, 9);
-  expect(bulkSeconds(1000, 64) * cargoPerSecond(64, true)).toBeCloseTo(1000, 9);
-  expect(paceText(bulkSeconds(1098, 64))).toBe('65 giây');
+  expect(bulkSeconds(1000, 1) / bulkSeconds(1000, 10)).toBeCloseTo(10, 9);
+  expect(bulkSeconds(1000, 20) * cargoPerSecond(20, true)).toBeCloseTo(1000, 9);
+  expect(paceText(bulkSeconds(706, 20))).toBe('3 phút');
 });

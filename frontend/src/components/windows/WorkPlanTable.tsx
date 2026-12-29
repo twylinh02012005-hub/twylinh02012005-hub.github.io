@@ -15,12 +15,12 @@ export function WorkPlanTable({ onPickBay }: { onPickBay: (bay: number) => void 
   const cargo = useMemo(() => cargoAfterLoading({ containers, lift }), [containers, lift]);
   const rows = useMemo(() => workPlan(cargo, HOME_PORT), [cargo]);
   const transit = cargo.filter((c) => c.origin && c.origin !== HOME_PORT).length;
-  if (!rows.length) return <p className="text-xs text-slate-500 dark:text-slate-400">Tàu chưa có hàng. Nạp một kịch bản hoặc xếp hàng tự động để xem trình tự.</p>;
+  if (!rows.length) return <p className="text-xs text-slate-600 dark:text-slate-300">Tàu chưa có hàng. Nạp một kịch bản hoặc xếp hàng tự động để xem trình tự.</p>;
   return (
     <div className="max-w-4xl space-y-2 overflow-x-auto">
-      <table className="w-full min-w-[640px] border-collapse text-[12px] tabular-nums text-slate-700 dark:text-slate-200">
+      <table className="w-full min-w-[640px] border-collapse text-[12.5px] tabular-nums text-slate-700 dark:text-slate-200">
         <thead>
-          <tr className="text-slate-500 dark:text-slate-400">
+          <tr className="text-slate-600 dark:text-slate-300">
             <th className="py-1 pr-2 text-left font-medium">Công việc</th>
             {BOW_TO_STERN.map((bay) => <th key={bay} className="px-1 py-1 text-center font-medium">Bay {bayCode(bay)}</th>)}
             <th className="py-1 pl-2 text-right font-medium">Tổng</th>
@@ -41,10 +41,10 @@ export function WorkPlanTable({ onPickBay }: { onPickBay: (bay: number) => void 
                         title={`${row.label}, Bay ${bayCode(bay)}: lượt ${cell.turn}, ${cell.count} container, ${formatNumber(cell.tonnes, 0)} t`}
                         className="inline-flex w-full items-center justify-center gap-1.5 rounded px-1 py-1 hover:bg-cyan-500/10"
                       >
-                        <span className="grid size-[18px] place-items-center rounded-full bg-cyan-700 text-[10.5px] font-semibold text-white">{cell.turn}</span>
+                        <span className="grid size-[18px] place-items-center rounded-full bg-cyan-700 text-[12px] font-semibold text-white">{cell.turn}</span>
                         {cell.count}
                       </button>
-                    ) : <span className="text-slate-400">–</span>}
+                    ) : <span className="text-slate-500 dark:text-slate-400">–</span>}
                   </td>
                 );
               })}
@@ -53,7 +53,7 @@ export function WorkPlanTable({ onPickBay }: { onPickBay: (bay: number) => void 
           ))}
         </tbody>
       </table>
-      <p className="text-[11.5px] text-slate-500 dark:text-slate-400">
+      <p className="text-[12.5px] text-slate-600 dark:text-slate-300">
         Số trong vòng tròn là lượt làm hàng, số bên cạnh là số container. Hai bay cùng lượt do hai cẩu làm song song, từ giữa tàu ra hai đầu.
         {transit > 0 && ` Có ${transit} container quá cảnh đã ở trên tàu, không phải xếp.`}
       </p>

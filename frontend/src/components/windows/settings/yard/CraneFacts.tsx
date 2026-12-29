@@ -11,10 +11,10 @@ const FACTS: [string, number][] = [
 /** Kích thước chính của cẩu bờ, lấy từ mô hình 3D. */
 export function CraneFacts() {
   return (
-    <dl className="grid grid-cols-3 gap-2 text-[11px]">
+    <dl className="grid grid-cols-3 gap-2 text-[12px]">
       {FACTS.map(([label, value]) => (
         <div key={label} className="rounded-lg bg-slate-900/5 px-2.5 py-1.5 dark:bg-white/[0.03]">
-          <dt className="text-slate-500 dark:text-slate-400">{label}</dt>
+          <dt className="text-slate-600 dark:text-slate-300">{label}</dt>
           <dd className="font-semibold text-slate-800 dark:text-slate-100"><Num value={value} digits={1} unit="m" fixed /></dd>
         </div>
       ))}

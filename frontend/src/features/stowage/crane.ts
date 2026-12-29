@@ -1,8 +1,14 @@
 import { isDraft, original, type PayloadAction } from '@reduxjs/toolkit';
 import type { CargoContainer } from '../../services/stowage';
 import { bayTurn } from '../../services/workPlan';
-import { pumpsWhenEmpty } from './rules';
-import { dropStaleRefs, sailingBallast, say, type StowageState } from './state';
+import { addingPicks, pumpsWhenEmpty } from './rules';
+import { dropStaleRefs, emptyShipBallast, say, type StowageState } from './state';
+
+/** Nói rõ vừa bơm tới mức nào. */
+export const EMPTY_NOTE = {
+  berth: 'Đã bơm ít nước dằn, đủ để nằm cầu. Trước khi rời bến, chọn mức Ra biển ở mục Vùng nước tại cảng.',
+  sea: 'Đã bơm nước dằn để tàu đủ mớn và chân vịt ngập hết.',
+} as const;
 
 /** Mảng gốc: duyệt bản nháp của Immer phải bọc từng container. Chỉ dùng khi reducer chưa sửa mảng đó tại chỗ. */
 export const raw = <T,>(value: T): T => (isDraft(value) ? original(value as object) as T : value);
@@ -26,6 +32,12 @@ export function stageCargo(state: StowageState, cargo: CargoContainer[], append 
 
 export function stageDischarge(state: StowageState, cargo: CargoContainer[], bulk = false): void {
   if (!cargo.length) return;
+  if (state.lift && addingPicks(state.lift)) {
+    // Hàng boong đi trước thì nắp hầm mới mở được; cùng vùng thì theo thứ tự người dùng bấm.
+    state.lift.queue = [...raw(state.lift.queue), ...cargo].sort((a, b) => Number(b.zone === 'deck') - Number(a.zone === 'deck'));
+    state.lift.total += cargo.length;
+    return;
+  }
   // Dỡ hàng boong trước, trong mỗi vùng dỡ từng bay từ tầng trên xuống.
   const queue = [...cargo].sort((a, b) => Number(b.zone === 'deck') - Number(a.zone === 'deck')
     || bayTurn(a.bay) - bayTurn(b.bay) || a.bay - b.bay || b.tier - a.tier || a.row - b.row);
@@ -44,10 +56,10 @@ export function endLift(state: StowageState): void {
   state.lastRun = { order: [...raw(lift.done), ...raw(lift.queue)], kind, bulk, epoch };
   if (pumpsWhenEmpty(state, state.containers.length)) {
     state.lastRun.tanks = { ballastFill: state.ballastFill, tankFills: raw(state.tankFills) };
-    Object.assign(state, sailingBallast(state.tankFills));
+    Object.assign(state, emptyShipBallast(state.emptyBallast, state.tankFills));
     // Mức nước vừa đổi không do kéo thanh trượt, nên lần kéo sau là một bước hoàn tác mới.
     state.lastEdit = null;
-    say(state, 'Tàu đã hết hàng. Đã bơm nước dằn để tàu đủ mớn và chân vịt ngập hết.');
+    say(state, `Tàu đã hết hàng. ${EMPTY_NOTE[state.emptyBallast]}`);
   }
   state.lift = null;
   dropStaleRefs(state);
@@ -99,7 +111,7 @@ export const craneReducers = {
     if (lift.paused) return;
     lift.viewing = false;
     // Lượt trước đã kết thúc bằng Tức thời: chạy lại thì cần một tốc độ xem được.
-    if (!state.speed) state.speed = 16;
+    if (!state.speed) state.speed = 10;
   },
   landCargo(state: StowageState) { landItems(state, (_item, index) => index === 0); },
   landCargoAt(state: StowageState, action: PayloadAction<number>) {
@@ -109,7 +121,7 @@ export const craneReducers = {
   landCargoBatch(state: StowageState, action: PayloadAction<number[]>) {
     landItems(state, (item) => action.payload.includes(item.id));
   },
-  /** Chạy nhanh: làm xong ngay chừng này container đầu hàng đợi. */
+  /** Làm xong ngay chừng này container đầu hàng đợi. */
   landNext(state: StowageState, action: PayloadAction<number>) {
     landItems(state, (_item, index) => index < action.payload);
   },

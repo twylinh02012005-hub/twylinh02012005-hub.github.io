@@ -11,7 +11,7 @@ import {
   type PortId,
 } from '../../services/stowage';
 import { tierCapacity } from '../../services/autoStow';
-import { sailingBallast, type LoadSnapshot, type StowageState } from './state';
+import { emptyShipBallast, type Lift, type LoadSnapshot, type StowageState } from './state';
 
 // Luật xếp dỡ: chỉ đọc state, không thay đổi gì.
 
@@ -29,8 +29,18 @@ export function afterLift(state: StowageState): LoadSnapshot {
   if (lift?.kind !== 'discharge') return { ...now, containers: cargoAfterLoading(state) };
   const leaving = new Set(lift.queue.map((c) => c.id));
   const containers = state.containers.filter((c) => !leaving.has(c.id));
-  return { ...now, containers, tanks: pumpsWhenEmpty(state, containers.length) ? sailingBallast(state.tankFills).tankFills : now.tanks };
+  return { ...now, containers, tanks: pumpsWhenEmpty(state, containers.length) ? emptyShipBallast(state.emptyBallast, state.tankFills).tankFills : now.tanks };
 }
+
+/** Lượt cẩu đang dỡ từng container người dùng bấm chọn: bấm thêm ô thì nối vào lượt này. */
+export const addingPicks = (lift: Lift | null): boolean => lift?.kind === 'discharge' && !lift.bulk && !lift.viewing;
+
+/** Hàng còn chọn để dỡ được: bỏ những container đã bấm và đang chờ cẩu. */
+export const pickableCargo = (state: Pick<StowageState, 'containers' | 'lift'>): CargoContainer[] => {
+  if (!state.lift || !addingPicks(state.lift)) return state.containers;
+  const picked = new Set(state.lift.queue.map((c) => c.id));
+  return state.containers.filter((c) => !picked.has(c.id));
+};
 
 export function placementTier(items: CargoContainer[], bay: number, row: number, zone: CargoZone,
   feet: 20 | 40, half: BayHalf): number {

@@ -16,8 +16,6 @@ export interface CraneWork {
   /** Vị trí ô trên tàu, theo hệ tọa độ của cảnh. */
   place: (item: CargoContainer) => Vector3;
   look: (item: CargoContainer) => CraneCargo;
-  /** Chạy nhanh: hàng lên tàu theo nhóm ở nơi khác, hai cẩu chỉ đứng ở bay đang làm. */
-  grouped?: boolean;
   /** Đổi sau mỗi lần tua: việc đang làm dở không còn đúng nữa. */
   epoch?: number;
 }
@@ -52,10 +50,6 @@ export class CraneCrew {
     const steps = Math.max(1, Math.ceil(Math.max(craneSeconds, trafficSeconds) / STEP));
     for (let i = 0; i < steps; i += 1) {
       if (trafficSeconds) this.port.advanceTraffic(trafficSeconds / steps);
-      if (work?.grouped) {
-        moving = this.hover(craneSeconds / steps, work) || moving;
-        continue;
-      }
       // Hàng đợi trong store chỉ đổi ở cuối khung hình, nên phải tự bỏ những container vừa xong.
       const queue = work ? work.queue.filter((c) => !landed.includes(c)) : [];
       moving = this.step(craneSeconds / steps, work, queue, landed) || moving;
@@ -101,26 +95,6 @@ export class CraneCrew {
     cycle.item = null;
     cycle.next = null;
     cycle.progress = 0;
-  }
-
-  /** Mỗi cẩu tới một bay đang làm rồi đứng đó, không gắp hàng. Hai cẩu giữ thứ tự bay như lúc làm thật. */
-  private hover(seconds: number, work: CraneWork): boolean {
-    const first = work.queue[0];
-    const second = work.queue.find((c) => c.zone === first?.zone && c.bay !== first.bay);
-    const targets = [first, second].filter((c) => !!c).sort((a, b) => a.bay - b.bay);
-    const wanted = targets.length === 1 && targets[0].bay >= BAY_CENTERS.length / 2 ? [undefined, targets[0]] : targets;
-    let moving = false;
-    for (const [i, cycle] of this.cycles.entries()) {
-      const target = wanted[i];
-      if (cycle.item && cycle.item.bay !== target?.bay) this.release(i);
-      if (target) cycle.item ??= target;
-      cycle.next = null;
-      cycle.progress = 0;
-      const dt = work.running ? seconds : 0;
-      if (cycle.item) this.port.drive(i, dt, work.place(cycle.item), 0, work.look(cycle.item), work.kind);
-      moving = !!cycle.item || !!this.port.drive(i, dt, null, 0) || moving;
-    }
-    return moving;
   }
 
   private pick(queue: CargoContainer[], kind: CraneWork['kind'], bay: number, zone: CargoContainer['zone'], finishing?: CargoContainer) {

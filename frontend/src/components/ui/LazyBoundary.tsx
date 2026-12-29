@@ -30,7 +30,7 @@ export function LazyBoundary({ children, label = 'Đang tải…' }: { children:
     <LoadErrorBoundary>
       <Suspense
         fallback={
-          <div role="status" className="flex h-full min-h-24 items-center justify-center gap-2 text-xs text-slate-500 dark:text-slate-400">
+          <div role="status" className="flex h-full min-h-24 items-center justify-center gap-2 text-xs text-slate-600 dark:text-slate-300">
             <Loader2 className="size-4 animate-spin text-cyan-500" />
             {label}
           </div>

@@ -13,7 +13,7 @@ const box = (id: number, bay: number, zone: CargoContainer['zone'] = 'hold') => 
 
 it('nhịp cẩu tăng đúng theo tốc độ đã chọn', () => {
   expect(cranePace(1, false)).toBe(1);
-  for (const bulk of [false, true]) for (const rate of [4, 16]) expect(cranePace(rate, bulk)).toBeCloseTo(rate * cranePace(1, bulk));
+  for (const bulk of [false, true]) for (const rate of [5, 10]) expect(cranePace(rate, bulk)).toBeCloseTo(rate * cranePace(1, bulk));
 });
 
 describe('hai cẩu làm hàng', () => {

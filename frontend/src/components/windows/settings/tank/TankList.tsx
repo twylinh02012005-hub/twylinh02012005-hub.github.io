@@ -10,7 +10,7 @@ export function TankList({ selected, onSelect }: { selected: string; onSelect: (
   const boxRef = useRevealActive<HTMLDivElement>(selected);
   return (
     <div ref={boxRef} className={`max-h-[240px] ${tableBox}`}>
-      <table className="w-full min-w-[460px] border-collapse text-[11px] text-slate-600 dark:text-slate-300">
+      <table className="w-full min-w-[460px] border-collapse text-[12px] text-slate-600 dark:text-slate-300">
         <thead className={thead}>
           <tr>
             <th className={thText}>Két</th>

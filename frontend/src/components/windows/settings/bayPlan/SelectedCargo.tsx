@@ -22,7 +22,7 @@ export function SelectedCargo({ item, accessible, moving, onMove }: {
     <section className="rounded-lg border border-cyan-500/40 bg-cyan-500/[0.04] p-3">
       <div className="flex flex-wrap items-center justify-between gap-2">
         <div>
-          <p className="text-[11px] uppercase tracking-wide text-slate-500 dark:text-slate-400">Container đang chọn</p>
+          <p className="text-[12px] uppercase tracking-wide text-slate-600 dark:text-slate-300">Container đang chọn</p>
           <p className="tabular-nums text-lg font-semibold tracking-wider text-slate-800 dark:text-slate-100">
             {positionCodeSpaced(item)}
           </p>
@@ -48,17 +48,17 @@ export function SelectedCargo({ item, accessible, moving, onMove }: {
           </Button>
         </div>
       </div>
-      <dl className="mt-2 grid grid-cols-2 gap-x-4 gap-y-1 text-[11px] sm:grid-cols-3">
-        <div><dt className="text-slate-500 dark:text-slate-400">Bay (BB)</dt><dd className="tabular-nums">{positionCodeSpaced(item).slice(0,2)} — bay 40′ thứ {BAY_CENTERS.length - item.bay} từ mũi</dd></div>
-        <div><dt className="text-slate-500 dark:text-slate-400">Row (RR)</dt><dd className="tabular-nums">{rowCode(item.row)} — {sideName(item.row)}</dd></div>
-        <div><dt className="text-slate-500 dark:text-slate-400">Tier (TT)</dt><dd className="tabular-nums">{tierCode(item.zone, item.tier)} — {item.zone === 'deck' ? 'trên boong' : 'trong hầm'}, tầng {item.tier + 1}</dd></div>
-        <div><dt className="text-slate-500 dark:text-slate-400">Cảng dỡ</dt><dd>{PORTS.find((p) => p.id === item.port)?.name}</dd></div>
-        <div><dt className="text-slate-500 dark:text-slate-400"><MathText>Khối lượng $w$</MathText></dt><dd className="tabular-nums"><Num value={item.weight} digits={1} unit="t" /></dd></div>
-        <div><dt className="text-slate-500 dark:text-slate-400"><MathText>VCG $z$ (từ ky)</MathText></dt><dd className="tabular-nums"><Num value={position.vcg} unit="m" /></dd></div>
-        <div><dt className="text-slate-500 dark:text-slate-400"><MathText>LCG $x$ (từ AP)</MathText></dt><dd className="tabular-nums"><Num value={position.lcgFromAP} unit="m" /></dd></div>
-        <div><dt className="text-slate-500 dark:text-slate-400"><MathText>TCG $y$ (+ phải)</MathText></dt><dd className="tabular-nums"><Num value={position.tcg} unit="m" /></dd></div>
+      <dl className="mt-2 grid grid-cols-2 gap-x-4 gap-y-1 text-[12px] sm:grid-cols-3">
+        <div><dt className="text-slate-600 dark:text-slate-300">Bay (BB)</dt><dd className="tabular-nums">{positionCodeSpaced(item).slice(0,2)} — bay 40′ thứ {BAY_CENTERS.length - item.bay} từ mũi</dd></div>
+        <div><dt className="text-slate-600 dark:text-slate-300">Row (RR)</dt><dd className="tabular-nums">{rowCode(item.row)} — {sideName(item.row)}</dd></div>
+        <div><dt className="text-slate-600 dark:text-slate-300">Tier (TT)</dt><dd className="tabular-nums">{tierCode(item.zone, item.tier)} — {item.zone === 'deck' ? 'trên boong' : 'trong hầm'}, tầng {item.tier + 1}</dd></div>
+        <div><dt className="text-slate-600 dark:text-slate-300">Cảng dỡ</dt><dd>{PORTS.find((p) => p.id === item.port)?.name}</dd></div>
+        <div><dt className="text-slate-600 dark:text-slate-300"><MathText>Khối lượng $w$</MathText></dt><dd className="tabular-nums"><Num value={item.weight} digits={1} unit="t" /></dd></div>
+        <div><dt className="text-slate-600 dark:text-slate-300"><MathText>VCG $z$ (từ ky)</MathText></dt><dd className="tabular-nums"><Num value={position.vcg} unit="m" /></dd></div>
+        <div><dt className="text-slate-600 dark:text-slate-300"><MathText>LCG $x$ (từ AP)</MathText></dt><dd className="tabular-nums"><Num value={position.lcgFromAP} unit="m" /></dd></div>
+        <div><dt className="text-slate-600 dark:text-slate-300"><MathText>TCG $y$ (+ phải)</MathText></dt><dd className="tabular-nums"><Num value={position.tcg} unit="m" /></dd></div>
       </dl>
-      <p className="mt-2 text-[10.5px] text-slate-500 dark:text-slate-400">
+      <p className="mt-2 text-[12px] text-slate-600 dark:text-slate-300">
         Mômen của container: <MathText>{'$w\\,z =$'}</MathText> <Num value={item.weight * position.vcg} digits={0} unit="t·m" /> (đứng), <MathText>{'$w\\,x =$'}</MathText>{' '}
         <Num value={item.weight * position.lcgFromAP} digits={0} unit="t·m" /> (dọc), <MathText>{'$w\\,y =$'}</MathText>{' '}
         <Num value={item.weight * position.tcg} digits={1} unit="t·m" /> (ngang).

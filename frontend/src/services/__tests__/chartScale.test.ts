@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { gzAreaPath, gzLinePath, gzScale } from '../../components/charts/gzGeometry';
 import { formatFixed } from '../../utils/math';
-import { angleTicks, chartFrame, linePath, niceAxis } from '../chartScale';
+import { angleTicks, chartFrame, linePath, minorTicks, niceAxis } from '../chartScale';
 import { criterionDigits } from '../criteria';
 
 describe('trục đồ thị', () => {
@@ -26,6 +26,16 @@ describe('trục đồ thị', () => {
   it('sai lệch rất nhỏ dưới 0 không thêm cả một bước vào trục', () => {
     expect(niceAxis(-0.001, 9.4).from).toBe(0);
     expect(niceAxis(-0.5, 9.4).from).toBeLessThan(0);
+  });
+
+  it('ô nhỏ chia đều ô lớn, tròn số, không trùng vạch lớn; hình quá nhỏ thì bớt vạch', () => {
+    const px = (scale: number) => (v: number) => v * scale;
+    expect(minorTicks([0, 10, 20], { from: 0, to: 20 }, px(6))).toEqual([2, 4, 6, 8, 12, 14, 16, 18]);
+    expect(minorTicks([0, 2, 4], { from: 0, to: 4 }, px(40))).toEqual([0.5, 1, 1.5, 2.5, 3, 3.5]);
+    expect(minorTicks([-2, 0], { from: -2, to: 0 }, px(8))).toEqual([-1]);
+    expect(minorTicks([0, 10], { from: 0, to: 10 }, px(1))).toEqual([]);
+    // Trục bắt đầu trước vạch lớn đầu tiên, vd. sức bền dọc từ −4 m.
+    expect(minorTicks([0, 20], { from: -6, to: 20 }, px(5))).toEqual([-5, 5, 10, 15]);
   });
 
   it('dữ liệu phẳng vẫn ra trục dùng được', () => {

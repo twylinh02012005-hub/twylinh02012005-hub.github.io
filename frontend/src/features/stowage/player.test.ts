@@ -9,10 +9,10 @@ const init = () => reducer(undefined, { type: 'init' });
 const run = (state: StowageState, ...actions: Parameters<typeof reducer>[1][]) => actions.reduce(reducer, state);
 const ids = (cargo: readonly CargoContainer[]) => cargo.map((c) => c.id).sort((a, b) => a - b);
 const load = (s: StowageState) => ({ cargo: ids(s.containers), ballast: s.ballastFill, tanks: s.tankFills, density: s.density });
-const loading = () => run(init(), plan.setCraneSpeed(16), plan.applyScenario({ id: 'good', animate: true }));
-const discharging = () => run(init(), plan.setCraneSpeed(16), plan.applyScenario({ id: 'good', animate: false }), plan.dischargePort('danang'));
+const loading = () => run(init(), plan.setCraneSpeed(10), plan.applyScenario({ id: 'good', animate: true }));
+const discharging = () => run(init(), plan.setCraneSpeed(10), plan.applyScenario({ id: 'good', animate: false }), plan.dischargePort('danang'));
 /** Tàu chỉ có hàng một cảng: dỡ xong thì hết hàng và tự bơm nước dằn. */
-const lastPort = () => run(init(), plan.setCraneSpeed(16), plan.applyScenario({ id: 'good', animate: false }),
+const lastPort = () => run(init(), plan.setCraneSpeed(10), plan.applyScenario({ id: 'good', animate: false }),
   plan.dischargePort('danang'), plan.completeCrane(), plan.dischargePort('haiphong'), plan.completeCrane(), plan.dischargePort('hongkong'));
 
 describe.each([['xếp', loading], ['dỡ', discharging]] as const)('tua lượt %s', (_name, start) => {
@@ -110,7 +110,7 @@ describe('lượt vừa xong được giữ tới khi hàng đổi', () => {
   });
   it('kết thúc bằng Tức thời rồi chạy lại thì có tốc độ để xem', () => {
     const s = run(loading(), plan.setCraneSpeed(0), plan.seekCrane(0), plan.pauseCrane());
-    expect([s.speed, s.lift!.paused]).toEqual([16, false]);
+    expect([s.speed, s.lift!.paused]).toEqual([10, false]);
   });
 });
 

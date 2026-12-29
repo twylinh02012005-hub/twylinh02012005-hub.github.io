@@ -8,20 +8,22 @@ import {
 } from '../../services/stowage';
 import { positionCodeSpaced } from '../../services/autoStow';
 import { formatNumber } from '../../utils/math';
-import { stageCargo, stageDischarge } from './crane';
+import { EMPTY_NOTE, stageCargo, stageDischarge } from './crane';
 import { ballastChange, record } from './history';
 import { portName } from './labels';
 import { leaveReplay } from './player';
 import {
+  addingPicks,
   cargoAfterLoading,
   hatchClosed,
   isContainerAccessible,
+  pickableCargo,
   placementTier,
   rehandledFor,
   settleStacks,
   topOverall,
 } from './rules';
-import { dropStaleRefs, sailingBallast, say, type StowageState } from './state';
+import { dropStaleRefs, emptyShipBallast, say, type StowageState } from './state';
 
 function loadContainer(state: StowageState, bay: number, row: number, zone: CargoZone, exactTier?: number, requestedHalf?: BayHalf): void {
   if (state.lift?.kind === 'discharge') {
@@ -62,9 +64,10 @@ function loadContainer(state: StowageState, bay: number, row: number, zone: Carg
   state.selectedId = id;
 }
 
+/** Dỡ một container; cẩu còn đang dỡ các container bấm trước thì xếp hàng chờ. */
 function dischargeOne(state: StowageState, container: CargoContainer): void {
-  if (state.lift) return;
-  record(state, 'discharge', `Dỡ ${formatNumber(container.weight, 1)} t (${portName(container.port)}) tại ${positionCodeSpaced(container)}`);
+  if (state.lift && !addingPicks(state.lift)) return;
+  record(state, 'discharge', `Dỡ ${formatNumber(container.weight, 1)} t (${portName(container.port)}) tại ${positionCodeSpaced(container)}`, addingPicks(state.lift));
   stageDischarge(state, [container]);
 }
 
@@ -96,12 +99,13 @@ export const cargoReducers = {
       return;
     }
 
-    if (state.lift) {
+    if (state.lift && !(state.mode === 'remove' && addingPicks(state.lift))) {
       say(state, 'Chờ cẩu hoàn tất trước khi dỡ hoặc di chuyển.');
       return;
     }
-    const top = topOverall(state, bay, row);
-    if (top && !isContainerAccessible(state, top) && !state.moveSource) {
+    const ship = { ...state, containers: pickableCargo(state) };
+    const top = topOverall(ship, bay, row);
+    if (top && !isContainerAccessible(ship, top) && !state.moveSource) {
       say(state, 'Bay này còn hàng trên nắp hầm. Dỡ hàng trên boong của bay trước.');
       return;
     }
@@ -136,8 +140,9 @@ export const cargoReducers = {
     loadContainer(state, bay, row, zone, tier, action.payload.half);
   },
   dischargeContainer(state: StowageState, action: PayloadAction<number>) {
-    const container = state.containers.find((item) => item.id === action.payload);
-    if (state.lift || !container || !isContainerAccessible(state, container)) return;
+    const ship = { ...state, containers: pickableCargo(state) };
+    const container = ship.containers.find((item) => item.id === action.payload);
+    if (!container || !isContainerAccessible(ship, container)) return;
     dischargeOne(state, container);
   },
   moveContainer(state: StowageState, action: PayloadAction<{ id: number; bay: number; row: number; half?: BayHalf; tier?: number }>) {
@@ -182,14 +187,14 @@ export const cargoReducers = {
     leaveReplay(state);
     const aboard = state.containers.length;
     if (!aboard && !state.lift) return;
-    const ballast = sailingBallast(state.tankFills);
+    const ballast = emptyShipBallast(state.emptyBallast, state.tankFills);
     const pumped = Math.abs(ballast.ballastFill - state.ballastFill) > 0.005 ? `, bơm nước dằn ${ballastChange(state.ballastFill, ballast.ballastFill)}` : '';
     const label = (aboard ? `Dỡ toàn bộ ${aboard} container` : 'Hủy lượt xếp, tàu chưa có hàng') + pumped;
     record(state, 'discharge', label);
     state.containers = [];
     // Tàu rỗng mà giữ nước dằn của lúc chở hàng thì nổi quá cao, chân vịt không ngập hết.
     Object.assign(state, ballast);
-    if (pumped) say(state, `${label} để tàu đủ mớn khi không có hàng.`);
+    if (pumped) say(state, `${label}. ${EMPTY_NOTE[state.emptyBallast]}`);
     state.scenarioId = undefined;
     state.lessonId = null;
     dropStaleRefs(state);

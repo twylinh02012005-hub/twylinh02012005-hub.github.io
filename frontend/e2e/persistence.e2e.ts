@@ -4,7 +4,7 @@ const openSaved = (count: number) => `Mở phương án (${count})`;
 
 test('lưu, mở lại và xóa phương án', async ({ app, page }) => {
   await app.open();
-  const cargo = await app.loadScenario('Điều kiện tải một phần');
+  const cargo = await app.loadScenario('Chở vơi, còn nhiều chỗ trống');
   await app.button('Lưu phương án').click();
   await expect(app.toast('Đã lưu phương án')).toBeVisible();
 
@@ -25,7 +25,7 @@ test('lưu, mở lại và xóa phương án', async ({ app, page }) => {
 
 test('phương án không đạt được đánh dấu Sai khi lưu', async ({ app }) => {
   await app.open();
-  await app.loadScenario('Sai: Trọng tâm quá cao, GM âm');
+  await app.loadScenario('Sai: Hàng nặng trên boong, GM âm');
   await expect(app.status).toContainText('Chưa đạt');
   await app.button('Lưu phương án').click();
   await expect(app.toast('Cảnh báo')).toBeVisible();
@@ -35,7 +35,7 @@ test('phương án không đạt được đánh dấu Sai khi lưu', async ({ a
 
 test('tải lại trang giữ phần đang làm, mở trang mới thì tàu trống', async ({ app, page, context }) => {
   await app.open();
-  const title = 'Điều kiện khai thác đa cảng';
+  const title = 'Ghé nhiều cảng, có hàng quá cảnh';
   const cargo = await app.loadScenario(title);
   const depth = app.controls.getByRole('textbox', { name: /Độ sâu cầu bến/ });
   await depth.fill('14');

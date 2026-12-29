@@ -5,15 +5,12 @@ const BULK_BOOST = 1.5;
 /** Đo trên mô hình: hai cẩu đặt được một container sau chừng này ở nhịp 1 (s), kể cả lúc chờ xe và chuyển bay. */
 const CREW_SECONDS = 5.9;
 
-/** Nhịp chạy của cẩu và xe so với tốc độ thật. Nhanh đến đâu mỗi cẩu vẫn gắp và thả từng container một. */
-export const cranePace = (rate: number, bulk: boolean): number => rate * (bulk ? BULK_BOOST : 1);
+/** Các tốc độ chọn được. Quá 20× thì mắt không còn theo kịp từng container. */
+export const CRANE_SPEEDS = [1, 5, 10, 20] as const;
+export const TOP_SPEED = 20;
 
-/**
- * Từ tốc độ này, một lượt cẩu chỉ còn vài khung hình nên không vẽ từng container nữa: hàng lên tàu theo nhóm,
- * hai cẩu đứng ở bay đang làm với nhịp của tốc độ nhanh nhất còn nhìn kịp.
- */
-export const GROUPED_RATE = 64;
-export const VISIBLE_RATE = 16;
+/** Nhịp chạy của cẩu và xe so với tốc độ thật. Nhanh đến đâu mỗi cẩu vẫn gắp và thả từng container một. */
+export const cranePace = (rate: number, bulk: boolean): number => Math.min(rate * (bulk ? BULK_BOOST : 1), TOP_SPEED);
 
 /** Số container hai cẩu làm xong trong một giây. */
 export const cargoPerSecond = (rate: number, bulk: boolean): number => cranePace(rate, bulk) / CREW_SECONDS;

@@ -26,7 +26,7 @@ export function PortCalls({ ports }: { ports: PortCargo[] }) {
           </Button>
         ))}
       </div>
-      <p className="mt-1 text-[10.5px] text-slate-500 dark:text-slate-400">
+      <p className="mt-1 text-[12px] text-slate-600 dark:text-slate-300">
         <MathText>Dỡ theo đúng thứ tự cảng để không phải đảo hàng. Sau mỗi lần dỡ, xem bảng “Ảnh hưởng thao tác” để thấy Δ, mớn,
         chúi, KG và GM thay đổi.</MathText>
       </p>

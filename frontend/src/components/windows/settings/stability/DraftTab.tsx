@@ -61,7 +61,7 @@ export function DraftTab({ ops }: { ops: OpsResult }) {
         formula={t`f = D - T_M,\qquad \varphi_d = \arctan\dfrac{2f}{B}`}
         substitution={t`f = ${tn(FEEDER_DEPTH, 1)} - ${tn(ops.draftMid, 3)} = ${tn(ops.freeboard, 3)}\,\mathrm{m},\quad \varphi_d = \arctan\dfrac{2\times ${tn(ops.freeboard, 3)}}{${tn(B, 0)}} = \mathbf{${tn(ops.deckEdgeAngle, 1)}^\circ}`}
       />
-      <p className="text-[10.5px] text-slate-500 dark:text-slate-400">
+      <p className="text-[12px] text-slate-600 dark:text-slate-300">
         <MathText>Độ chúi được coi là nhỏ khi |t| ≤ 1,5 % L =</MathText> <Num value={0.015 * L} digits={1} unit="m" /><MathText>; khi đó mớn tại LCF lấy bằng mớn của
         tàu cân bằng cùng thể tích.</MathText>
       </p>

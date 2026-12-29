@@ -28,6 +28,25 @@ export function angleTicks({ from, to }: Range, widthPx: number, minGapPx = 34):
   return ticks;
 }
 
+/** Khoảng cách nhỏ nhất giữa hai vạch nhỏ (px); sát hơn thì lưới thành mảng xám. */
+const MIN_CELL = 7;
+
+/** Các vạch nhỏ chia mỗi ô lớn thành 4 hoặc 5 ô tròn số, như giấy kẻ ô; ô quá hẹp thì chia đôi hoặc thôi. */
+export function minorTicks(ticks: readonly number[], { from, to }: Range, toPx: (value: number) => number): number[] {
+  if (ticks.length < 2) return [];
+  const step = ticks[1] - ticks[0];
+  const gap = Math.abs(toPx(ticks[1]) - toPx(ticks[0]));
+  const lead = Number(step.toExponential()[0]);
+  const parts = [lead === 2 ? 4 : 5, 2].find((n) => gap / n >= MIN_CELL);
+  if (!parts) return [];
+  const small = step / parts;
+  const minor: number[] = [];
+  for (let i = Math.ceil((from - ticks[0]) / small - 1e-9); ticks[0] + i * small <= to + small * 1e-6; i += 1) {
+    if (i % parts) minor.push(snap(ticks[0] + i * small, small));
+  }
+  return minor;
+}
+
 /** Khung vẽ: đổi giá trị trên hai trục sang px. */
 export interface ChartFrame {
   width: number;
@@ -35,13 +54,15 @@ export interface ChartFrame {
   pad: Padding;
   x: (value: number) => number;
   y: (value: number) => number;
+  xRange: Range;
+  yRange: Range;
 }
 
 export function chartFrame(width: number, height: number, pad: Padding, xRange: Range, yRange: Range): ChartFrame {
   const w = width - pad.left - pad.right;
   const h = height - pad.top - pad.bottom;
   return {
-    width, height, pad,
+    width, height, pad, xRange, yRange,
     x: (v) => pad.left + ((v - xRange.from) / (xRange.to - xRange.from)) * w,
     y: (v) => pad.top + ((yRange.to - v) / (yRange.to - yRange.from)) * h,
   };

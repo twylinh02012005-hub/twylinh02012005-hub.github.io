@@ -4,8 +4,12 @@ import { hullPaths, type Scale } from '../drawing/shipDrawing';
 
 // Bản vẽ đúng tỷ lệ: cùng số px mỗi mét cho chiều dài, chiều cao và chiều rộng.
 export const S = 5.6;
-export const VIEW_W = 1010;
-export const X = (z: number) => 84 + (z + 75) * S;
+export const VIEW_W = 1034;
+/** Hết mặt nước, rồi tới đường kích thước đứng ở mép phải. */
+export const WATER_W = 980;
+export const DIMENSION_X = 996;
+/** Chừa bên trái đủ chỗ cho nhãn mớn nước. */
+export const X = (z: number) => 106 + (z + 75) * S;
 const BASE_Y = 268;
 export const H = (height: number) => BASE_Y - height * S;
 export const PLAN_Y = 104;

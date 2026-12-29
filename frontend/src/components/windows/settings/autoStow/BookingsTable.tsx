@@ -49,12 +49,12 @@ export function BookingsTable({ bookings }: { bookings: Booking[] }) {
   return (
     <section>
       <SectionTitle>1. Danh sách hàng theo cảng</SectionTitle>
-      <p className="-mt-1 mb-1 text-[11px] text-slate-500 dark:text-slate-400">
+      <p className="-mt-1 mb-1 text-[12px] text-slate-600 dark:text-slate-300">
         Tối đa {limit} container để giữ tầm nhìn buồng lái · {formatNumber(bayPlanCapacityTeu())} TEU nếu xếp kín mọi ô
       </p>
-      <table className="w-full text-[11px]">
+      <table className="w-full text-[12px]">
         <thead>
-          <tr className="text-left align-bottom text-slate-500 dark:text-slate-400">
+          <tr className="text-left align-bottom text-slate-600 dark:text-slate-300">
             <th className="py-1 font-medium">Cảng dỡ (thứ tự)</th>
             <th className="w-20 py-1 text-right font-medium">Số container</th>
             <th className="w-20 py-1 text-right font-medium"><MathText>{'$w_{\\min}$ (t)'}</MathText></th>
@@ -67,7 +67,7 @@ export function BookingsTable({ bookings }: { bookings: Booking[] }) {
           ))}
         </tbody>
       </table>
-      <div className="mt-1 flex flex-wrap items-center justify-between gap-x-2 gap-y-1 text-[11px] text-slate-500 dark:text-slate-400">
+      <div className="mt-1 flex flex-wrap items-center justify-between gap-x-2 gap-y-1 text-[12px] text-slate-600 dark:text-slate-300">
         <span>
           Tổng {formatNumber(requested)} container{requested > limit && <span className="text-rose-600 dark:text-rose-400"> — vượt mức tối đa, phần dư sẽ để lại</span>}
         </span>

@@ -1,10 +1,11 @@
+import { configureStore } from '@reduxjs/toolkit';
 import { describe, expect, it } from 'vitest';
 import type { RootState } from '../app/store';
 import settingsReducer, { pointCloudDefaults, resetSettings, updateSettings } from './settings/settingsSlice';
 import uiReducer, { followSelection, toggleFold, updateUi } from './ui/uiSlice';
 import windowsReducer, {
-  closeWindow, dockWindow, focusWindow, moveWindow, openWindow, selectDockedWindows, selectFloatingWindows,
-  selectOpenWindows, selectScreenCovered, toggleMaximizeWindow, undockWindow,
+  closeWindow, dockWindow, focusWindow, moveWindow, openWindow, openWindowBeside, selectDockedWindows, selectFloatingWindows,
+  selectOpenWindows, selectScreenCovered, toggleMaximizeWindow, toggleWindow, undockWindow,
 } from './windows/windowsSlice';
 
 const chain = <S, A>(reducer: (s: S | undefined, a: A | { type: string }) => S) => (...actions: A[]): S =>
@@ -13,7 +14,7 @@ type AnyAction = { type: string };
 const ui = chain<ReturnType<typeof uiReducer>, AnyAction>(uiReducer);
 const windows = chain<ReturnType<typeof windowsReducer>, AnyAction>(windowsReducer);
 const settings = chain<ReturnType<typeof settingsReducer>, AnyAction>(settingsReducer);
-const root = (w: AnyAction[], u: AnyAction[] = []) => ({ windows: windows(...w), ui: ui(...u) }) as RootState;
+const root = (w: AnyAction[], u: AnyAction[] = []) => ({ windows: windows(...w, ...u), ui: ui(...u) }) as RootState;
 const ids = (list: { id: string }[]) => list.map((w) => w.id);
 
 describe('giao diện', () => {
@@ -53,6 +54,21 @@ describe('cửa sổ', () => {
   it('kéo cửa sổ không ra khỏi mép trên và mép trái', () => {
     const { x, y } = windows(moveWindow({ id: 'about', x: -50, y: 300 })).entities.about;
     expect([x, y]).toEqual([8, 300]);
+  });
+  it('khung 3D phóng to: cửa sổ cũ ẩn đi, cửa sổ mở sau đó vẫn hiện, thu nhỏ thì hiện lại đủ', () => {
+    const store = configureStore({ reducer: { windows: windowsReducer, ui: uiReducer } });
+    const shown = () => [...selectFloatingWindows(store.getState() as RootState), ...selectDockedWindows(store.getState() as RootState)].map((w) => w.id);
+    store.dispatch(openWindow('about'));
+    store.dispatch(updateUi({ viewerMaximized: true }));
+    expect(shown()).toEqual([]);
+    store.dispatch(openWindowBeside('stowagePlan'));
+    store.dispatch(toggleWindow('dossierHub'));
+    expect(shown()).toEqual(['dossierHub', 'stowagePlan']);
+    // Bấm nút của cửa sổ đang ẩn thì đưa ra chứ không đóng.
+    store.dispatch(toggleWindow('about'));
+    expect(shown()).toContain('about');
+    store.dispatch(updateUi({ viewerMaximized: false }));
+    expect(shown().sort()).toEqual(['about', 'dossierHub', 'stowagePlan']);
   });
   it('khung 3D chỉ bị che khi có bảng phóng to và chính nó không phóng to', () => {
     const big = [openWindow('about'), toggleMaximizeWindow('about')];

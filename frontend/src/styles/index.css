@@ -1,9 +1,11 @@
 @import "tailwindcss";
+/* Font đi kèm trang, có đủ dấu tiếng Việt: máy nào cũng thấy chữ như nhau, không phụ thuộc font đã cài. */
+@import "@fontsource-variable/inter/wght.css";
 
 @custom-variant dark (&:where(.dark, .dark *));
 
 @theme {
-  --font-sans: "Inter", "Segoe UI", system-ui, -apple-system, sans-serif;
+  --font-sans: "Inter Variable", "Inter", "Segoe UI", system-ui, -apple-system, sans-serif;
   --font-mono: "JetBrains Mono", "Cascadia Code", ui-monospace, monospace;
 }
 
@@ -18,7 +20,7 @@ body {
   background-color: #f1f5f9;
   color: #0f172a;
   font-family: var(--font-sans);
-  -webkit-font-smoothing: antialiased;
+  text-rendering: optimizeLegibility;
 }
 
 .dark body {
@@ -51,6 +53,7 @@ body {
 
 /* Ký hiệu và con số nằm trong câu: độ đậm theo chữ xung quanh, không bị viết hoa hay giãn chữ theo tiêu đề. */
 .math-inline .katex {
+  font-size: 1.06em;
   font-weight: inherit;
   letter-spacing: normal;
   line-height: inherit;

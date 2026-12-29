@@ -84,7 +84,7 @@ export function ReportWindow() {
             <Button variant="primary" size="sm" onClick={print}><Printer className="size-4" /> In hoặc lưu PDF</Button>
             <Button variant="outline" size="sm" onClick={downloadCsv} disabled={!containers.length}><FileSpreadsheet className="size-4" /> Tải danh sách container (Excel)</Button>
           </div>
-          <p className="text-[11px] text-slate-500 dark:text-slate-400">Để lưu PDF, chọn máy in “Lưu dưới dạng PDF” trong hộp thoại in.</p>
+          <p className="text-[12px] text-slate-600 dark:text-slate-300">Để lưu PDF, chọn máy in “Lưu dưới dạng PDF” trong hộp thoại in.</p>
         </div>
       )}
       {/* Khung luôn được dựng để in được cả khi đang ở tab Xuất; chỉ đưa ra ngoài vùng nhìn. */}

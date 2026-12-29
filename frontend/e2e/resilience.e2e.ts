@@ -28,14 +28,14 @@ test.describe('mất mạng khi tải một phần', () => {
     await expect(window.getByRole('alert')).toContainText('Không hiển thị được phần này.');
     await expect(window.getByRole('button', { name: 'Tải lại trang' })).toBeVisible();
     await window.getByRole('button', { name: 'Đóng Báo cáo' }).click();
-    await app.loadScenario('Điều kiện tải một phần');
+    await app.loadScenario('Chở vơi, còn nhiều chỗ trống');
   });
 
   test('Worker không tải được thì vẫn tính trên luồng chính', async ({ app, page }) => {
     let blocked = 0;
     await page.route('**/assets/stability.worker-*.js', (route) => { blocked += 1; return route.abort(); });
     await app.open();
-    await app.loadScenario('Xếp cân bằng theo cảng dỡ');
+    await app.loadScenario('Phương án chuẩn, cân bằng theo cảng dỡ');
     await expect(app.reading('GZ lớn nhất')).toHaveText(/\d+,\d{2} m ở/);
     expect(blocked).toBeGreaterThan(0);
   });

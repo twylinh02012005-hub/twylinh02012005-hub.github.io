@@ -13,19 +13,19 @@ export function KnTableWindow() {
   const { ops, knRows } = useCalmDossier();
   const curve = useGzCurve();
   const boxRef = useRevealActive<HTMLDivElement>(!!curve && knRows.length > 0);
-  if (!ops || !curve || knRows.length === 0) return <p className="text-xs text-slate-500 dark:text-slate-400"><MathText>Đang tính bảng KN…</MathText></p>;
+  if (!ops || !curve || knRows.length === 0) return <p className="text-xs text-slate-600 dark:text-slate-300"><MathText>Đang tính bảng KN…</MathText></p>;
 
   const current: KnRow = { displacement: ops.displacement, draft: ops.draftMid, kn: KN_TABLE_ANGLES.map(curve.kn) };
   const rows = [...knRows, current].sort((a, b) => a.displacement - b.displacement);
 
   return (
     <div className="space-y-3">
-      <p className="text-[11px] leading-relaxed text-slate-500 dark:text-slate-400">
+      <p className="text-[12px] leading-relaxed text-slate-600 dark:text-slate-300">
         <MathText>KN (m) của tàu đang mô phỏng theo lượng chiếm nước và góc nghiêng, tính khi tàu cân bằng, ρ</MathText> <Num value={ops.density} digits={3} unit="t/m³" fixed /><MathText>.
         Dòng tô xanh là trạng thái tải hiện tại; dòng cuối là GZ của trạng thái đó.</MathText>
       </p>
       <div ref={boxRef} className="max-h-[400px] overflow-auto rounded-lg border border-slate-200 group-data-[maximized]/window:max-h-none dark:border-white/10">
-        <table className="w-full border-collapse text-[11px] tabular-nums">
+        <table className="w-full border-collapse text-[12px] tabular-nums">
           <thead className="sticky top-0 z-[1] bg-slate-100 font-semibold text-slate-600 dark:bg-slate-800 dark:text-slate-300">
             <tr>
               <th className={cell}><MathText>Δ (t)</MathText></th>

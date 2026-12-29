@@ -27,16 +27,16 @@ export function ImpactSummary({ impact }: { impact: ImpactResult }) {
   ].filter(Boolean);
   return (
     <div className="rounded-lg border border-cyan-500/40 bg-cyan-500/[0.05] px-3 py-2">
-      <p className="text-[10.5px] uppercase tracking-wide text-slate-500 dark:text-slate-400">Thao tác gần nhất #{impact.opId}</p>
+      <p className="text-[12px] uppercase tracking-wide text-slate-600 dark:text-slate-300">Thao tác gần nhất #{impact.opId}</p>
       <p className="text-sm font-semibold text-slate-800 dark:text-slate-100"><MathText>{impact.label}</MathText></p>
-      <p className="mt-1 text-[11px] text-slate-600 dark:text-slate-300">
+      <p className="mt-1 text-[12px] text-slate-600 dark:text-slate-300">
         {loaded.count > 0 && <CargoGroup verb="Xếp thêm" group={loaded} />}
         {discharged.count > 0 && <CargoGroup verb="Dỡ" group={discharged} />}
         {shifted.count > 0 && <>Di chuyển {shifted.count} container, <Num value={shifted.weight} digits={1} unit="t" /> <MathText>(Δz =</MathText> <Num value={shifted.dz} unit="m" signed fixed /><MathText>, Δx =</MathText> <Num value={shifted.dx} unit="m" signed fixed /><MathText>, Δy =</MathText> <Num value={shifted.dy} unit="m" signed fixed />).</>}
         {loaded.count + discharged.count + shifted.count === 0 && 'Không có container nào thay đổi.'}
       </p>
       {water.length > 0 && (
-        <p className="mt-1 text-[11px] text-slate-600 dark:text-slate-300">
+        <p className="mt-1 text-[12px] text-slate-600 dark:text-slate-300">
           <MathText>{`${water.join(' ')} Tính cả hàng và két, Δ ${a.displacement >= b.displacement ? 'tăng' : 'giảm'} ${formatNumber(Math.abs(a.displacement - b.displacement), 1)} t.`}</MathText>
         </p>
       )}

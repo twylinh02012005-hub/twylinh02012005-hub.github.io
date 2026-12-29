@@ -9,7 +9,7 @@ import { craneReducers } from './crane';
 import { historyReducers, labelEdit, recordEdit } from './history';
 import { planReducers } from './plan';
 import { playerReducers } from './player';
-import { finiteIn, initialState, say, type Notice, type PlanMode, type StowageState } from './state';
+import { emptyShipBallast, finiteIn, initialState, say, type EmptyBallast, type Notice, type PlanMode, type StowageState } from './state';
 
 const stowageSlice = createSlice({
   name: 'stowage',
@@ -58,6 +58,16 @@ const stowageSlice = createSlice({
     selectContainer(state, action: PayloadAction<number | null>) {
       state.selectedId = action.payload;
     },
+    /** Chọn mức nước dằn khi hết hàng; tàu đang không có hàng thì bơm luôn. */
+    setEmptyBallast(state, action: PayloadAction<EmptyBallast>) {
+      state.emptyBallast = action.payload;
+      if (state.containers.length || state.lift) return;
+      state.lastEdit = null;
+      recordEdit(state, 'ballast');
+      Object.assign(state, emptyShipBallast(state.emptyBallast, state.tankFills));
+      labelEdit(state);
+      state.lastEdit = null;
+    },
     setBerthDepth(state, action: PayloadAction<number>) {
       state.berthDepth = finiteIn(action.payload, BERTH_RANGE.min, BERTH_RANGE.max, state.berthDepth);
     },
@@ -104,6 +114,7 @@ export const {
   loadPlan,
   restoreSession,
   setBerthDepth,
+  setEmptyBallast,
   setColorBy,
   setNotice,
   setCompactPlan,
@@ -112,9 +123,10 @@ export const {
 
 export const selectStowage = (state: RootState): StowageState => state.stowage;
 
-export type { CraneSpeed, Lift, LoadSnapshot, LoggedOperation, PastRun, Notice, PlanMode, StowageState } from './state';
+export { emptyShipBallast } from './state';
+export type { CraneSpeed, EmptyBallast, Lift, LoadSnapshot, LoggedOperation, PastRun, Notice, PlanMode, StowageState } from './state';
 export {
-  afterLift, canStack, cargoAfterLoading, cargoInPlacement, hatchClosed, isContainerAccessible, placementTier, rehandledFor,
+  addingPicks, afterLift, canStack, cargoAfterLoading, cargoInPlacement, hatchClosed, isContainerAccessible, pickableCargo, placementTier, rehandledFor,
 } from './rules';
 
 export default stowageSlice.reducer;

@@ -19,11 +19,11 @@ export function MainLayout() {
         <LazyBoundary label="Đang nạp mô hình 3D…"><Outlet /></LazyBoundary>
         {/* Màn hình hẹp không đủ chỗ cho hai cột bên nên mở bằng nút nổi. */}
         <QuickPanels narrow={!maximized} />
-        {!maximized && <DockPanel />}
+        <DockPanel />
         <Toast />
       </main>
       {!maximized && <Readings className="hidden lg:flex border-l border-slate-200 dark:border-white/10" />}
-      {!maximized && <WindowLayer />}
+      <WindowLayer />
     </div>
   );
 }

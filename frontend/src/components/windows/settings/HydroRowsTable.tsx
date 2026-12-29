@@ -19,7 +19,7 @@ export function HydroRowsTable({ rows, current, maxHeight, follow }: {
   const boxRef = useRevealActive<HTMLDivElement>(follow);
   return (
     <div ref={boxRef} className={maxHeight + ' overflow-auto rounded-lg border border-slate-200 group-data-[maximized]/window:max-h-none dark:border-white/10'}>
-      <table className="w-full border-collapse text-[11px] tabular-nums">
+      <table className="w-full border-collapse text-[12px] tabular-nums">
         <thead className="sticky top-0 z-[1] bg-slate-100 dark:bg-slate-800">
           <tr>
             {COLUMNS.map(([key, label]) => (

@@ -26,7 +26,7 @@ export interface GzChartProps {
 }
 
 /** Đồ thị đường cong ổn định GZ(φ) với vùng diện tích, đường dóng và chú giải. */
-export function GzChart({ lines, areas = [], markers = [], verticals = [], xMin = 0, xMax = 80, ariaLabel, ratio = 0.375 }: GzChartProps) {
+export function GzChart({ lines, areas = [], markers = [], verticals = [], xMin = 0, xMax = 80, ariaLabel, ratio = 0.46 }: GzChartProps) {
   const { ref, width, height, font } = useChartSize(ratio);
   const [hover, setHover] = useState<number | null>(null);
   const range = useMemo(() => ({ from: xMin, to: xMax }), [xMin, xMax]);
@@ -49,18 +49,18 @@ export function GzChart({ lines, areas = [], markers = [], verticals = [], xMin 
         <ChartGrid frame={frame} font={font}
           xTicks={scale.angles.map((value) => ({ value, label: `${formatFixed(value, 0)}°` }))}
           yTicks={yAxis.ticks.map((value) => ({ value, label: formatFixed(value, yAxis.step < 0.1 ? 2 : 1) }))} />
-        <SvgMath x={width - pad.right} y={height - 4} anchor="end" fontSize={font - 1} className="text-slate-500 dark:text-slate-400">góc nghiêng φ</SvgMath>
-        <SvgMath x={4} y={font} fontSize={font - 1} className="text-slate-500 dark:text-slate-400">m</SvgMath>
+        <SvgMath x={width - pad.right} y={height - 4} anchor="end" fontSize={font - 1} className="text-slate-600 dark:text-slate-300">góc nghiêng φ</SvgMath>
+        <SvgMath x={4} y={font} fontSize={font - 1} className="text-slate-600 dark:text-slate-300">m</SvgMath>
 
         {areas.map((area) => <path key={area.label} d={gzAreaPath(area, scale)} fill={area.color} fillOpacity={0.22} />)}
         {verticals.map((v) => (
           <g key={v.label}>
             <line x1={x(v.angle)} x2={x(v.angle)} y1={pad.top} y2={bottom} stroke="currentColor" strokeDasharray="2 3" strokeWidth="0.8" className="text-slate-400 dark:text-slate-500" />
-            <SvgMath x={x(v.angle) + 3} y={pad.top + font} fontSize={font - 1} className="text-slate-500 dark:text-slate-400">{v.label}</SvgMath>
+            <SvgMath x={x(v.angle) + 3} y={pad.top + font} fontSize={font - 1} className="text-slate-600 dark:text-slate-300">{v.label}</SvgMath>
           </g>
         ))}
         {lines.map((line) => (
-          <path key={line.label} d={gzLinePath(line, scale)} fill="none" stroke={line.color} strokeWidth="2" strokeDasharray={line.dashed ? '6 4' : undefined} strokeLinejoin="round" />
+          <path key={line.label} d={gzLinePath(line, scale)} fill="none" stroke={line.color} strokeWidth="2.4" strokeDasharray={line.dashed ? '6 4' : undefined} strokeLinejoin="round" />
         ))}
         {markers.map((m) => (
           <g key={m.label}>

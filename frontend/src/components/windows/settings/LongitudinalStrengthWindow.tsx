@@ -48,7 +48,7 @@ export function LongitudinalStrengthWindow({ stacked = false }: { stacked?: bool
           )}
         </StrengthPlot>
       </div>
-      <p className="text-[12px] leading-relaxed text-slate-500 dark:text-slate-400">
+      <p className="text-[12.5px] leading-relaxed text-slate-600 dark:text-slate-300">
         Vị trí tính bằng mét từ đường vuông góc lái AP. Giới hạn dùng để học tập, không thay Loading Manual của tàu. Mômen cho phép <MathText>{'$= 175\\,W_{\\min} - M_{\\text{sóng}}$'}</MathText> theo
         IACS UR S7 và S11, thép thường. UR S11 chỉ quy định vùng <MathText>{'$0{,}4L$'}</MathText> giữa tàu; phần hai đầu là giả thiết của mô hình, lấy theo
         hệ số phân bố mômen sóng. UR S11A cho tàu container đời mới chưa được áp dụng. Trọng lượng tàu không được rải tuyến tính.

@@ -17,7 +17,7 @@ function PopupWindowButton({ label, windowId }: { label: string; windowId: Windo
       onClick={() => dispatch(openWindow(windowId))}
       aria-label={label}
       title={label}
-      className="rounded-md p-1 text-slate-400 transition-colors hover:bg-slate-900/5 hover:text-slate-700 dark:hover:bg-white/10 dark:hover:text-white"
+      className="rounded-md p-1 text-slate-500 dark:text-slate-400 transition-colors hover:bg-slate-900/5 hover:text-slate-700 dark:hover:bg-white/10 dark:hover:text-white"
     >
       <PictureInPicture2 className="size-4" />
     </button>
@@ -45,10 +45,10 @@ export function Sidebar() {
         subtitle={ship.meta?.name ?? 'Đang nạp…'}
         actions={<PopupWindowButton label="Mở Mô hình thành cửa sổ nổi" windowId="model" />}
       >
-        <dl className="grid grid-cols-4 gap-1.5 text-[10px] leading-tight">
+        <dl className="grid grid-cols-4 gap-1.5 text-[11.5px] leading-tight">
           {modelStats.map(([label, value]) => (
             <div key={label} className="min-w-0">
-              <dt className="truncate text-slate-500 dark:text-slate-400">{label}</dt>
+              <dt className="truncate text-slate-600 dark:text-slate-300">{label}</dt>
               <dd className="truncate tabular-nums text-slate-800 dark:text-slate-100"><MathText>{value}</MathText></dd>
             </div>
           ))}

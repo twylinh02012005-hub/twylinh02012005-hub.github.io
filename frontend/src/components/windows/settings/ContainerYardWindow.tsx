@@ -13,7 +13,7 @@ export function ContainerYardWindow() {
       <CraneFacts />
       <CargoSummary containers={containers} />
       {ops && <StabilitySummary ops={ops} weather={weather} criteria={gzCriteria} />}
-      <p className="text-[11px] text-slate-500 dark:text-slate-400">Hình cẩu và số đo lấy từ cẩu bờ trong mô hình 3D.</p>
+      <p className="text-[12px] text-slate-600 dark:text-slate-300">Hình cẩu và số đo lấy từ cẩu bờ trong mô hình 3D.</p>
     </div>
   );
 }

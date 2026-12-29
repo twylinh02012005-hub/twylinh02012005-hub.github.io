@@ -33,7 +33,7 @@ export function AboutWindow() {
       </ul>
 
       <div className="rounded-lg border border-slate-200 bg-slate-50/60 p-3 dark:border-white/10 dark:bg-white/[0.03]">
-        <p className="mb-2 text-[11px] font-semibold uppercase tracking-wide text-slate-500 dark:text-slate-400">
+        <p className="mb-2 text-[12px] font-semibold uppercase tracking-wide text-slate-600 dark:text-slate-300">
           Quy ước
         </p>
         <Katex tex="\nabla = \int_0^T A_w(z)\,dz" block />
@@ -41,7 +41,7 @@ export function AboutWindow() {
         <Katex tex="BM_T = \frac{I_T}{\nabla}, \quad GM_T = KB + BM_T - KG" block />
       </div>
 
-      <p className="text-[11px] text-slate-500 dark:text-slate-400">
+      <p className="text-[12px] text-slate-600 dark:text-slate-300">
         Tàu mẫu SV Feeder 1200 (theo Lasan Marine): vỏ trơn dựng qua các mặt cắt ngang,
         container xếp theo bay/hàng/tầng, màu theo cảng dỡ, tàu neo dọc cầu cảng với cẩu bờ
         màu vàng xếp dỡ container.

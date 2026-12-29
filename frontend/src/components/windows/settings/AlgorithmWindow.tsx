@@ -11,7 +11,7 @@ import { MathText } from '../../math/MathText';
 /** Nguồn của thông số, ghi ngay sau công thức. */
 function Source({ label, tone, children }: { label: string; tone: string; children: string }) {
   return (
-    <p className="mt-1 text-[11px] leading-relaxed text-slate-600 dark:text-slate-300">
+    <p className="mt-1 text-[12px] leading-relaxed text-slate-600 dark:text-slate-300">
       <span className={`mr-1.5 whitespace-nowrap rounded px-1.5 py-0.5 font-semibold ${tone}`}>{label}</span>
       <MathText>{children}</MathText>
     </p>
@@ -42,10 +42,10 @@ export function AlgorithmWindow() {
       )}
 
       <div className="space-y-2 rounded-lg border border-slate-200 bg-slate-50/60 p-3 dark:border-white/10 dark:bg-white/[0.03]">
-        <p className="text-[11px] font-semibold uppercase tracking-wide text-slate-500 dark:text-slate-400">
+        <p className="text-[12px] font-semibold uppercase tracking-wide text-slate-600 dark:text-slate-300">
           Công thức
         </p>
-        <p className="text-[11px] leading-relaxed text-slate-500 dark:text-slate-400">
+        <p className="text-[12px] leading-relaxed text-slate-600 dark:text-slate-300">
           Toàn bộ công thức chương trình dùng, theo thứ tự tính. Thông số có sẵn trong bảng hoặc hồ sơ tàu thì ghi nguồn ngay sau công thức. Bấm tên nhóm để thu gọn.
         </p>
         {FORMULAS.map((group, index) => (
@@ -61,7 +61,7 @@ export function AlgorithmWindow() {
                   {item.tex.map((tex) => <Katex key={tex} tex={tex} block className="text-[13px] text-slate-800 dark:text-slate-100" />)}
                   {item.table && <Source label="Tra bảng" tone="bg-cyan-500/15 text-cyan-800 dark:text-cyan-200">{item.table}</Source>}
                   {item.ship && <Source label="Hồ sơ tàu" tone="bg-amber-500/20 text-amber-800 dark:text-amber-200">{item.ship}</Source>}
-                  {item.note && <p className="mt-1 text-[11px] leading-relaxed text-slate-500 dark:text-slate-400"><MathText>{item.note}</MathText></p>}
+                  {item.note && <p className="mt-1 text-[12px] leading-relaxed text-slate-600 dark:text-slate-300"><MathText>{item.note}</MathText></p>}
                 </li>
               ))}
             </ul>

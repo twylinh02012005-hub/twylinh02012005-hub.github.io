@@ -141,6 +141,10 @@ export function impactOf(table: SectionTable, solved: SolvedState, deckYAt: (z: 
   // Cẩu còn đang xếp hàng của thao tác trước: hàng đó chưa lên tàu ở cả hai trạng thái nên không so.
   const aboard = new Set(containers.map((c) => c.id));
   const previous = lastOp.kind === 'load' ? lastOp.prevContainers.filter((c) => aboard.has(c.id)) : lastOp.prevContainers;
+  // Dỡ nối tiếp: container bấm trước còn chờ cẩu thì coi như đã dỡ, để chỉ so phần của thao tác này.
+  const had = new Set(previous.map((c) => c.id));
+  const current = lastOp.kind === 'discharge' ? containers.filter((c) => had.has(c.id)) : containers;
+  const after = current.length === containers.length ? ops : computeLoadingStability(table, current, deckYAt, tanks, density) ?? ops;
   const before = computeLoadingStability(table, previous, deckYAt, lastOp.prevTanks, lastOp.prevDensity);
   if (!before) return null;
   const sameWater = lastOp.prevTanks === tanks && lastOp.prevDensity === density;
@@ -149,10 +153,10 @@ export function impactOf(table: SectionTable, solved: SolvedState, deckYAt: (z: 
     opId: lastOp.id,
     label: lastOp.label,
     kind: lastOp.kind,
-    ...diffContainers(previous, containers, deckYAt),
+    ...diffContainers(previous, current, deckYAt),
     before,
     base,
-    after: ops,
+    after,
   };
 }
 

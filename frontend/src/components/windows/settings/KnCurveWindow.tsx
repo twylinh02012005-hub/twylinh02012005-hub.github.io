@@ -11,7 +11,7 @@ const cell = 'px-2 py-1 text-right first:text-left';
 function KnTable({ points }: { points: KnPoint[] }) {
   return (
     <div className={`max-h-[300px] ${tableBox}`}>
-      <table className="w-full border-collapse text-[11px] tabular-nums text-slate-600 dark:text-slate-300">
+      <table className="w-full border-collapse text-[12px] tabular-nums text-slate-600 dark:text-slate-300">
         <thead className={thead}>
           <tr>{['φ (°)', 'KN (m)', 'GZ (m)'].map((label) => <th key={label} className={`${cell} font-semibold`}><MathText>{label}</MathText></th>)}</tr>
         </thead>
@@ -36,7 +36,7 @@ export function KnCurveWindow() {
   const points = useMemo(() => (curve ? cargoKn.map(({ angle, kn }) => ({ angle, kn, gz: curve.gz(angle) })) : []), [curve, cargoKn]);
 
   if (!ops || points.length === 0) {
-    return <p className="text-xs text-slate-500 dark:text-slate-400"><MathText>Đang tính đường cong KN…</MathText></p>;
+    return <p className="text-xs text-slate-600 dark:text-slate-300"><MathText>Đang tính đường cong KN…</MathText></p>;
   }
   const highest = points.reduce((best, p) => (p.gz > best.gz ? p : best), points[0]);
   const peak = {
@@ -46,7 +46,7 @@ export function KnCurveWindow() {
 
   return (
     <div className="space-y-3">
-      <p className="text-[11px] leading-relaxed text-slate-500 dark:text-slate-400">
+      <p className="text-[12px] leading-relaxed text-slate-600 dark:text-slate-300">
         <MathText>Trạng thái tải hiện tại: Δ =</MathText> <Num value={ops.displacement} digits={0} unit="t" fixed /><MathText>, mớn tại LCF</MathText> <Num value={ops.draftMid} unit="m" fixed /><MathText>,
         KG hiệu chỉnh</MathText> <Num value={ops.kgCorr} unit="m" fixed /><MathText>{'. KN tính bằng cách quay mặt cắt thân tàu ở cùng thể tích ngập; $GZ = KN - (KG + FSC)\\sin\\varphi - |TCG|\\cos\\varphi$.'}</MathText>
       </p>

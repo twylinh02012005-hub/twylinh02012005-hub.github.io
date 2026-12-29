@@ -1,7 +1,7 @@
 import type { BufferGeometry } from 'three';
 import type { AppStore } from '../../app/store';
 import { hullClearance } from '../../services/clearance';
-import { GROUPED_RATE } from '../../services/cranePace';
+import { TOP_SPEED } from '../../services/cranePace';
 import { buildHullModel, dossierOf, EMPTY_DOSSIER, floatingPose, plannedOf, type HullModel } from '../../services/loadingDossier';
 import { computeLoadingStability } from '../../services/loadingStability';
 import { StabilityClient } from '../../services/stabilityClient';
@@ -14,12 +14,12 @@ import { setDossier, snapshotOf, type ImpactLogEntry } from './dossierSlice';
  * Khoảng cách ít nhất giữa hai lần tính (ms) khi hàng tự đổi. Chạy nhanh hoặc đang kéo thanh thì hàng đổi nhiều hơn
  * trong cùng thời gian nên phải tính dày hơn, để số liệu không tụt lại quá xa.
  */
-const REFRESH_MS = { bulk: 1000, grouped: 250, viewing: 150 };
+const REFRESH_MS = { bulk: 1000, fast: 250, viewing: 150 };
 
 function refreshEvery({ lift, speed }: StowageState): number {
   if (lift?.viewing) return REFRESH_MS.viewing;
   if (!lift?.bulk || lift.paused) return 0;
-  return speed === GROUPED_RATE ? REFRESH_MS.grouped : REFRESH_MS.bulk;
+  return speed === TOP_SPEED ? REFRESH_MS.fast : REFRESH_MS.bulk;
 }
 
 export interface EngineModel {
@@ -90,10 +90,10 @@ export function startLoadingEngine(
     if (!open.length) return;
     const ops = ({ containers, tanks, density }: LoadSnapshot) => computeLoadingStability(table, containers, deckYAt, tanks, density);
     const states = [...open.map((op) => op.before), afterLift(store.getState().stowage)].map(ops);
-    open.forEach(({ id, label }, i) => {
+    open.forEach(({ id, kind, label }, i) => {
       const [before, after] = [states[i], states[i + 1]];
       const cut = open[i + 1]?.cut;
-      if (before && after) entries.set(id, { opId: id, label: cut ? `${label} (${cut})` : label, before: snapshotOf(before), after: snapshotOf(after) });
+      if (before && after) entries.set(id, { opId: id, kind, label: cut ? `${label} (${cut})` : label, before: snapshotOf(before), after: snapshotOf(after) });
     });
     open = open.slice(-1);
   }

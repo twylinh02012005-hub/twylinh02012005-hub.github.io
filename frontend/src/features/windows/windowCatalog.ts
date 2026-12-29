@@ -101,16 +101,16 @@ export const windowCatalog: Record<WindowId, WindowDescriptor> = {
     id: 'generalArrangement',
     title: 'Bản bố trí chung',
     subtitle: 'SV Feeder 1200 — nhìn bên và bằng',
-    width: 760,
-    x: 170,
+    width: 1000,
+    x: 120,
     y: 76,
   },
   tankTable: {
     id: 'tankTable',
     title: 'Bảng dung két',
     subtitle: 'Dung tích két và thước đo mực',
-    width: 760,
-    x: 360,
+    width: 1000,
+    x: 200,
     y: 170,
   },
   stowagePlan: {
@@ -221,6 +221,8 @@ export const windowCatalog: Record<WindowId, WindowDescriptor> = {
 
 export const windowIds = Object.keys(windowCatalog) as WindowId[];
 
+/** Bề rộng nhỏ nhất và lớn nhất của panel phải (px). */
+export const DOCK_WIDTH = { min: 340, max: 560 };
 /** Vùng thả ở mép phải khu vực 3D để dock cửa sổ vào panel (xem DockPanel/useWindowDrag). */
 export const WINDOW_DOCK_ZONE_ID = 'window-dock-zone';
 export const WINDOW_DOCK_EDGE_PX = 40;
