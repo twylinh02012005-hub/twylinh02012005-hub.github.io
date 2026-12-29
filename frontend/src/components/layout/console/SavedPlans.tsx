@@ -1,3 +1,4 @@
+import { X } from 'lucide-react';
 import { useSavedPlans } from '../../../hooks/useSavedPlans';
 
 /** Lưu phương án đang có và danh sách phương án đã lưu. */
@@ -17,7 +18,7 @@ export function SavedPlans() {
             <span className="truncate text-[11px]">{item.name}</span>
             <span className="flex gap-1">
               <button onClick={() => load(item)}>Mở</button>
-              <button onClick={() => remove(index)} title="Xóa phương án này">×</button>
+              <button onClick={() => remove(index)} title="Xóa phương án này" aria-label={`Xóa phương án ${item.name}`} className="grid place-items-center"><X aria-hidden className="size-3.5" /></button>
             </span>
           </div>
         ))}

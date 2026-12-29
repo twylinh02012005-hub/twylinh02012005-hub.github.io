@@ -1,4 +1,5 @@
 import clsx from 'clsx';
+import { Check, X } from 'lucide-react';
 import type { ReactNode } from 'react';
 import { Katex } from './Katex';
 import { MathText } from './MathText';
@@ -54,7 +55,7 @@ export function PassBadge({ pass, labels = ['Đạt', 'Không đạt'] }: { pass
           : 'bg-rose-500/10 text-rose-700 dark:text-rose-400',
       )}
     >
-      <span aria-hidden>{pass ? '✓' : '✗'}</span>
+      {pass ? <Check aria-hidden className="size-3" /> : <X aria-hidden className="size-3" />}
       {pass ? labels[0] : labels[1]}
     </span>
   );

@@ -5,6 +5,7 @@ import { FormulaStep } from '../../../math/FormulaStep';
 import { MathText } from '../../../math/MathText';
 import { Num } from '../../../math/Num';
 import { tn } from '../../../math/tex';
+import { Disclosure } from '../../../ui/icons';
 import { td, th } from './tableStyles';
 
 const t = String.raw;
@@ -25,7 +26,7 @@ export function WeightsTab({ ops }: { ops: OpsResult }) {
         <MathText>Toạ độ: $z$ (VCG) đo từ đường cơ bản (ky), $x$ (LCG) đo từ đường vuông góc lái AP, $y$ (TCG) dương về mạn phải. Hàng
         được gộp theo bay và vùng (hầm/boong); mỗi container 40′ có trọng tâm tại giữa khối.</MathText>
       </p>
-      <button type="button" className="text-left text-xs font-semibold text-slate-700 dark:text-slate-200" onClick={() => setShowWeights(!showWeights)}>{showWeights ? '▾' : '▸'} Bảng trọng lượng và trọng tâm</button>
+      <Disclosure open={showWeights} onToggle={() => setShowWeights(!showWeights)}>Bảng trọng lượng và trọng tâm</Disclosure>
       {showWeights && <div className="max-h-[320px] overflow-auto rounded-lg border border-slate-200 group-data-[maximized]/window:max-h-none dark:border-white/10">
         <table className="w-full border-collapse text-[11px]">
           <thead className="sticky top-0 bg-slate-100 dark:bg-slate-800">
@@ -72,7 +73,7 @@ export function WeightsTab({ ops }: { ops: OpsResult }) {
         </table>
       </div>}
 
-      <button type="button" className="text-left text-xs font-semibold text-slate-700 dark:text-slate-200" onClick={() => setShowFormulas(!showFormulas)}>{showFormulas ? '▾' : '▸'} Công thức và số liệu tính toán</button>
+      <Disclosure open={showFormulas} onToggle={() => setShowFormulas(!showFormulas)}>Công thức và số liệu tính toán</Disclosure>
       {showFormulas && <div className="grid gap-2 sm:grid-cols-2">
         <FormulaStep
           index="1.1"
@@ -102,14 +103,9 @@ export function WeightsTab({ ops }: { ops: OpsResult }) {
       </div>}
 
       <section className="rounded-lg border border-slate-200 p-2 dark:border-white/10">
-        <button
-          type="button"
-          className="text-xs font-semibold text-slate-700 dark:text-slate-200"
-          onClick={() => setShowTanks(!showTanks)}
-          aria-expanded={showTanks}
-        >
-          {showTanks ? '▾' : '▸'} Bảng két: mức đầy, trọng tâm, mômen mặt thoáng ({ops.tanks.filter((x) => x.slack).length} két lưng chừng)
-        </button>
+        <Disclosure open={showTanks} onToggle={() => setShowTanks(!showTanks)}>
+          Bảng két: mức đầy, trọng tâm, mômen mặt thoáng ({ops.tanks.filter((x) => x.slack).length} két lưng chừng)
+        </Disclosure>
         {showTanks && (
           <table className="mt-2 w-full border-collapse text-[11px]">
             <thead className="bg-slate-100 dark:bg-slate-800">

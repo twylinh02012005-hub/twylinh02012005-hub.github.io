@@ -1,3 +1,4 @@
+import { Plus, Undo2 } from 'lucide-react';
 import { useAppDispatch } from '../../../app/hooks';
 import * as plan from '../../../features/stowage/stowageSlice';
 import { openWindow } from '../../../features/windows/windowsSlice';
@@ -13,7 +14,7 @@ export function OperationControls() {
   const dispatch = useAppDispatch();
   const { observing, mode, history } = useCalmStowage();
   return <>
-    <div className="strip"><button onClick={() => dispatch(plan.undo())} disabled={!history.length} className="disabled:opacity-45" title="Hoàn tác thao tác trước">↶ Hoàn tác</button></div>
+    <div className="strip"><button onClick={() => dispatch(plan.undo())} disabled={!history.length} className="inline-flex items-center justify-center gap-1.5 disabled:opacity-45" title="Hoàn tác thao tác trước"><Undo2 aria-hidden className="size-3.5" />Hoàn tác</button></div>
     <Choices value={observing ? 'view' : mode} options={[['add', 'Xếp'], ['remove', 'Dỡ'], ['view', 'Quan sát']]}
       onChange={(next) => dispatch(next === 'view' ? plan.setCargoOptions({ observing: true }) : plan.setPlanMode(next))} />
     {observing ? <button onClick={() => dispatch(openWindow('loadingStability'))}>Xem trạng thái tải</button>
@@ -48,8 +49,8 @@ function LoadOptions() {
     <div className="grid grid-cols-2 gap-1">{PORTS.map((p) => <button key={p.id} aria-pressed={selectedPort === p.id} onClick={() => dispatch(plan.setSelectedPort(p.id))}><i style={{ background: p.color }} />{p.name}</button>)}</div>
     <label>Màu container theo</label>
     <Choices value={colorBy} options={[['port', 'Cảng dỡ'], ['weight', 'Khối lượng']]} onChange={(next) => dispatch(plan.setColorBy(next))} />
-    <small>{colorBy === 'weight' ? <MathText>{'Xanh nhạt → đỏ đậm theo w (t).'}</MathText> : `Thứ tự dỡ: ${ROUTE}`}</small>
-    <button className="primary" onClick={loadOne}>+ Xếp một container</button>
+    <small>{colorBy === 'weight' ? <MathText>{'Xanh nhạt → đỏ đậm theo w (t).'}</MathText> : <MathText>{`Thứ tự dỡ: ${ROUTE}`}</MathText>}</small>
+    <button className="primary inline-flex items-center justify-center gap-1.5" onClick={loadOne}><Plus aria-hidden className="size-3.5" />Xếp một container</button>
     <button onClick={() => dispatch(openWindow('stowagePlan'))}>Chọn vị trí trên sơ đồ</button>
   </>;
 }

@@ -6,23 +6,23 @@ test.beforeEach(async ({ app }) => {
 });
 
 test('xếp một container theo cỡ, khối lượng và cảng đã chọn, rồi hoàn tác', async ({ app }) => {
-  await expect(app.button('↶ Hoàn tác')).toBeDisabled();
+  await expect(app.button('Hoàn tác')).toBeDisabled();
   await app.button('20 feet').click();
   await app.button('Hải Phòng').click();
   await app.controls.getByRole('slider', { name: 'Khối lượng' }).fill('21');
-  await app.button('+ Xếp một container').click();
+  await app.button('Xếp một container').click();
   await app.expectCargo({ short: 1, long: 0 });
   await expect(app.reading('Khối lượng hàng')).toHaveText('21 t');
   await expect(app.dock.getByRole('button', { name: /20′, 21 t, dỡ tại Hải Phòng$/ })).toHaveCount(1);
 
   await app.button('40 feet').click();
-  await app.button('+ Xếp một container').click();
+  await app.button('Xếp một container').click();
   await app.expectCargo({ short: 1, long: 1 });
 
-  await app.button('↶ Hoàn tác').click();
+  await app.button('Hoàn tác').click();
   await app.expectCargo({ short: 1, long: 0 });
   await expect(app.toast('Đã hoàn tác thao tác trước.')).toBeVisible();
-  await app.button('↶ Hoàn tác').click();
+  await app.button('Hoàn tác').click();
   await app.expectCargo({ short: 0, long: 0 });
 });
 
@@ -86,7 +86,7 @@ test('dỡ theo cảng rồi dỡ toàn bộ', async ({ app }) => {
 
   await app.button('Dỡ toàn bộ hàng').click();
   await app.expectCargo({ short: 0, long: 0 });
-  await app.button('↶ Hoàn tác').click();
+  await app.button('Hoàn tác').click();
   await app.expectCargo(rest);
 });
 
@@ -105,7 +105,7 @@ test('sơ đồ xếp dỡ theo cảng: bấm ô để xếp và dỡ', async ({
 });
 
 test('mặt cắt bay: chọn container để xem vị trí rồi dỡ', async ({ app }) => {
-  await app.button('+ Xếp một container').click();
+  await app.button('Xếp một container').click();
   await app.expectCargo({ short: 0, long: 1 });
   const bays = await app.openFromDossier('Mặt cắt bay', 'Mặt cắt bay');
   await bays.getByRole('button', { name: /40′, 14 t/ }).first().click();
@@ -120,7 +120,7 @@ test('khối lượng ngẫu nhiên: khóa thanh trượt và xếp trong khoả
   const random = app.controls.getByRole('checkbox', { name: 'Ngẫu nhiên mỗi lần xếp' });
   await random.check();
   await expect(weight).toBeDisabled();
-  await app.button('+ Xếp một container').click();
+  await app.button('Xếp một container').click();
   await app.expectCargo({ short: 0, long: 1 });
   const loaded = await app.readNumber('Khối lượng hàng');
   expect(loaded).toBeGreaterThanOrEqual(4);
@@ -131,13 +131,13 @@ test('khối lượng ngẫu nhiên: khóa thanh trượt và xếp trong khoả
 
 test('chế độ Quan sát ẩn nút xếp và mở được trạng thái tải; đổi cách tô màu', async ({ app }) => {
   await app.button('Quan sát').click();
-  await expect(app.button('+ Xếp một container')).toHaveCount(0);
+  await expect(app.button('Xếp một container')).toHaveCount(0);
   await app.button('Xem trạng thái tải').click();
   const window = app.window('Ổn định khi xếp dỡ');
   await expect(window).toBeVisible();
   await window.getByRole('button', { name: 'Đóng Ổn định khi xếp dỡ' }).click();
   await app.button('Xếp').click();
-  await expect(app.button('+ Xếp một container')).toBeVisible();
+  await expect(app.button('Xếp một container')).toBeVisible();
 
   await app.button('Khối lượng').click();
   await expect(app.controls.getByText(/Xanh nhạt → đỏ đậm/)).toBeVisible();

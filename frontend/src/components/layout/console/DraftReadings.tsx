@@ -5,6 +5,7 @@ import type { OpsResult } from '../../../types/ship';
 import { formatFixed as fmt } from '../../../utils/math';
 import { MathText } from '../../math/MathText';
 import { Num } from '../../math/Num';
+import { DashSample } from '../../ui/icons';
 import { ShipProfile } from '../../ui/ShipProfile';
 import { HeelGauge } from './HeelGauge';
 import { Reading } from './Reading';
@@ -25,7 +26,7 @@ export function DraftReadings({ ops }: { ops: OpsResult }) {
     <HeelGauge ops={ops} />
     <ShipProfile state={state} draftStern={draftStern} draftBow={draftBow} className="w-full shrink-0" />
     {state.lift?.kind === 'load' && <small>Ô nét đứt là hàng chờ cẩu. Mũi tên cam chỉ bay đang làm.</small>}
-    <small><MathText>Mớn hiện tại (m)</MathText>{'　'}<span className="text-red-400">┄ Thiết kế <Num value={FEEDER_DESIGN_DRAFT} unit="m" fixed /></span></small>
+    <small><MathText>Mớn hiện tại (m)</MathText>{'　'}<span className="text-red-400"><DashSample /> Thiết kế <Num value={FEEDER_DESIGN_DRAFT} unit="m" fixed /></span></small>
     <small className="text-[10px] tabular-nums text-slate-500 dark:text-slate-400">
       Lái <Num value={draftStern} unit="m" fixed /> · Giữa <Num value={mid} unit="m" fixed /> · Mũi <Num value={draftBow} unit="m" fixed />
     </small>

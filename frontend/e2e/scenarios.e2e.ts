@@ -76,6 +76,6 @@ test('chỉnh nước dằn thì ghi kịch bản đã điều chỉnh', async (
   await expect(origin).not.toContainText('đã điều chỉnh');
   await app.readings.getByRole('slider', { name: 'Nước dằn' }).press('ArrowRight');
   await expect(origin).toContainText('(đã điều chỉnh)');
-  await app.button('↶ Hoàn tác').click();
+  await app.button('Hoàn tác').click();
   await expect(origin).not.toContainText('đã điều chỉnh');
 });

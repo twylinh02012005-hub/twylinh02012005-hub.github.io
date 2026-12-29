@@ -27,6 +27,7 @@ import {
 import { BayDiagram } from '../BayDiagram';
 import { Num } from '../../math/Num';
 import { formatNumber } from '../../../utils/math';
+import { MathText } from '../../math/MathText';
 import { Button, Field, SegmentedControl, Slider, Switch } from '../../ui';
 
 const CELL_W = 70;
@@ -283,7 +284,7 @@ export function StowagePlanWindow() {
           </span>
         ))}
         <span className="ml-auto text-slate-500 dark:text-slate-400">
-          Thứ tự dỡ: {ROUTE}. Ô ghi số tầng (H+D nếu có cả hầm và boong) ×
+          <MathText>{`Thứ tự dỡ: ${ROUTE}.`}</MathText> Ô ghi số tầng (H+D nếu có cả hầm và boong) ×
           tổng tấn của chồng.
         </span>
       </div>

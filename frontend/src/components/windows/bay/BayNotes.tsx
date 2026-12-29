@@ -4,6 +4,7 @@ import { bayCode, positionCodeSpaced } from '../../../services/autoStow';
 import { PORTS, STACK_LIMITS } from '../../../services/stowage';
 import { MathText } from '../../math/MathText';
 import { Num } from '../../math/Num';
+import { WarnIcon } from '../../ui/icons';
 import { Bar40, BlockedMark } from './BayCell';
 
 /** Một dòng chú giải: hình mẫu giống trên sơ đồ và câu giải thích ngắn. */
@@ -23,7 +24,7 @@ export function BayNotes({ bay, view }: { bay: number; view: BayView }) {
   const { issues, onboard, selected, showEmpty, emptyBay, toggleEmpty, pending, loading } = view;
   return (
     <aside aria-label="Ghi chú sơ đồ bay" className="basis-full space-y-1.5 text-[11.5px] leading-normal text-slate-600 dark:text-slate-300 [@container_(max-height:340px)_and_(min-width:900px)]:max-w-[280px] [@container_(max-height:340px)_and_(min-width:900px)]:flex-1 [@container_(max-height:340px)_and_(min-width:900px)]:basis-[200px]">
-      {issues.length > 0 && <p className="font-semibold text-red-600 dark:text-red-300">⚠ {issues.length} vị trí sai quy tắc xếp. <MathText>{issues[0].message}</MathText></p>}
+      {issues.length > 0 && <p className="font-semibold text-red-600 dark:text-red-300"><WarnIcon /> {issues.length} vị trí sai quy tắc xếp. <MathText>{issues[0].message}</MathText></p>}
       <p><b>Bay {bayCode(bay)}:</b> {onboard.length} container, <Num value={onboard.reduce((sum, c) => sum + c.weight, 0)} digits={1} unit="t" /></p>
       {selected && <p className="text-cyan-700 dark:text-cyan-300">Đang chọn {positionCodeSpaced(selected)}, {selected.feet ?? 40} ft, <Num value={selected.weight} digits={1} unit="t" /></p>}
       <ul className="flex flex-wrap items-center gap-x-6 gap-y-1 whitespace-nowrap [@container_(max-height:340px)_and_(min-width:900px)]:flex-col [@container_(max-height:340px)_and_(min-width:900px)]:items-start">

@@ -4,6 +4,7 @@ import { isUnstable, UNSTABLE_LABEL } from '../../../services/loadingStability';
 import { formatNumber } from '../../../utils/math';
 import { Num } from '../../math/Num';
 import { MathText } from '../../math/MathText';
+import { ArrowInText } from '../../ui/icons';
 
 /** Mớn giữa tàu, cùng số với thẻ Mớn giữa ở bảng Trạng thái tải. */
 const midDraft = ({ draftStern, draftBow }: StateSnapshot) => (draftStern + draftBow) / 2;
@@ -33,9 +34,9 @@ export function OperationLogWindow() {
             <div>
               <p className="font-medium text-slate-700 dark:text-slate-200"><MathText>{label}</MathText></p>
               <p className="mt-0.5 tabular-nums text-slate-500 dark:text-slate-400">
-                <MathText>Δ</MathText> <Num value={before.displacement} digits={0} /> → <Num value={after.displacement} digits={0} unit="t" /> ·{' '}
-                Mớn giữa <Num value={midDraft(before)} fixed /> → <Num value={midDraft(after)} unit="m" fixed /> ·{' '}
-                <MathText>GM</MathText> <Num value={before.gm} fixed /> → <Num value={after.gm} unit="m" fixed /> ·{' '}
+                <MathText>Δ</MathText> <Num value={before.displacement} digits={0} /> <ArrowInText /> <Num value={after.displacement} digits={0} unit="t" /> ·{' '}
+                Mớn giữa <Num value={midDraft(before)} fixed /> <ArrowInText /> <Num value={midDraft(after)} unit="m" fixed /> ·{' '}
+                <MathText>GM</MathText> <Num value={before.gm} fixed /> <ArrowInText /> <Num value={after.gm} unit="m" fixed /> ·{' '}
                 <MathText>{`φ ${heel(before)} → ${heel(after)}`}</MathText>
               </p>
             </div>

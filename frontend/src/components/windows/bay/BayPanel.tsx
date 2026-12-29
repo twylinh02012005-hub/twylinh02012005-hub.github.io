@@ -4,6 +4,7 @@ import { useCalmStowage } from '../../../hooks/useCalmStowage';
 import { useUi } from '../../../hooks/useUi';
 import { bayCode } from '../../../services/autoStow';
 import { BAY_CENTERS } from '../../../services/stowage';
+import { MathText } from '../../math/MathText';
 import { BayDiagram } from '../BayDiagram';
 import { WorkPlanTable } from '../WorkPlanTable';
 
@@ -37,7 +38,7 @@ export function BayPanel({ large, expanded, onResize }: { large: boolean; expand
         {([20, 40] as const).map((feet) => <button key={feet} type="button" aria-pressed={size === feet}
           className="rounded border border-slate-500/30 px-2 py-1 text-xs aria-pressed:bg-cyan-600 aria-pressed:text-white"
           onClick={() => dispatch(setCargoOptions({ feet }))}>{feet} ft</button>)}
-        <span className="ml-2 border-l border-slate-500/30 pl-3 text-xs text-slate-500 dark:text-slate-300">Bay (mũi → lái)</span>
+        <span className="ml-2 border-l border-slate-500/30 pl-3 text-xs text-slate-500 dark:text-slate-300"><MathText>Bay (mũi → lái)</MathText></span>
         {BOW_TO_STERN.map((bay) => {
           const shown = bayView === 'diagram' && selectedBay === bay;
           return (

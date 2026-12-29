@@ -25,6 +25,7 @@ import { isUnstable, UNSTABLE_LABEL } from '../../../services/loadingStability';
 import { Katex } from '../../math/Katex';
 import { PassBadge, SectionTitle } from '../../math/FormulaStep';
 import { Button, NumberInput } from '../../ui';
+import { WarnIcon } from '../../ui/icons';
 import { Num } from '../../math/Num';
 import { MathText } from '../../math/MathText';
 
@@ -256,7 +257,7 @@ export function AutoStowWindow() {
                   <div>
                     <p className="text-xs font-semibold text-slate-700 dark:text-slate-200"><MathText>{lesson.title}</MathText></p>
                     <p className="text-[10.5px] leading-snug text-slate-500 dark:text-slate-400"><MathText>{lesson.goal}</MathText></p>
-                    {lesson.wrong && <p className="mt-0.5 text-[10.5px] font-medium leading-snug text-rose-700 dark:text-rose-300">⚠ <MathText>{lesson.wrong}</MathText></p>}
+                    {lesson.wrong && <p className="mt-0.5 text-[10.5px] font-medium leading-snug text-rose-700 dark:text-rose-300"><WarnIcon /> <MathText>{lesson.wrong}</MathText></p>}
                   </div>
                   <Button variant={active ? 'primary' : 'outline'} size="sm" className="w-[76px] shrink-0 whitespace-nowrap" onClick={() => dispatch(applyLesson(lesson.id))}>
                     {active ? 'Làm lại' : 'Áp dụng'}

@@ -3,6 +3,7 @@ import { useCalmStowage } from '../../../hooks/useCalmStowage';
 import { FEEDER_LPP } from '../../../services/shipConstants';
 import { cargoZ, CONT_40, containerCenterHeight, planColor, rowCenterX, type CargoContainer } from '../../../services/stowage';
 import { TANK_GEOMETRY, TANKS, type TankGroup, type TankSpec } from '../../../services/tanks';
+import { ArrowInText } from '../../ui/icons';
 import { Block, BULKHEADS, HULL_LINE, hullPaths, INK, SternGear, Superstructure, type Scale } from './shipDrawing';
 import { formatNumber } from '../../../utils/math';
 
@@ -160,7 +161,7 @@ export function TankDiagram({ fills, selected, onSelect }: Props) {
   return (
     <div className="overflow-x-auto">
       <div className="mx-auto min-w-[680px] max-w-[1080px] space-y-1 text-slate-600 dark:text-slate-300">
-        <div className="flex justify-between text-[11px] font-semibold"><span>← LÁI</span><span>Hình chiếu đứng, nhìn từ mạn phải</span><span>MŨI →</span></div>
+        <div className="flex justify-between text-[11px] font-semibold"><span><ArrowInText back /> LÁI</span><span>Hình chiếu đứng, nhìn từ mạn phải</span><span>MŨI <ArrowInText /></span></div>
         <svg viewBox={`0 0 ${VIEW_W} ${PROFILE_H}`} className="block w-full" aria-label="Hình chiếu đứng các két">
           <defs><clipPath id={`${clip}-profile`}><path d={hull.profile} /></clipPath></defs>
           <SternGear scale={SCALE} />

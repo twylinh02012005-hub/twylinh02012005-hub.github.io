@@ -27,7 +27,7 @@ test('ảnh hưởng thao tác: lượng chiếm nước tăng đúng khối lư
   await expect(empty).toContainText('Chưa có thao tác nào.');
   await empty.getByRole('button', { name: `Đóng ${title}` }).click();
 
-  await app.button('+ Xếp một container').click();
+  await app.button('Xếp một container').click();
   await app.expectCargo({ short: 0, long: 1 });
   const weight = await app.readNumber('Khối lượng hàng');
   const window = await app.openFromDossier(title, title);
@@ -96,10 +96,10 @@ test('bản bố trí chung vẽ đúng hàng trên tàu khi xếp, hoàn tác v
   const views = ['nhìn bên', 'nhìn bằng'].map((view) => window.getByRole('img', { name: `Bản bố trí chung ${view}` }));
   const expectBoxes = async (count: number) => { for (const view of views) await expect(view.locator('[data-cargo]')).toHaveCount(count); };
   await expectBoxes(0);
-  await app.button('+ Xếp một container').click();
+  await app.button('Xếp một container').click();
   await expectBoxes(1);
   await expect(window.getByText('Trên tàu: 0 × 20′, 1 × 40′')).toBeVisible();
-  await app.button('↶ Hoàn tác').click();
+  await app.button('Hoàn tác').click();
   await expectBoxes(0);
 
   const { short, long } = await app.loadScenario('Xếp cân bằng theo cảng dỡ');

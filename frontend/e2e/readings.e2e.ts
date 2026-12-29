@@ -18,7 +18,7 @@ test('tăng nước dằn làm tàu nặng và chìm thêm, hoàn tác trả l�
   await ballast.fill('100');
   await expect(app.reading('Lượng chiếm nước')).not.toHaveText(before!);
   await expect.poll(() => app.readNumber('Mớn tại LCF')).toBeGreaterThan(draft);
-  await app.button('↶ Hoàn tác').click();
+  await app.button('Hoàn tác').click();
   await expect(ballast).toHaveValue(level);
   await expect(app.reading('Lượng chiếm nước')).toHaveText(before!);
 });

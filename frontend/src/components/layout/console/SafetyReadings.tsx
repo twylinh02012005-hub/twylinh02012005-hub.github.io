@@ -6,14 +6,13 @@ import type { ImoCriterion } from '../../../types/ship';
 import { formatFixed as fmt } from '../../../utils/math';
 import { MathText } from '../../math/MathText';
 import { Num } from '../../math/Num';
+import { LevelIcon } from '../../ui/icons';
 import { Fold } from './Fold';
 import { Reading, Verdict } from './Reading';
 import { StatusCard } from './StatusCard';
 
-const MARK = { pass: 'text-emerald-600', warn: 'text-amber-600', fail: 'text-rose-600', unknown: 'text-slate-500' } as const;
-
 const CheckItem = ({ check }: { check: SafetyCheck }) => (
-  <li className="text-slate-900 dark:text-slate-100"><span className={MARK[check.level]}>●</span> <MathText>{check.message}</MathText></li>
+  <li className="flex gap-1.5 text-slate-900 dark:text-slate-100"><LevelIcon level={check.level} className="mt-px" /><span><MathText>{check.message}</MathText></span></li>
 );
 
 function Criterion({ criterion: { label, value, required, unit, pass } }: { criterion: ImoCriterion }) {
@@ -37,7 +36,7 @@ export function SafetyReadings() {
       {stale && <small role="status">Đang tính lại theo hàng mới…</small>}
       <ul className="space-y-1 text-[11px]">
         {notable.map((c) => <CheckItem key={c.id} check={c} />)}
-        {ready && notable.length === 0 && <li className="text-emerald-700 dark:text-emerald-400">● Không có cảnh báo về trạng thái tải.</li>}
+        {ready && notable.length === 0 && <li className="flex gap-1.5 text-emerald-700 dark:text-emerald-400"><LevelIcon level="pass" className="mt-px" /><span>Không có cảnh báo về trạng thái tải.</span></li>}
       </ul>
       <details><summary>Tất cả {checks.length} mục kiểm tra</summary>
         <ul className="mt-1 space-y-1 text-[11px]">{checks.map((c) => <CheckItem key={c.id} check={c} />)}</ul>

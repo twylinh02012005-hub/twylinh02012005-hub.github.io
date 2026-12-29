@@ -17,7 +17,7 @@ test('lưu, mở lại và xóa phương án', async ({ app, page }) => {
   await expect(app.toast('Đã mở phương án')).toBeVisible();
 
   await app.button(openSaved(1)).click();
-  await app.button('×').click();
+  await app.button(/^Xóa phương án /).click();
   await expect(app.controls.getByText('Chưa có phương án nào được lưu.')).toBeVisible();
   await page.reload();
   await expect(app.button(openSaved(0))).toBeVisible();

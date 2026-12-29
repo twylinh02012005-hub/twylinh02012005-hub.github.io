@@ -56,7 +56,7 @@ test('nhật ký ghi từng thao tác', async ({ app }) => {
   await app.instantCrane();
   await app.dockTab('Nhật ký');
   await expect(app.dock.getByText('Chưa có thao tác nào được ghi nhận.')).toBeVisible();
-  await app.button('+ Xếp một container').click();
+  await app.button('Xếp một container').click();
   await expect(app.dock.getByRole('listitem')).toHaveCount(1);
   await expect(app.dock.getByRole('listitem')).toContainText('Xếp 14 t (Đà Nẵng) vào');
   await app.button('Dỡ toàn bộ hàng').click();
