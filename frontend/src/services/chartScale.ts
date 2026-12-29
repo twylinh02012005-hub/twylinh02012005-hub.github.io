@@ -20,6 +20,13 @@ export function niceAxis(from: number, to: number): Axis {
   return { from: ticks[0], to: ticks[ticks.length - 1], step, ticks };
 }
 
+/** Trục đang dùng được giữ lại khi còn chứa hết dữ liệu và dữ liệu còn chiếm ít nhất nửa trục. */
+export function steadyAxis(held: Axis | null, from: number, to: number): Axis {
+  const next = niceAxis(from, to);
+  const fits = held && held.from <= next.from && held.to >= next.to && next.to - next.from >= (held.to - held.from) / 2;
+  return fits ? held : next;
+}
+
 /** Vạch của trục góc: bước 5°, 10° hoặc 20°, thưa dần khi hình hẹp để số không chạm nhau. */
 export function angleTicks({ from, to }: Range, widthPx: number, minGapPx = 34): number[] {
   const step = [5, 10, 20].find((s) => (s / (to - from)) * widthPx >= minGapPx && (to - from) / s <= 12) ?? 20;

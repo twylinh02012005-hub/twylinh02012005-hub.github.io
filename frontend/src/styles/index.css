@@ -20,6 +20,8 @@ body {
   background-color: #f1f5f9;
   color: #0f172a;
   font-family: var(--font-sans);
+  /* Chữ số rộng bằng nhau: số đổi liên tục khi cẩu chạy mà chữ bên cạnh không bị đẩy qua lại. */
+  font-variant-numeric: tabular-nums;
   text-rendering: optimizeLegibility;
 }
 

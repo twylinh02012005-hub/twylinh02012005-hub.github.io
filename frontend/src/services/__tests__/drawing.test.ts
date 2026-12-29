@@ -4,7 +4,7 @@ import { clearYard } from '../../viewer/camera';
 import { buildDisplayHull, buildFeederHull } from '../containerShip';
 import { feederDeckY } from '../deckHeight';
 import { whenUpright } from '../impactEstimate';
-import { momentTable } from '../momentTable';
+import { momentTable, withEmptyBays } from '../momentTable';
 import { buildScenario } from '../scenarios';
 import { TANKS } from '../tanks';
 import { tankCode, tankPlace } from '../tankLayout';
@@ -84,5 +84,24 @@ describe('bảng mômen', () => {
   it('GM không dương thì góc nghiêng và chu kỳ lắc không xác định', () => {
     expect(whenUpright({ gm: -0.2 }, 3)).toBeNaN();
     expect(whenUpright({ gm: 0.8 }, 3)).toBe(3);
+  });
+});
+
+describe('bảng trọng lượng trong lúc cẩu chạy', () => {
+  it('các dòng giữ nguyên từ container đầu tới container cuối, tổng không đổi', () => {
+    const setup = buildScenario('good');
+    const run = setup.containers;
+    const rowsAt = (n: number) => {
+      const { items } = evaluate({ ...setup, containers: run.slice(0, n) }).ops;
+      const rows = withEmptyBays(items, run);
+      expect(rows.reduce((sum, r) => sum + r.weight, 0)).toBeCloseTo(items.reduce((sum, r) => sum + r.weight, 0), 6);
+      return rows.map((r) => r.label);
+    };
+    const all = rowsAt(run.length);
+    expect(all).toEqual(evaluate(setup).ops.items.map((item) => item.label));
+    for (const n of [0, 1, 40, 350]) expect(rowsAt(n)).toEqual(all);
+  });
+  it('bảng mômen luôn đủ năm nhóm', () => {
+    expect(momentTable(evaluate(buildScenario('ballast')).ops.items).rows).toHaveLength(5);
   });
 });

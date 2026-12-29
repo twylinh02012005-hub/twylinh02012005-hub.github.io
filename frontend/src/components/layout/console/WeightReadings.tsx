@@ -16,7 +16,8 @@ export function WeightReadings({ ops }: { ops: OpsResult }) {
   return <>
     <Reading name="Lượng chiếm nước Δ">{`${fmt(ops.displacement, 0)} t`}</Reading>
     <Reading name="Trọng tải (DWT)">{`${fmt(ops.displacement - LIGHTSHIP.weight, 0)} t`}</Reading>
-    <Reading name="Container">{`${short} × 20′, ${containers.length - short} × 40′ (${ops.cargoTeu} TEU)`}</Reading>
+    <Reading name="Container">{`${short} × 20′, ${containers.length - short} × 40′`}</Reading>
+    <Reading name="Số TEU">{ops.cargoTeu}</Reading>
     <Reading name="Khối lượng hàng">{`${fmt(ops.cargoWeight, 0)} t`}</Reading>
     <Reading name="Chất lỏng trong két">{`${fmt(ops.ballastWeight + ops.consumablesWeight, 0)} t`}</Reading>
     <Reading name="Nước dằn">{`${fmt(ballastFill * 100, 0)}%`}</Reading>

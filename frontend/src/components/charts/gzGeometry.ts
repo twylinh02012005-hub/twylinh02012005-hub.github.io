@@ -24,8 +24,8 @@ export interface GzScale { frame: ChartFrame; range: Range; yAxis: Axis; angles:
 /** Phần trục góc mà đường được vẽ. */
 export const lineRange = (line: ChartLine, range: Range): Range => ({ from: Math.max(line.from ?? range.from, range.from), to: Math.min(line.to ?? range.to, range.to) });
 
-/** Trục đứng vừa mọi đường, chừa một khoảng trống phía trên cho nhãn. */
-export function gzScale(lines: readonly ChartLine[], range: Range, width: number, height: number, font: number): GzScale {
+/** Khoảng trị số của mọi đường, chừa một khoảng trống phía trên cho nhãn. */
+export function gzExtent(lines: readonly ChartLine[], range: Range): Range {
   let lo = 0;
   let hi = 0.5;
   for (const line of lines) {
@@ -35,7 +35,15 @@ export function gzScale(lines: readonly ChartLine[], range: Range, width: number
       if (Number.isFinite(v)) { lo = Math.min(lo, v); hi = Math.max(hi, v); }
     }
   }
-  const yAxis = niceAxis(lo, hi * 1.08);
+  return { from: lo, to: hi * 1.08 };
+}
+
+/** `yAxis` trống: trục đứng vừa khít mọi đường. */
+export function gzScale(lines: readonly ChartLine[], range: Range, width: number, height: number, font: number, yAxis?: Axis): GzScale {
+  if (!yAxis) {
+    const { from, to } = gzExtent(lines, range);
+    yAxis = niceAxis(from, to);
+  }
   const pad = { left: font * 3.6, right: 14, top: font + 6, bottom: font * 2 + 12 };
   return { frame: chartFrame(width, height, pad, range, yAxis), range, yAxis, angles: angleTicks(range, width - pad.left - pad.right) };
 }

@@ -25,7 +25,7 @@ export function SmallTab({ ops }: { ops: OpsResult }) {
           note="Kể đến tâm nghiêng dịch lên khi góc tăng — khớp tốt khi mép boong chưa ngập."
         />
       </div>
-      <table className="w-full border-collapse overflow-hidden rounded-lg border border-slate-200 text-[12px] dark:border-white/10">
+      <table className="w-full table-fixed border-collapse overflow-hidden rounded-lg border border-slate-200 text-[12px] dark:border-white/10">
         <thead className="bg-slate-100 dark:bg-slate-800">
           <tr>
             <th className="px-1.5 py-1 text-left font-semibold text-slate-600 dark:text-slate-300"><MathText>φ (°)</MathText></th>

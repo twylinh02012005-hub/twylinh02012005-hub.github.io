@@ -12,9 +12,9 @@ import { setDossier, snapshotOf, type ImpactLogEntry } from './dossierSlice';
 
 /**
  * Khoảng cách ít nhất giữa hai lần tính (ms) khi hàng tự đổi. Chạy nhanh hoặc đang kéo thanh thì hàng đổi nhiều hơn
- * trong cùng thời gian nên phải tính dày hơn, để số liệu không tụt lại quá xa.
+ * trong cùng thời gian nên phải tính dày hơn. Hai lần mỗi giây là mức mắt còn đọc kịp con số.
  */
-const REFRESH_MS = { bulk: 1000, fast: 250, viewing: 150 };
+const REFRESH_MS = { bulk: 1000, fast: 500, viewing: 150 };
 
 function refreshEvery({ lift, speed }: StowageState): number {
   if (lift?.viewing) return REFRESH_MS.viewing;
@@ -73,6 +73,8 @@ export function startLoadingEngine(
   let planId = 0;
   /** Thao tác chưa chốt trạng thái "sau": thao tác mới nhất, và các thao tác vừa thêm từ lần tính trước. */
   let open: LoggedOperation[] = [];
+  /** Kết quả của các trạng thái "trước": không đổi suốt lượt cẩu nên chỉ tính một lần. */
+  let solved = new WeakMap<LoadSnapshot, OpsResult | null>();
   /** Dòng nhật ký chờ ghi cùng kết quả tính. */
   const entries = new Map<number, ImpactLogEntry>();
 
@@ -89,7 +91,11 @@ export function startLoadingEngine(
   function updateLog({ table }: HullModel): void {
     if (!open.length) return;
     const ops = ({ containers, tanks, density }: LoadSnapshot) => computeLoadingStability(table, containers, deckYAt, tanks, density);
-    const states = [...open.map((op) => op.before), afterLift(store.getState().stowage)].map(ops);
+    const states = [...open.map(({ before }) => {
+      let known = solved.get(before);
+      if (known === undefined) solved.set(before, known = ops(before));
+      return known;
+    }), ops(afterLift(store.getState().stowage))];
     open.forEach(({ id, kind, label }, i) => {
       const [before, after] = [states[i], states[i + 1]];
       const cut = open[i + 1]?.cut;
@@ -177,6 +183,7 @@ export function startLoadingEngine(
     if (!hull || reshaped) {
       client?.dispose();
       client = null;
+      solved = new WeakMap();
       hull = buildHullModel(cloud.positions, next.slices);
       if (!hull) return;
       client = new StabilityClient({ table: hull.table, stations: hull.stations });

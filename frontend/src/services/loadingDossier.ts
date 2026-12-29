@@ -135,6 +135,18 @@ export const EMPTY_DOSSIER: Omit<DossierData, 'knRows' | 'planned'> = {
   impact: null,
 };
 
+/** Trạng thái trước thao tác giữ nguyên suốt lượt cẩu, nên chỉ tính một lần cho mỗi thao tác. */
+const beforeOp = new WeakMap<object, { table: SectionTable; ops: OpsResult | null }>();
+function stateBefore(table: SectionTable, op: NonNullable<SolvedState['lastOp']>, previous: CargoContainer[], deckYAt: (z: number) => number): OpsResult | null {
+  const solve = () => computeLoadingStability(table, previous, deckYAt, op.prevTanks, op.prevDensity);
+  if (previous.length !== op.prevContainers.length) return solve();
+  const known = beforeOp.get(op);
+  if (known?.table === table) return known.ops;
+  const ops = solve();
+  beforeOp.set(op, { table, ops });
+  return ops;
+}
+
 export function impactOf(table: SectionTable, solved: SolvedState, deckYAt: (z: number) => number): ImpactResult | null {
   const { lastOp, ops, containers, tanks, density } = solved;
   if (!lastOp) return null;
@@ -145,7 +157,7 @@ export function impactOf(table: SectionTable, solved: SolvedState, deckYAt: (z: 
   const had = new Set(previous.map((c) => c.id));
   const current = lastOp.kind === 'discharge' ? containers.filter((c) => had.has(c.id)) : containers;
   const after = current.length === containers.length ? ops : computeLoadingStability(table, current, deckYAt, tanks, density) ?? ops;
-  const before = computeLoadingStability(table, previous, deckYAt, lastOp.prevTanks, lastOp.prevDensity);
+  const before = stateBefore(table, lastOp, previous, deckYAt);
   if (!before) return null;
   const sameWater = lastOp.prevTanks === tanks && lastOp.prevDensity === density;
   const base = sameWater ? before : computeLoadingStability(table, previous, deckYAt, tanks, density) ?? before;

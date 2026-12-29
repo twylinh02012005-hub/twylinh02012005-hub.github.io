@@ -179,8 +179,8 @@ describe('bộ tính trạng thái tải', () => {
       const grouped = pace(() => dispatch(landNext(1)));
       let n = 100;
       const dragging = pace(() => dispatch(seekCrane(n += 3)));
-      expect(grouped).toBeGreaterThan(200);
-      expect(grouped).toBeLessThan(320);
+      expect(grouped).toBeGreaterThan(400);
+      expect(grouped).toBeLessThan(620);
       expect(dragging).toBeGreaterThan(130);
       expect(dragging).toBeLessThan(220);
     });

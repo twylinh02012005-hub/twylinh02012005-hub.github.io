@@ -4,15 +4,15 @@ import { MathText } from '../../../math/MathText';
 import { Num } from '../../../math/Num';
 import { stripe, tableBox, td, tdText, th, thead, thText } from '../../../ui/tableStyles';
 
-/** Từng hạng mục trọng lượng với trọng tâm và mômen; dòng cuối là tổng. */
-export function ItemsTable({ items }: { items: OpsResult['items'] }) {
+/** Từng hạng mục trọng lượng với trọng tâm và mômen; dòng cuối là tổng của `items`. `rows`: các dòng hiện ra, có thể gồm cả bay chưa có hàng. */
+export function ItemsTable({ items, rows }: { items: OpsResult['items']; rows: OpsResult['items'] }) {
   const sum = sumMoments(items);
   return (
     <div className={`max-h-[320px] ${tableBox}`}>
-      <table className="w-full min-w-[600px] border-collapse text-[12px]">
+      <table className="w-full min-w-[690px] table-fixed border-collapse text-[12px]">
         <thead className={thead}>
           <tr>
-            <th className={thText}>Hạng mục</th>
+            <th className={`w-[27%] ${thText}`}>Hạng mục</th>
             <th className={th}><MathText>$w$ (t)</MathText></th>
             <th className={th}><MathText>LCG (m)</MathText></th>
             <th className={th}><MathText>VCG (m)</MathText></th>
@@ -23,7 +23,7 @@ export function ItemsTable({ items }: { items: OpsResult['items'] }) {
           </tr>
         </thead>
         <tbody className="text-slate-600 dark:text-slate-300">
-          {items.map((item) => (
+          {rows.map((item) => (
             <tr key={item.id} className={stripe}>
               <td className={tdText}>
                 <MathText>{item.label}</MathText>

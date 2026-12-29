@@ -7,6 +7,7 @@ import { formatFixed as fmt } from '../../../utils/math';
 import { MathText } from '../../math/MathText';
 import { Num } from '../../math/Num';
 import { Details, LevelIcon, TodoIcon } from '../../ui/icons';
+import { Steady } from '../../ui/Steady';
 import { Fold } from './Fold';
 import { Reading, Verdict } from './Reading';
 import { StatusCard } from './StatusCard';
@@ -33,12 +34,12 @@ export function SafetyReadings() {
   const doneNote = whenDone && <small className="text-rose-700 dark:text-rose-300">Kết quả khi xếp xong phương án.</small>;
   return <>
     <Fold title="Kiểm tra an toàn">
-      <StatusCard status={status} listed />
+      <Steady><StatusCard status={status} listed /></Steady>
       {stale && <small role="status">Đang tính lại theo hàng mới…</small>}
-      <ul className="space-y-1 text-[12px]">
+      <Steady><ul className="space-y-1 text-[12px]">
         {notable.map((c) => <CheckItem key={c.id} check={c} />)}
         {ready && notable.length === 0 && <li className="flex gap-1.5 text-emerald-700 dark:text-emerald-400"><LevelIcon level="pass" className="mt-px" /><span>Không có cảnh báo về trạng thái tải.</span></li>}
-      </ul>
+      </ul></Steady>
       <Details summary={`Tất cả ${checks.length} mục kiểm tra`}>
         <ul className="mt-1 space-y-1 text-[12px]">{checks.map((c) => <CheckItem key={c.id} check={c} />)}</ul>
       </Details>

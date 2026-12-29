@@ -11,6 +11,8 @@ export interface LoadingStatus {
   note?: string;
   /** Tàu đang đạt mọi mục; `checks` chỉ là việc phải làm trước khi rời bến. */
   berthed?: boolean;
+  /** Cẩu đang chạy, các mục đổi liên tục: chỉ nêu số mục để thẻ không lúc cao lúc thấp. */
+  running?: boolean;
 }
 
 /** `viewing`: đang tua để xem, số liệu là của đúng lúc đang xem. */
@@ -44,7 +46,7 @@ export function loadingStatus(safety: SafetyAssessment | null, planned: SafetyAs
       : planned.level === 'pass' ? 'Phương án này không vi phạm mục nào khi xếp xong.'
         : 'Phương án này không trượt mục nào, nhưng có điểm cần lưu ý khi xếp xong.';
     if (lift?.viewing) return { tone: 'busy', title: `Đang xem lại lúc ${working} hàng`, checks: notable, note: 'Số liệu là của lúc đang xem.' };
-    return { tone: 'busy', title: `Đang ${working} hàng`, checks: notable, note };
+    return { tone: 'busy', title: `Đang ${working} hàng`, checks: notable, note, running: true };
   }
   // Đang cẩu một container mà chỉ còn lưu ý lúc rời bến thì chưa có gì để kể ra.
   if (safety && notable.length && onlyDeparture(safety)) {

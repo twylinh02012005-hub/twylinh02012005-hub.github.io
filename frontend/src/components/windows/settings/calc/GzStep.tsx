@@ -9,7 +9,7 @@ import { Step } from './Step';
 const t = String.raw;
 const ANGLES = [10, 20, 30, 40, 50, 60];
 const th = 'px-2.5 py-1 text-right font-semibold';
-const td = 'px-2.5 py-1 text-right tabular-nums';
+const td = 'min-w-[4.5rem] px-2.5 py-1 text-right tabular-nums';
 
 /** Bước 10: cánh tay đòn GZ và tiêu chí IMO 2.2. */
 export function GzStep({ ops, curve, criteria }: { ops: OpsResult; curve: GzCurve; criteria: ImoCriterion[] }) {

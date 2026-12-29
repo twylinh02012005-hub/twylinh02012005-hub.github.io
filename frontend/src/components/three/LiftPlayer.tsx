@@ -41,7 +41,7 @@ export function LiftPlayer() {
         {/* Nền thanh thụt vào nửa nút kéo, để màu và vạch trùng với tâm nút. */}
         <div aria-hidden className="absolute inset-x-2 top-1/2 h-1.5 -translate-y-1/2 overflow-hidden rounded-full bg-slate-300 dark:bg-slate-600">
           {spans.map(({ tone, from, to }) => <i key={from} className={`absolute inset-y-0 ${TONES[tone]}`} style={{ left: percent(from), width: percent(to - from) }} />)}
-          <i className="absolute inset-y-0 right-0 bg-white/60 dark:bg-slate-900/60" style={{ left: percent(done / total) }} />
+          <i className="absolute inset-0 origin-right bg-white/60 dark:bg-slate-900/60" style={{ transform: `scaleX(${1 - done / total})` }} />
         </div>
         <div aria-hidden className="absolute inset-x-2 inset-y-1">
           {marks.map((ratio) => <i key={ratio} className="absolute inset-y-0 w-px bg-slate-500/60 dark:bg-slate-300/50" style={{ left: percent(ratio) }} />)}

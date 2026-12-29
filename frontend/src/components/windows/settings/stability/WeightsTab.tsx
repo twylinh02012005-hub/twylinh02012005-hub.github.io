@@ -1,4 +1,6 @@
+import { useCalmStowage } from '../../../../hooks/useCalmStowage';
 import { useUi } from '../../../../hooks/useUi';
+import { withEmptyBays } from '../../../../services/momentTable';
 import type { OpsResult } from '../../../../types/ship';
 import { MathText } from '../../../math/MathText';
 import { Disclosure } from '../../../ui/icons';
@@ -8,6 +10,7 @@ import { WeightFormulas } from './WeightFormulas';
 
 /** Bảng trọng lượng và trọng tâm. */
 export function WeightsTab({ ops }: { ops: OpsResult }) {
+  const { lift } = useCalmStowage();
   const [showTanks, setShowTanks] = useUi('calcTanksOpen');
   const [showWeights, setShowWeights] = useUi('calcWeightsOpen');
   const [showFormulas, setShowFormulas] = useUi('calcFormulasOpen');
@@ -19,7 +22,7 @@ export function WeightsTab({ ops }: { ops: OpsResult }) {
         được gộp theo bay và vùng (hầm/boong); mỗi container 40′ có trọng tâm tại giữa khối.</MathText>
       </p>
       <Disclosure open={showWeights} onToggle={() => setShowWeights(!showWeights)}>Bảng trọng lượng và trọng tâm</Disclosure>
-      {showWeights && <ItemsTable items={ops.items} />}
+      {showWeights && <ItemsTable items={ops.items} rows={lift ? withEmptyBays(ops.items, [...lift.done, ...lift.queue]) : ops.items} />}
 
       <Disclosure open={showFormulas} onToggle={() => setShowFormulas(!showFormulas)}>Công thức và số liệu tính toán</Disclosure>
       {showFormulas && <WeightFormulas ops={ops} />}

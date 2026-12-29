@@ -1,11 +1,13 @@
 import type { ReactNode } from 'react';
 import { useChartSize } from '../../../../hooks/useChartSize';
-import { chartFrame, linePath, niceAxis } from '../../../../services/chartScale';
+import { useSteadyAxis } from '../../../../hooks/useSteadyAxis';
+import { chartFrame, linePath } from '../../../../services/chartScale';
 import { LPP } from '../../../../services/stowage';
 import { formatNumber } from '../../../../utils/math';
 import { ChartGrid } from '../../../charts/ChartGrid';
 import { LineSwatch } from '../../../charts/GzLegend';
 import { MathText } from '../../../math/MathText';
+import { Steady } from '../../../ui/Steady';
 
 /** Khoảng cách vạch dọc (m). */
 const X_STEP = 20;
@@ -33,7 +35,7 @@ export function StrengthPlot({ title, unit, series, span, wide, signs, children 
 }) {
   const { ref, width, height, font } = useChartSize(wide ? 0.275 : 0.6, wide ? 165 : 180);
   const values = series.flatMap((s) => s.y).concat(0);
-  const yAxis = niceAxis(Math.min(...values), Math.max(...values));
+  const yAxis = useSteadyAxis(Math.min(...values), Math.max(...values));
   const pad = { left: font * 4.6, right: 14, top: 8, bottom: font + 10 };
   // Trục ngang chung cho cả ba đồ thị để AP, FP thẳng hàng.
   const range = { from: Math.min(0, ...span), to: Math.max(LPP, ...span) };
@@ -44,7 +46,7 @@ export function StrengthPlot({ title, unit, series, span, wide, signs, children 
   return (
     // Ba hàng (số liệu, chú giải, hình) dùng chung lưới cha nên thẳng hàng giữa các khung.
     <figure className="row-span-3 grid min-w-0 grid-rows-subgrid gap-y-2 rounded-lg border border-slate-200 p-2.5 dark:border-white/10">
-      <div className={`text-[13.2px] leading-snug text-slate-600 dark:text-slate-300 ${wide ? 'flex flex-wrap gap-x-6' : ''}`}>{children}</div>
+      <Steady className={`text-[13.2px] leading-snug text-slate-600 dark:text-slate-300 ${wide ? 'flex flex-wrap gap-x-6' : ''}`}>{children}</Steady>
       <figcaption className="flex flex-wrap content-start items-center gap-x-3 text-[12.5px] text-slate-600 dark:text-slate-300">
         <b><MathText>{`${title} (${unit})`}</MathText></b>
         {series.filter((s) => s.label).map((s) => <span key={s.label} className="inline-flex items-center gap-1"><LineSwatch color={s.color} dash={s.dash} />{s.label}</span>)}

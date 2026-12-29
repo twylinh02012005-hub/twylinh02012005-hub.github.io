@@ -204,17 +204,21 @@ export function buildSmoothHull(input: {
       + keelYAtS((keelIndex + 1) / (STATIONS - 1)) * keelT;
     if (y <= keel) return { keel, halfBreadth: 0 };
 
-    const point = (i: number, j: number): [number, number, number] => {
-      const offset = (i * loopSize + SECTION_POINTS - 1 + j) * 3;
-      return [positions[offset], positions[offset + 1], positions[offset + 2]];
-    };
-    const intersect = (a: number[], b: number[], c: number[]): number | null => {
-      const det = (b[1] - c[1]) * (a[2] - c[2]) + (c[2] - b[2]) * (a[1] - c[1]);
+    // Gọi hàng chục nghìn lần lúc mở trang nên đọc thẳng `positions`, không tạo mảng tạm cho từng đỉnh.
+    const at = (i: number, j: number): number => (i * loopSize + SECTION_POINTS - 1 + j) * 3;
+    const intersect = (a: number, b: number, c: number): number | null => {
+      const cy = positions[c + 1];
+      const cz = positions[c + 2];
+      const bcy = positions[b + 1] - cy;
+      const cbz = cz - positions[b + 2];
+      const acy = positions[a + 1] - cy;
+      const acz = positions[a + 2] - cz;
+      const det = bcy * acz + cbz * acy;
       if (Math.abs(det) < 1e-10) return null;
-      const u = ((b[1] - c[1]) * (z - c[2]) + (c[2] - b[2]) * (y - c[1])) / det;
-      const v = ((c[1] - a[1]) * (z - c[2]) + (a[2] - c[2]) * (y - c[1])) / det;
+      const u = (bcy * (z - cz) + cbz * (y - cy)) / det;
+      const v = ((cy - positions[a + 1]) * (z - cz) + acz * (y - cy)) / det;
       const w = 1 - u - v;
-      return u >= -1e-7 && v >= -1e-7 && w >= -1e-7 ? u * a[0] + v * b[0] + w * c[0] : null;
+      return u >= -1e-7 && v >= -1e-7 && w >= -1e-7 ? u * positions[a] + v * positions[b] + w * positions[c] : null;
     };
     const span = Math.ceil(Math.abs(stemRake) / (loa / (STATIONS - 1))) + 2;
     const first = Math.max(0, Math.floor(station) - span);
@@ -225,16 +229,16 @@ export function buildSmoothHull(input: {
       let upper = SECTION_POINTS - 1;
       while (upper - lower > 1) {
         const mid = Math.floor((lower + upper) / 2);
-        if (point(i, mid)[1] < y) lower = mid;
+        if (positions[at(i, mid) + 1] < y) lower = mid;
         else upper = mid;
       }
       const j0 = Math.max(0, lower - 5);
       const j1 = Math.min(SECTION_POINTS - 2, lower + 5);
       for (let j = j0; j <= j1; j += 1) {
-        const a = point(i, j);
-        const b = point(i + 1, j);
-        const c = point(i, j + 1);
-        const d = point(i + 1, j + 1);
+        const a = at(i, j);
+        const b = at(i + 1, j);
+        const c = at(i, j + 1);
+        const d = at(i + 1, j + 1);
         const x = intersect(a, c, b) ?? intersect(b, c, d);
         if (x !== null) return { keel, halfBreadth: Math.max(0, x) };
       }

@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { gzAreaPath, gzLinePath, gzScale } from '../../components/charts/gzGeometry';
 import { formatFixed } from '../../utils/math';
-import { angleTicks, chartFrame, linePath, minorTicks, niceAxis } from '../chartScale';
+import { angleTicks, chartFrame, linePath, minorTicks, niceAxis, steadyAxis } from '../chartScale';
 import { criterionDigits } from '../criteria';
 
 describe('trục đồ thị', () => {
@@ -79,4 +79,15 @@ it('trị số chưa đạt không bị làm tròn thành bằng yêu cầu', ()
   expect(formatFixed(0.149, digits)).not.toBe(formatFixed(0.15, digits));
   expect(formatFixed(0.0897, criterionDigits('m·rad'))).toBe('0,090');
   expect(criterionDigits('°')).toBe(1);
+});
+
+describe('trục giữ yên khi số đổi liên tục', () => {
+  it('còn vừa thì giữ nguyên, vượt ra ngoài hoặc còn quá nhỏ thì chia lại', () => {
+    const held = niceAxis(0, 6);
+    expect(steadyAxis(null, 0, 6)).toEqual(held);
+    expect(steadyAxis(held, 0, 4.2)).toBe(held);
+    expect(steadyAxis(held, 0, 9).to).toBeGreaterThanOrEqual(9);
+    expect(steadyAxis(held, 0, 1)).toEqual(niceAxis(0, 1));
+    expect(steadyAxis(held, -2, 5).from).toBeLessThanOrEqual(-2);
+  });
 });

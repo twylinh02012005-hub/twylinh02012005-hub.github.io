@@ -1,6 +1,7 @@
 import { useMemo } from 'react';
 import { useChartSize } from '../../hooks/useChartSize';
-import { angleTicks, chartFrame, niceAxis, type ChartFrame } from '../../services/chartScale';
+import { useSteadyAxis } from '../../hooks/useSteadyAxis';
+import { angleTicks, chartFrame, type ChartFrame } from '../../services/chartScale';
 import { curveThrough, type Point } from '../../services/shipOutline';
 import { formatFixed } from '../../utils/math';
 import { SvgMath } from '../math/SvgMath';
@@ -20,12 +21,12 @@ const smooth = ({ x, y }: ChartFrame, points: [number, number][]) => {
 /** Đường cong KN và GZ của trạng thái tải, đánh dấu chỗ GZ lớn nhất. */
 export function KnChart({ points, peak }: { points: readonly KnPoint[]; peak: { angle: number; gz: number } }) {
   const { ref, width, height, font } = useChartSize(0.62, 250);
-  const { frame, yAxis, angles } = useMemo(() => {
-    const values = points.flatMap((p) => [p.kn, p.gz]);
-    const axis = niceAxis(Math.min(0, ...values), Math.max(2, ...values) * 1.05);
+  const values = points.flatMap((p) => [p.kn, p.gz]);
+  const yAxis = useSteadyAxis(Math.min(0, ...values), Math.max(2, ...values) * 1.05);
+  const { frame, angles } = useMemo(() => {
     const pad = { left: font * 3, right: 14, top: font + 10, bottom: font * 2 + 14 };
-    return { frame: chartFrame(width, height, pad, RANGE, axis), yAxis: axis, angles: angleTicks(RANGE, width - pad.left - pad.right) };
-  }, [points, width, height, font]);
+    return { frame: chartFrame(width, height, pad, RANGE, yAxis), angles: angleTicks(RANGE, width - pad.left - pad.right) };
+  }, [width, height, font, yAxis]);
   // Chữ nằm dưới đỉnh, chỗ trống giữa hai đường; đỉnh sát mép thì dạt vào trong.
   const anchor = peak.angle < 20 ? 'start' : peak.angle > 60 ? 'end' : 'middle';
 

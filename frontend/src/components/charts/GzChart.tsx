@@ -1,9 +1,10 @@
 import { useMemo, useState, type PointerEvent } from 'react';
 import { useChartSize } from '../../hooks/useChartSize';
+import { useSteadyAxis } from '../../hooks/useSteadyAxis';
 import { formatFixed } from '../../utils/math';
 import { SvgMath } from '../math/SvgMath';
 import { ChartGrid } from './ChartGrid';
-import { gzAreaPath, gzLinePath, gzScale, lineRange, type ChartArea, type ChartLine } from './gzGeometry';
+import { gzAreaPath, gzExtent, gzLinePath, gzScale, lineRange, type ChartArea, type ChartLine } from './gzGeometry';
 import { GzLegend } from './GzLegend';
 
 export interface ChartMarker {
@@ -30,8 +31,10 @@ export function GzChart({ lines, areas = [], markers = [], verticals = [], xMin 
   const { ref, width, height, font } = useChartSize(ratio);
   const [hover, setHover] = useState<number | null>(null);
   const range = useMemo(() => ({ from: xMin, to: xMax }), [xMin, xMax]);
-  const scale = useMemo(() => gzScale(lines, range, width, height, font), [lines, range, width, height, font]);
-  const { frame, yAxis } = scale;
+  const extent = useMemo(() => gzExtent(lines, range), [lines, range]);
+  const yAxis = useSteadyAxis(extent.from, extent.to);
+  const scale = useMemo(() => gzScale(lines, range, width, height, font, yAxis), [lines, range, width, height, font, yAxis]);
+  const { frame } = scale;
   const { x, y, pad } = frame;
   const bottom = height - pad.bottom;
 

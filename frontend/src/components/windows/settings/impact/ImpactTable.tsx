@@ -29,10 +29,10 @@ export function ImpactTable({ impact: { before: b, after: a } }: { impact: Impac
   ];
 
   return (
-    <div className={tableBox}><table className="w-full min-w-[440px] border-collapse text-[12px]">
+    <div className={tableBox}><table className="w-full min-w-[440px] table-fixed border-collapse text-[12px]">
       <thead className="bg-slate-100 dark:bg-slate-800">
         <tr>
-          <th className={thText}>Thông số</th>
+          <th className={`w-[32%] ${thText}`}>Thông số</th>
           <th className={th}>Trước</th>
           <th className={th}>Sau</th>
           <th className={th}>Thay đổi</th>

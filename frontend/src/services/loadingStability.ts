@@ -9,6 +9,7 @@ import {
   displayBayNumber,
   rowCenterX,
   type CargoContainer,
+  type CargoZone,
 } from './stowage';
 import { tankConditions, totalCapacity, type TankLoading } from './tanks';
 import { buildGzCurve, firstRoot, maxOf, simpson, type GzCurve } from './gzCurve';
@@ -105,6 +106,13 @@ export function summarizeMass(
   };
 }
 
+/** Tên và nhóm của phần hàng một bay trong bảng trọng lượng. */
+export const bayItem = (zone: CargoZone, bay: number): Pick<WeightItem, 'id' | 'label' | 'group'> => ({
+  id: `${zone}-${bay}`,
+  label: `Bay ${String(displayBayNumber(bay)).padStart(2, '0')} — ${zone === 'hold' ? 'hầm' : 'boong'}`,
+  group: zone === 'hold' ? 'cargoHold' : 'cargoDeck',
+});
+
 /** Bảng trọng lượng: tàu không, tiêu hao, dằn, hàng trong hầm/trên boong theo từng bay. */
 export function weightTable(
   containers: CargoContainer[],
@@ -148,9 +156,7 @@ export function weightTable(
       if (subset.length === 0) continue;
       const mass = summarizeMass(subset, deckYAt);
       items.push({
-        id: `${zone}-${bay}`,
-        label: `Bay ${String(displayBayNumber(bay)).padStart(2, '0')} — ${zone === 'hold' ? 'hầm' : 'boong'}`,
-        group: zone === 'hold' ? 'cargoHold' : 'cargoDeck',
+        ...bayItem(zone, bay),
         weight: mass.weight,
         vcg: mass.vcg,
         lcgFromAP: mass.lcgFromAP,

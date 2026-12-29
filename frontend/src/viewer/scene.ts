@@ -93,6 +93,7 @@ export function createShipScene(
   const air = new THREE.Color();
   const sea = new THREE.Color('#064459');
   const portShown = () => !!store.getState().stowage.lift || (options().showPort && !bundle.inspection);
+  let shadowDrawn = false;
   const render = () => {
     const { theme, draft, showPort } = options();
     if (portShown()) clearYard(bundle);
@@ -117,9 +118,14 @@ export function createShipScene(
       bundle.shadowDirty = true;
     }
     port.water.visible = showPort || depth > 0;
-    if (bundle.shadowDirty) renderer.shadowMap.needsUpdate = true;
-    bundle.shadowDirty = false;
-    bundle.dirty = false;
+    // Bóng đổ tốn gần bằng vẽ cả cảnh. Cảnh chạy liên tục thì cách một khung hình mới vẽ lại bóng, mắt không nhận ra.
+    shadowDrawn = bundle.shadowDirty && !shadowDrawn;
+    if (shadowDrawn) {
+      renderer.shadowMap.needsUpdate = true;
+      bundle.shadowDirty = false;
+    }
+    // Bóng còn cũ thì vẽ thêm một khung hình nữa.
+    bundle.dirty = bundle.shadowDirty;
     renderer.render(scene, camera);
   };
 

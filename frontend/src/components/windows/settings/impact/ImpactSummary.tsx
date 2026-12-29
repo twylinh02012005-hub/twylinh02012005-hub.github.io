@@ -2,6 +2,7 @@ import type { ImpactResult } from '../../../../types/ship';
 import { formatFixed, formatNumber } from '../../../../utils/math';
 import { MathText } from '../../../math/MathText';
 import { Num } from '../../../math/Num';
+import { Steady } from '../../../ui/Steady';
 
 /** Câu báo két đổi khối lượng cùng thao tác, vd. khi nạp kịch bản; bỏ qua sai lệch làm tròn. */
 const tankChange = (name: string, delta: number) =>
@@ -26,7 +27,7 @@ export function ImpactSummary({ impact }: { impact: ImpactResult }) {
     a.density !== b.density && `Tỷ trọng nước đổi từ ${formatFixed(b.density, 3)} thành ${formatFixed(a.density, 3)} t/m³.`,
   ].filter(Boolean);
   return (
-    <div className="rounded-lg border border-cyan-500/40 bg-cyan-500/[0.05] px-3 py-2">
+    <Steady className="rounded-lg border border-cyan-500/40 bg-cyan-500/[0.05] px-3 py-2">
       <p className="text-[12px] uppercase tracking-wide text-slate-600 dark:text-slate-300">Thao tác gần nhất #{impact.opId}</p>
       <p className="text-sm font-semibold text-slate-800 dark:text-slate-100"><MathText>{impact.label}</MathText></p>
       <p className="mt-1 text-[12px] text-slate-600 dark:text-slate-300">
@@ -40,6 +41,6 @@ export function ImpactSummary({ impact }: { impact: ImpactResult }) {
           <MathText>{`${water.join(' ')} Tính cả hàng và két, Δ ${a.displacement >= b.displacement ? 'tăng' : 'giảm'} ${formatNumber(Math.abs(a.displacement - b.displacement), 1)} t.`}</MathText>
         </p>
       )}
-    </div>
+    </Steady>
   );
 }

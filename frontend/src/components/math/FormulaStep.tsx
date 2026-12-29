@@ -1,6 +1,7 @@
 import clsx from 'clsx';
 import { Check, X } from 'lucide-react';
 import type { ReactNode } from 'react';
+import { Steady } from '../ui/Steady';
 import { Katex } from './Katex';
 import { MathText } from './MathText';
 
@@ -20,7 +21,7 @@ export interface FormulaStepProps {
 export function FormulaStep({ index, title, formula, substitution, note, tone = 'default' }: FormulaStepProps) {
   const subs = substitution === undefined ? [] : Array.isArray(substitution) ? substitution : [substitution];
   return (
-    <div
+    <Steady
       className={clsx(
         'formula-block rounded-lg border px-3 py-2',
         tone === 'good' && 'border-emerald-500/30 bg-emerald-500/[0.04]',
@@ -41,7 +42,7 @@ export function FormulaStep({ index, title, formula, substitution, note, tone = 
         <Katex key={i} tex={tex} block className="text-[12.5px] text-slate-600 dark:text-slate-300" />
       ))}
       {note && <p className="mt-0.5 text-[12px] leading-relaxed text-slate-600 dark:text-slate-300"><MathText>{note}</MathText></p>}
-    </div>
+    </Steady>
   );
 }
 

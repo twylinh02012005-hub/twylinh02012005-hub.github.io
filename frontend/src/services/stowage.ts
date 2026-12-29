@@ -144,13 +144,23 @@ function holdFits(bay: number, row: number, tier: number, half: BayHalf): boolea
   return HOLD_GRID[bay]?.[half][MAX_HOLD_TIERS - 1 - tier]?.[row] === '#';
 }
 
+/** Vỏ tàu không đổi nên mỗi chồng chỉ dò một lần; các bước kiểm tra hỏi lại hàng nghìn lần mỗi nhịp. */
+const holdColumns = new Map<string, readonly [number, number] | null>();
+
 /**
  * Dải tầng [đáy, đỉnh] của chồng hàng trong hầm tại một hàng: đáy là tầng thấp nhất lọt vỏ
  * (hàng tựa lên đáy hầm/két hông), đỉnh là tầng liên tục cao nhất phía trên.
  * Bỏ trống `half` để lấy chồng 40 ft (phủ cả hai nửa): hai nửa phải cùng tầng đáy
  * để container 40 ft có đủ hai điểm đỡ.
  */
-export function holdColumn(bay: number, row: number, half?: BayHalf): [number, number] | null {
+export function holdColumn(bay: number, row: number, half?: BayHalf): readonly [number, number] | null {
+  const key = `${bay}:${row}:${half ?? ''}`;
+  let known = holdColumns.get(key);
+  if (known === undefined) holdColumns.set(key, known = findHoldColumn(bay, row, half));
+  return known;
+}
+
+function findHoldColumn(bay: number, row: number, half?: BayHalf): [number, number] | null {
   const column = (side: BayHalf): [number, number] | null => {
     let base = 0;
     while (base < MAX_HOLD_TIERS && !holdFits(bay, row, base, side)) base += 1;
@@ -177,17 +187,22 @@ export function holdBaseTier(bay: number, row: number, half?: BayHalf): number {
   return holdColumn(bay, row, half)?.[0] ?? -1;
 }
 
+const holdRows = new Map<number, readonly [number, number]>();
 /** Hàng ngang trong được phép theo bay/vùng: hẹp dần ở hai đầu tàu cho khớp thân. */
-export function rowsForBay(bay: number, zone: CargoZone): [number, number] {
+export function rowsForBay(bay: number, zone: CargoZone): readonly [number, number] {
   if (zone === 'deck') {
     // Boong hẹp dần về mũi: Bay 06 và Bay 02 đủ chỗ cho 8 hàng.
     if (bay >= 6) return [1, 8];
     return [0, 9];
   }
+  const known = holdRows.get(bay);
+  if (known) return known;
   // Hầm: mọi hàng có ít nhất một ô lọt vỏ.
   const rows = Array.from({ length: ROWS }, (_, row) => row)
     .filter((row) => holdColumn(bay, row, 'bow') || holdColumn(bay, row, 'stern'));
-  return rows.length ? [rows[0], rows[rows.length - 1]] : [1, 0];
+  const found = rows.length ? [rows[0], rows[rows.length - 1]] as const : [1, 0] as const;
+  holdRows.set(bay, found);
+  return found;
 }
 
 export function holdTierCapacity(_bay: number): number {
@@ -198,7 +213,7 @@ export function holdTierCapacity(_bay: number): number {
  * Dải hàng thực tế của một tầng trong mặt cắt Bay (theo vỏ tàu ở hầm).
  * Trả về [lo, hi] với lo > hi khi tầng đó không có ô nào.
  */
-export function rowsForTier(bay: number, zone: CargoZone, tier: number, half?: BayHalf): [number, number] {
+export function rowsForTier(bay: number, zone: CargoZone, tier: number, half?: BayHalf): readonly [number, number] {
   if (zone !== 'hold') return rowsForBay(bay, zone);
   const rows = Array.from({ length: ROWS }, (_, row) => row).filter((row) => holdSlotFits(bay, row, tier, half));
   return rows.length ? [rows[0], rows[rows.length - 1]] : [1, 0];
