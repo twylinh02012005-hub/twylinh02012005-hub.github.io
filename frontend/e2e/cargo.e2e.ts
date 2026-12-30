@@ -120,7 +120,6 @@ test('khối lượng ngẫu nhiên: khóa thanh trượt và xếp trong khoả
   const random = app.controls.getByRole('checkbox', { name: 'Ngẫu nhiên mỗi lần xếp' });
   await random.check();
   await expect(weight).toBeDisabled();
-  await expect(app.button('Vừa')).toBeDisabled();
   await app.button('Xếp một container').click();
   await app.expectCargo({ short: 0, long: 1 });
   const loaded = await app.readNumber('Khối lượng hàng');
@@ -182,17 +181,25 @@ test('container kế tiếp báo trước đúng cảng và đúng chỗ sẽ x�
   }
 });
 
-test('khối lượng: mức chọn nhanh theo cỡ, ghi rõ phần vỏ và phần hàng', async ({ app }) => {
-  await app.button('Rỗng').click();
-  await expect(app.controls.getByText('Vỏ 3,8 t + hàng 0 t')).toBeVisible();
+test('khối lượng: gõ số hoặc kéo thanh, giữ trong giới hạn của cỡ container', async ({ app }) => {
+  const typed = app.controls.getByRole('textbox', { name: 'Khối lượng', exact: true });
+  const slider = app.controls.getByRole('slider', { name: 'Kéo chọn khối lượng' });
+  await typed.fill('21,5');
+  await typed.press('Enter');
+  await expect(slider).toHaveAttribute('aria-valuetext', '21,5 t');
+  await slider.press('End');
+  await expect(typed).toHaveValue('30,48');
+  await slider.press('Home');
+  await expect(typed).toHaveValue('3,8');
+  await typed.fill('1');
   await app.button('20 feet').click();
-  await app.button('Vừa').click();
-  await expect(app.controls.getByText('Vỏ 2,3 t + hàng 11,7 t')).toBeVisible();
-  const weight = app.controls.getByRole('slider', { name: 'Khối lượng cả vỏ' });
-  await weight.press('Home');
-  await expect(app.button('Rỗng')).toHaveAttribute('aria-pressed', 'true');
-  await weight.press('End');
-  await expect(app.controls.getByText('Vỏ 2,3 t + hàng 28,18 t')).toBeVisible();
+  await expect(typed).toHaveValue('3,8');
+  await typed.fill('1');
+  await typed.press('Enter');
+  await expect(typed).toHaveValue('2,3');
+  await app.controls.getByRole('checkbox', { name: 'Ngẫu nhiên mỗi lần xếp' }).check();
+  await expect(typed).toHaveCount(0);
+  await expect(slider).toBeDisabled();
 });
 
 test('đổi cảng tàu đang cập: hành trình đổi theo, hàng cũ thành hàng quá cảnh, nạp kịch bản thì về Cát Lái', async ({ app }) => {

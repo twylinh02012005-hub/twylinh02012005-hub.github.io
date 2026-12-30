@@ -1,6 +1,6 @@
 import { useAppDispatch, useAppSelector } from '../../app/hooks';
 import { setNewWeight } from '../../features/stowage/stowageSlice';
-import { MAX_GROSS, payloadOf, RANDOM_WEIGHT, snapWeight, TARE } from '../../services/containerWeight';
+import { MAX_GROSS, RANDOM_WEIGHT, snapWeight, TARE } from '../../services/containerWeight';
 import { formatNumber } from '../../utils/math';
 import { Slider } from '../ui';
 
@@ -11,10 +11,8 @@ export function WeightSlider({ hint }: { hint?: string }) {
   const feet = useAppSelector((state) => state.stowage.feet);
   const random = useAppSelector((state) => state.stowage.randomWeight);
   return (
-    <Slider label="Khối lượng cả vỏ của container mới" min={TARE[feet]} max={MAX_GROSS} step="any" value={weight} disabled={random} hint={hint}
+    <Slider label="Khối lượng container mới" min={TARE[feet]} max={MAX_GROSS} step="any" value={weight} disabled={random} hint={hint}
       onChange={(value) => dispatch(setNewWeight(snapWeight(value, feet)))}
-      format={(value) => (random
-        ? `Ngẫu nhiên ${RANDOM_WEIGHT.min}–${RANDOM_WEIGHT.max} t`
-        : `${formatNumber(value)} t (hàng ${formatNumber(payloadOf(value, feet))} t)`)} />
+      format={(value) => (random ? `Ngẫu nhiên ${RANDOM_WEIGHT.min}–${RANDOM_WEIGHT.max} t` : `${formatNumber(value)} t`)} />
   );
 }

@@ -6,7 +6,7 @@ import { openWindow, openWindowBeside } from '../../../features/windows/windowsS
 import { useCalmStowage } from '../../../hooks/useCalmStowage';
 import { useQuickLoad } from '../../../hooks/useQuickLoad';
 import { overstowed } from '../../../services/autoStow';
-import { MAX_GROSS, payloadOf, RANDOM_WEIGHT, snapWeight, TARE, WEIGHT_PRESETS } from '../../../services/containerWeight';
+import { MAX_GROSS, RANDOM_WEIGHT, snapWeight, TARE } from '../../../services/containerWeight';
 import { DISCHARGE_PORTS, LOAD_PORTS, loadedElsewhere } from '../../../services/route';
 import { PORTS } from '../../../services/stowage';
 import { formatNumber } from '../../../utils/math';
@@ -14,6 +14,7 @@ import { MathText } from '../../math/MathText';
 import { CraneNote } from '../../cargo/CraneNote';
 import { NextLoadNote } from '../../cargo/NextLoadNote';
 import { VoyageStrip } from '../../cargo/VoyageStrip';
+import { NumberInput } from '../../ui/NumberInput';
 import { PortBadge } from '../../ui/PortDot';
 import { Choices } from './Choices';
 
@@ -91,23 +92,23 @@ function LoadOptions() {
   </>;
 }
 
-/** Khối lượng cả vỏ: mức chọn nhanh theo cỡ, thanh kéo và phần hàng bên trong. */
+/** Khối lượng container sắp xếp: kéo thanh hoặc gõ thẳng số tấn. */
 function WeightOptions() {
   const dispatch = useAppDispatch();
   const { feet, randomWeight, newWeight } = useCalmStowage();
-  const { min, max } = RANDOM_WEIGHT;
-  const cargo = randomWeight ? `${formatNumber(payloadOf(min, feet))}–${formatNumber(payloadOf(max, feet))}` : formatNumber(payloadOf(newWeight, feet));
   return <>
-    <label>Khối lượng cả vỏ <b>{randomWeight ? `${min}–${max}` : formatNumber(newWeight)} t</b></label>
-    <div role="group" aria-label="Mức khối lượng" className="strip">
-      {WEIGHT_PRESETS[feet].map(([weight, name]) => (
-        <button key={name} className="disabled:opacity-45" disabled={randomWeight} title={`${formatNumber(weight)} t`} aria-pressed={!randomWeight && newWeight === weight} onClick={() => dispatch(plan.setNewWeight(weight))}>{name}</button>
-      ))}
+    <div className="flex min-h-8 items-center justify-between gap-2">
+      <label htmlFor="newWeight">Khối lượng</label>
+      <span className="flex items-center gap-1 font-bold tabular-nums">
+        {randomWeight ? `${RANDOM_WEIGHT.min}–${RANDOM_WEIGHT.max}` : (
+          <NumberInput id="newWeight" className="!w-16 !px-2 !py-1 text-right font-bold" value={newWeight} min={TARE[feet]} max={MAX_GROSS} step={0.5} digits={2}
+            onCommit={(weight) => dispatch(plan.setNewWeight(weight))} />
+        )} t
+      </span>
     </div>
-    <input type="range" aria-label="Khối lượng cả vỏ" aria-valuetext={`${formatNumber(newWeight)} t`} min={TARE[feet]} max={MAX_GROSS} step="any" disabled={randomWeight} value={newWeight}
+    <input type="range" aria-label="Kéo chọn khối lượng" aria-valuetext={`${formatNumber(newWeight)} t`} min={TARE[feet]} max={MAX_GROSS} step="any" disabled={randomWeight} value={newWeight}
       onChange={(e) => dispatch(plan.setNewWeight(snapWeight(+e.target.value, feet)))} />
-    <small>Vỏ {formatNumber(TARE[feet])} t + hàng {cargo} t</small>
-    <span><input type="checkbox" checked={randomWeight} id="randomWeight" onChange={(e) => dispatch(plan.setCargoOptions({ randomWeight: e.target.checked }))} /> <label htmlFor="randomWeight">Ngẫu nhiên mỗi lần xếp <span className="whitespace-nowrap">({min}–{max} t)</span></label></span>
+    <span><input type="checkbox" checked={randomWeight} id="randomWeight" onChange={(e) => dispatch(plan.setCargoOptions({ randomWeight: e.target.checked }))} /> <label htmlFor="randomWeight">Ngẫu nhiên mỗi lần xếp</label></span>
   </>;
 }
 
