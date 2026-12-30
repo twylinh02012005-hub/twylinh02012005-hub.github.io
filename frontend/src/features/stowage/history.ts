@@ -38,7 +38,9 @@ export function record(state: StowageState, kind: OpKind, label: string, continu
   // Xếp thêm thì hàng của thao tác trước còn chờ cẩu vẫn thuộc trạng thái trước; thao tác khác hủy lượt cẩu nên không tính.
   state.lastOp = { ...entry, prevContainers: continues ? previous : snapshot.containers, prevTanks: state.tankFills ?? state.ballastFill, prevDensity: state.density };
   const {ballastFill,tankFills,density,scenarioId,lessonId,hatchOpen,selectedId,bookings,cargoSeed} = snapshot;
-  state.history = [...state.history, {containers:previous,ballastFill,tankFills,density,scenarioId,lessonId,hatchOpen,selectedId,bookings,cargoSeed,label}].slice(-MAX_UNDO);
+  // Chỉ nạp phương án mới đổi cảng đang cập, nên chỉ hoàn tác việc đó mới trả cảng về.
+  const berth = kind === 'lesson' || kind === 'reset' ? { origin: snapshot.origin } : {};
+  state.history = [...state.history, {...berth,containers:previous,ballastFill,tankFills,density,scenarioId,lessonId,hatchOpen,selectedId,bookings,cargoSeed,label}].slice(-MAX_UNDO);
   state.lastEdit = null;
   if (kind === 'auto' || kind === 'reset') state.scenarioId = undefined;
   state.log = [entry, ...state.log].slice(0, MAX_LOG);

@@ -28,9 +28,9 @@ export function readSession(): SessionWork | null {
     const parsed: unknown = JSON.parse(sessionStorage.getItem(SESSION_KEY) ?? 'null');
     if (!isPlanData(parsed)) return null;
     const { berthDepth, emptyLevel, scenarioId, lessonId, bookings, cargoSeed } = parsed as PlanData & Record<string, unknown>;
-    const { containers, ballastFill, tankFills, density } = parsed;
+    const { containers, ballastFill, tankFills, density, origin } = parsed;
     return {
-      containers, ballastFill, tankFills, density,
+      containers, ballastFill, tankFills, density, origin,
       berthDepth: typeof berthDepth === 'number' ? berthDepth : undefined,
       emptyLevel: emptyLevel === 'sea' || emptyLevel === 'berth' ? emptyLevel : undefined,
       scenarioId: typeof scenarioId === 'string' ? scenarioId : undefined,
@@ -45,12 +45,12 @@ export function readSession(): SessionWork | null {
 
 export function writeSession(state: StowageState): void {
   if (discarded) return;
-  const { ballastFill, density, berthDepth, emptyBallast, scenarioId, lessonId, bookings, cargoSeed } = state;
+  const { ballastFill, density, berthDepth, emptyBallast, scenarioId, lessonId, bookings, cargoSeed, origin } = state;
   // Đang tua lại thì lưu kết quả của cả lượt, không lưu chỗ đang xem.
   const end = state.lift?.viewing ? afterLift(state) : null;
   const tankFills = end && typeof end.tanks === 'object' ? end.tanks : state.tankFills;
   const work: SessionWork = {
-    containers: end?.containers ?? cargoAfterLoading(state), ballastFill, tankFills, density, berthDepth, emptyLevel: emptyBallast, scenarioId, lessonId, bookings, cargoSeed,
+    containers: end?.containers ?? cargoAfterLoading(state), ballastFill, tankFills, density, berthDepth, emptyLevel: emptyBallast, scenarioId, lessonId, bookings, cargoSeed, origin,
   };
   try {
     sessionStorage.setItem(SESSION_KEY, JSON.stringify(work));

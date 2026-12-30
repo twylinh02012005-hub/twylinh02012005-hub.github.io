@@ -2,7 +2,7 @@ import type { PayloadAction } from '@reduxjs/toolkit';
 import type { CargoContainer } from '../../services/stowage';
 import { autoStow, cleanBooking, generateCargo, type Booking } from '../../services/autoStow';
 import { LESSONS, STANDARD_BOOKINGS } from '../../services/lessons';
-import { HOME_PORT } from '../../services/route';
+import { HOME_PORT, knownBerth } from '../../services/route';
 import { buildScenario, SCENARIOS, type ScenarioId } from '../../services/scenarios';
 import { stowBase } from '../../services/loadingStability';
 import { BERTH_RANGE, DENSITY_RANGE } from '../../services/shipConstants';
@@ -62,7 +62,7 @@ export const planReducers = {
       'auto',
       `Xếp tự động ${result.containers.length} container${result.unplaced ? ` (${result.unplaced} để lại)` : ''}${ZONE_TEXT[state.placement]}`,
     );
-    stageCargo(state, result.containers);
+    stageCargo(state, result.containers.map((c) => ({ ...c, origin: state.origin })));
     if (result.unplaced) say(state, `Đã xếp ${result.containers.length} container, để lại ${result.unplaced} container để không quá tải chồng và không che tầm nhìn buồng lái.`);
     state.selectedId = null;
     state.moveSource = null;
@@ -80,6 +80,7 @@ export const planReducers = {
     state.ballastFill = setup.ballastFill;
     state.density = setup.density;
     state.scenarioId = scenario.id;
+    state.origin = HOME_PORT;
     state.lessonId = null;
     state.selectedId = null;
     state.moveSource = null;
@@ -106,6 +107,7 @@ export const planReducers = {
     state.tankFills = setup.tankFills;
     state.scenarioId = undefined;
     state.lessonId = lesson.id;
+    state.origin = HOME_PORT;
     state.bookings = setup.bookings ?? STANDARD_BOOKINGS.map(b => ({ ...b, count: setup.containers.filter(c => c.port === b.port).length }));
     state.cargoSeed = ({ voyage: 66 } as Record<string, number>)[lesson.id] ?? 21;
     state.selectedId = id === 'bay-plan' ? (cargo[0]?.id ?? null) : null;
@@ -119,16 +121,18 @@ export const planReducers = {
     state.scenarioId = undefined;
     state.ballastFill = initialState.ballastFill;
     state.density = initialState.density;
+    state.origin = initialState.origin;
     state.selectedId = null;
     state.moveSource = null;
     state.lessonId = null;
     state.hatchOpen = true;
   },
-  loadPlan(state: StowageState, action: PayloadAction<{ containers: CargoContainer[]; ballastFill?: number; tankFills?: Record<string, number>; density?: number }>) {
+  loadPlan(state: StowageState, action: PayloadAction<{ containers: CargoContainer[]; ballastFill?: number; tankFills?: Record<string, number>; density?: number; origin?: string }>) {
     leaveReplay(state);
     record(state, 'reset', 'Mở phương án đã lưu');
     state.containers = action.payload.containers;
     openWater(state, action.payload);
+    state.origin = knownBerth(action.payload.origin);
     state.scenarioId = undefined;
     state.lift = null;
     state.selectedId = null;
@@ -138,9 +142,10 @@ export const planReducers = {
   },
   /** Mở lại phần đang làm dở sau khi tải lại trang. */
   restoreSession(state: StowageState, action: PayloadAction<SessionWork>) {
-    const { containers, ballastFill, tankFills, density, berthDepth, emptyLevel, scenarioId, lessonId, bookings, cargoSeed } = action.payload;
+    const { containers, ballastFill, tankFills, density, berthDepth, emptyLevel, scenarioId, lessonId, bookings, cargoSeed, origin } = action.payload;
     state.containers = containers;
     openWater(state, { ballastFill, tankFills, density });
+    state.origin = knownBerth(origin);
     state.scenarioId = SCENARIOS.find((s) => s.id === scenarioId)?.id;
     state.lessonId = LESSONS.find((l) => l.id === lessonId)?.id ?? null;
     if (berthDepth !== undefined) state.berthDepth = finiteIn(berthDepth, BERTH_RANGE.min, BERTH_RANGE.max, state.berthDepth);

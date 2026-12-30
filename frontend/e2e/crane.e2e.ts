@@ -41,7 +41,7 @@ test('đang xếp thì không cho dỡ theo cảng; phương án sai được b�
   await app.button('Nạp kịch bản').click();
   await expect(app.status).toContainText(/Phương án không đạt \d+ mục kiểm tra/);
   await app.button('Dỡ').click();
-  await app.button('Dỡ tại Đà Nẵng').click();
+  await app.button(/^Dỡ tại Đà Nẵng/).click();
   await expect(app.toast('Chờ cẩu hoàn tất trước khi dỡ theo cảng.')).toBeVisible();
   await page.getByRole('group', { name: 'Thanh xem xếp dỡ' }).getByRole('button', { name: 'Xếp xong ngay' }).click();
   await expect(app.status).toContainText(/Chưa đạt \d+ mục kiểm tra/);

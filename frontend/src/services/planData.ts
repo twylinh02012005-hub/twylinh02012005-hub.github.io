@@ -10,6 +10,8 @@ export interface PlanData {
   ballastFill: number;
   tankFills?: Record<string, number>;
   density: number;
+  /** Cảng tàu đang cập. */
+  origin?: string;
 }
 
 export const isFields = (value: unknown): value is Fields => typeof value === 'object' && value !== null && !Array.isArray(value);
@@ -49,12 +51,13 @@ function distinctSlots(containers: CargoContainer[]): boolean {
  */
 export function isPlanData(value: unknown): value is PlanData {
   if (!isFields(value)) return false;
-  const { containers, ballastFill, tankFills, density } = value;
+  const { containers, ballastFill, tankFills, density, origin } = value;
   return Array.isArray(containers)
     && containers.every(isContainer)
     && new Set(containers.map((c) => c.id)).size === containers.length
     && distinctSlots(containers)
     && isFill(ballastFill)
     && isNumber(density) && density >= DENSITY_RANGE.min && density <= DENSITY_RANGE.max
-    && (tankFills === undefined || isTankFills(tankFills));
+    && (tankFills === undefined || isTankFills(tankFills))
+    && (origin === undefined || typeof origin === 'string');
 }

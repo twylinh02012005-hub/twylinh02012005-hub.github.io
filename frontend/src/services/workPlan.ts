@@ -1,3 +1,4 @@
+import { loadedAt } from './route';
 import { BAY_CENTERS, PORTS, type CargoContainer } from './stowage';
 
 /**
@@ -20,9 +21,8 @@ export interface WorkRow {
   count: number;
 }
 
-/** Trình tự làm hàng của sơ đồ bay: xếp hầm, xếp boong, rồi dỡ tại từng cảng theo thứ tự ghé. */
-export function workPlan(containers: CargoContainer[], homePort: string): WorkRow[] {
-  const transit = (c: CargoContainer) => !!c.origin && c.origin !== homePort;
+/** Trình tự làm hàng của sơ đồ bay: xếp hầm, xếp boong, rồi dỡ tại từng cảng theo thứ tự ghé. `berth`: cảng tàu đang cập. */
+export function workPlan(containers: CargoContainer[], berth: string): WorkRow[] {
   const row = (id: string, label: string, items: CargoContainer[]): WorkRow => {
     const bays = BAY_CENTERS.map((_, bay) => items.filter((c) => c.bay === bay));
     // Bỏ các lượt không có việc để số thứ tự liền nhau.
@@ -34,7 +34,7 @@ export function workPlan(containers: CargoContainer[], homePort: string): WorkRo
         : null)),
     };
   };
-  const loading = containers.filter((c) => !transit(c));
+  const loading = containers.filter((c) => loadedAt(c) === berth);
   const ports = [...PORTS].sort((a, b) => a.dischargeOrder - b.dischargeOrder);
   return [
     row('hold', 'Xếp hầm', loading.filter((c) => c.zone === 'hold')),
