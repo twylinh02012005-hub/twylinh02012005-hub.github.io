@@ -169,11 +169,28 @@ describe('dỡ hết hàng thì bơm nước dằn', () => {
     const loaded = run(init(), plan.setCraneSpeed(0), plan.applyScenario({ id: 'good', animate: false }));
     expect(run(loaded, plan.setEmptyBallast('berth'))).toMatchObject({ ballastFill: loaded.ballastFill, emptyBallast: 'berth' });
   });
-  it('bài học tự hướng dẫn bơm dằn, và dỡ lẻ một container, thì giữ nguyên mức nước', () => {
+  it('bài học tự hướng dẫn bơm dằn thì giữ nguyên mức nước', () => {
     const lesson = run(init(), plan.setCraneSpeed(0), plan.applyLesson({ id: 'voyage', animate: false }));
     expect(run(lesson, ...ports)).toMatchObject({ containers: [], ballastFill: lesson.ballastFill });
-    const single = run(init(), plan.setCraneSpeed(0), plan.setBallastFill(0.1), plan.loadAt({ bay: 3, row: 4, zone: 'hold' }));
-    expect(run(single, plan.dischargeContainer(single.containers[0].id))).toMatchObject({ containers: [], ballastFill: 0.1 });
+  });
+  it.each([0, 5] as const)('bấm từng ô cho tới container cuối cùng (tốc độ %i) thì cũng bơm, hoàn tác rồi dỡ lại vẫn vậy', (speed) => {
+    const all = run(init(), plan.setCraneSpeed(speed), plan.applyScenario({ id: 'deadweight', animate: false }));
+    const loaded = { ...all, containers: all.containers.filter((c) => c.bay === 3 && c.zone === 'hold' && c.row === 4) };
+    expect([loaded.ballastFill, loaded.containers.length > 1]).toEqual([0, true]);
+    const click = plan.planClick({ bay: 3, row: 4 });
+    const clicks = loaded.containers.map(() => click);
+    const start = run(loaded, plan.setPlanMode('remove'));
+    const almost = run(start, ...clicks.slice(1), plan.completeCrane());
+    expect([almost.containers.length, almost.ballastFill]).toEqual([1, 0]);
+    const empty = run(almost, click, plan.completeCrane());
+    expect(empty.containers).toEqual([]);
+    expect(evaluate(empty).safety.level).toBe('pass');
+    expect(empty.log[0].label).toMatch(/bơm nước dằn$/);
+    const back = run(empty, plan.undo());
+    expect([back.containers.length, back.tankFills]).toEqual([1, loaded.tankFills]);
+    expect(run(back, click, plan.completeCrane()).tankFills).toEqual(empty.tankFills);
+    // Bấm liền một lượt, chưa đợi cẩu xong container trước.
+    expect(run(start, ...clicks, plan.completeCrane())).toMatchObject({ containers: [], ballastFill: empty.ballastFill });
   });
 });
 

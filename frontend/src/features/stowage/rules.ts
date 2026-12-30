@@ -17,11 +17,12 @@ import { emptyShipBallast, type Lift, type LoadSnapshot, type StowageState } fro
 // Luật xếp dỡ: chỉ đọc state, không thay đổi gì.
 
 /**
- * Dỡ cả loạt mà tàu hết hàng thì bơm nước dằn ngay, nếu không tàu nổi quá cao và chân vịt nhô lên mặt nước.
+ * Dỡ tới khi tàu hết hàng, theo cảng hay bấm từng ô, thì bơm nước dằn ngay; nếu không tàu nổi quá cao và chân vịt
+ * nhô lên mặt nước.
  * Bài học tự hướng dẫn bơm dằn nên không bơm hộ.
  */
 export const pumpsWhenEmpty = ({ lift, lessonId }: Pick<StowageState, 'lift' | 'lessonId'>, left: number): boolean =>
-  !left && !lessonId && lift?.kind === 'discharge' && !!lift.bulk;
+  !left && !lessonId && lift?.kind === 'discharge';
 
 /** Trạng thái tải khi cẩu làm xong lượt đang chạy; không có lượt nào thì là trạng thái hiện tại. */
 export function afterLift(state: StowageState): LoadSnapshot {

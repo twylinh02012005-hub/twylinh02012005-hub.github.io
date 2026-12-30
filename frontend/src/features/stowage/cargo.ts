@@ -66,7 +66,8 @@ function loadContainer(state: StowageState, bay: number, row: number, zone: Carg
 /** Dỡ một container; cẩu còn đang dỡ các container bấm trước thì xếp hàng chờ. */
 function dischargeOne(state: StowageState, container: CargoContainer): void {
   if (state.lift && !addingPicks(state.lift)) return;
-  record(state, 'discharge', `Dỡ ${formatNumber(container.weight, 1)} t (${portName(container.port)}) tại ${positionCodeSpaced(container)}`, addingPicks(state.lift));
+  const last = !state.lessonId && pickableCargo(state).length === 1;
+  record(state, 'discharge', `Dỡ ${formatNumber(container.weight, 1)} t (${portName(container.port)}) tại ${positionCodeSpaced(container)}${last ? ', bơm nước dằn' : ''}`, addingPicks(state.lift));
   stageDischarge(state, [container]);
 }
 

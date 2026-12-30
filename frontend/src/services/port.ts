@@ -87,6 +87,8 @@ export interface TruckStops { now: number; next: number }
 
 export interface PortScene {
   advanceTraffic: (seconds: number) => void;
+  /** Hàng các lượt sau của từng cẩu, theo thứ tự, để xe từ kho ra chở đúng hàng đó. Lúc dỡ thì không cần. */
+  expectCargo: (coming: readonly [near: CraneCargo[], far: CraneCargo[]]) => void;
   /** Bỏ trống `stops` thì xe đỗ ngay dưới cẩu. */
   drive: (index: number, delta: number, target: Vector3 | null, progress: number, cargo?: CraneCargo, mode?: 'load' | 'discharge', next?: CraneCargo, stops?: TruckStops) => number;
   water: Mesh;
@@ -443,7 +445,7 @@ export const CRANE_HOME = [-48, 48];
 /** Khoảng cách tối thiểu giữa tâm hai xe nối nhau (m): xe dài 15,5 m. */
 export const TRUCK_GAP = 18;
 /** Khoảng cách tối thiểu giữa tâm hai cẩu trên cùng đường ray (m). */
-const CRANE_GAP = 10;
+export const CRANE_GAP = 10;
 /** Thời gian đứng yên trước khi về vị trí chờ (s), để cẩu không chạy đi chạy lại giữa hai lượt. */
 const CRANE_IDLE = 1.5;
 /** Phần lượt cẩu đã qua khi khung chụp nhấc container lên khỏi chỗ cũ. */
@@ -768,8 +770,6 @@ function buildQuayTraffic(group: Group) {
   const nearCranes = laneZero - 70;
   /** Xe từ kho ra có chở sẵn container (lúc xếp hàng) hay chạy trống (lúc dỡ hàng). */
   let arriveLoaded = true;
-  /** Màu hàng đang xếp: xe từ kho ra sơn sẵn màu này để không đổi màu khi tới gần cẩu. */
-  let arriveColor: string | null = null;
   const pose = (truck: Group, s: number) => {
     // Đầu kéo và rơ moóc bám hai điểm trên tuyến nên xe tự quay theo khúc cua.
     const [ax, az] = route.at(s - 5);
@@ -793,7 +793,13 @@ function buildQuayTraffic(group: Group) {
   const dress = (v: Truck) => {
     v.cargo.visible = arriveLoaded;
     v.cargo.scale.z = 1;
-    (v.cargo.material as MeshStandardMaterial).color.set(arriveColor ?? v.paint);
+    (v.cargo.material as MeshStandardMaterial).color.set(v.paint);
+  };
+  /** Container trên xe mang màu, cỡ và tên hãng của món hàng này. */
+  const paint = (v: Truck, item: CraneCargo) => {
+    labelCargo(v.cargo.material, item.id);
+    v.cargo.scale.z = item.short ? .5 : 1;
+    (v.cargo.material as MeshStandardMaterial).color.set(item.color);
   };
 
   function advance(seconds: number) {
@@ -821,14 +827,13 @@ function buildQuayTraffic(group: Group) {
   }
 
   /** Bắt đầu xếp hoặc dỡ: xe còn ở xa đổi ngay cho đúng việc, để cẩu không phải chờ hết một vòng xe. */
-  function prepare(loaded: boolean, color: string) {
-    const changed = arriveLoaded !== loaded || (loaded && arriveColor === null);
+  function prepare(loaded: boolean) {
+    if (arriveLoaded === loaded) return;
     arriveLoaded = loaded;
-    arriveColor = loaded ? color : null;
-    if (changed) for (const v of fleet) if (v.stop === null && v.s < nearCranes) dress(v);
+    for (const v of fleet) if (v.stop === null && v.s < nearCranes) dress(v);
   }
   /** Hết việc: xe mới lại chở hàng ra vào như thường, xe đang trên đường giữ nguyên. */
-  const resume = () => { arriveLoaded = true; arriveColor = null; };
+  const resume = () => { arriveLoaded = true; };
 
   /** Quãng đường tới chỗ dừng để thùng xe nằm ngay dưới cẩu. */
   const stopAt = (z: number) => laneZero + z + 1.2;
@@ -869,13 +874,32 @@ function buildQuayTraffic(group: Group) {
       const choices = !call || (far.call && !ahead) ? [] : line.filter((v) => (!ahead || v.s < ahead.s) && able(v, call));
       const [first, second] = choices;
       // Còn chỗ thì cho một xe lên trước, chờ sẵn giữa hai cẩu để lượt sau tới cẩu cuối làn cho kịp.
-      const roomy = ahead && second && apart >= 2 * TRUCK_GAP && !between(ahead, first) && !parked(first, call!.z);
+      // Giữa hai cẩu còn cả xe vừa làm xong ở cẩu đầu làn, nên phải đủ chỗ cho ba xe thì lượt nào cũng có xe chờ sẵn.
+      const waiting = !!ahead && !!call && line.some((v) => v.s < ahead.s && !able(v, call) && able(v, far.call!));
+      const roomy = ahead && second && !waiting && apart >= Math.max(3, between(ahead, first) + 2) * TRUCK_GAP && !parked(first, call!.z);
       near.truck = roomy ? second : first;
     }
     for (const v of fleet) if (!posts.some((post) => post.truck === v)) v.stop = null;
     for (const { truck, call, held } of posts) if (truck && call && !held) truck.stop = stopAt(call.z);
   }
-  return {advance, posts, parked, prepare, resume, outboundX};
+
+  /**
+   * Đoán xe nào sẽ về cẩu nào để chất sẵn đúng hàng từ xa, không đổi màu hay đổi cỡ ngay dưới cẩu. Xe đã qua cẩu đầu
+   * làn là của cẩu cuối làn; các xe còn lại lần lượt về cẩu cuối làn rồi cẩu đầu làn, như cách chia xe ở trên.
+   */
+  function expectCargo([near, far]: readonly [CraneCargo[], CraneCargo[]]) {
+    const [nearPost, farPost] = posts;
+    const from = nearPost.truck?.s ?? -Infinity;
+    const until = farPost.truck?.s ?? (farPost.call ? stopAt(farPost.call.z) : Infinity);
+    const line = fleet.filter((v) => v.cargo.visible && v !== nearPost.truck && v !== farPost.truck && v.s < until).sort((a, b) => b.s - a.s);
+    const passed = line.filter((v) => v.s > from).length;
+    const order = far.slice(0, passed);
+    for (let i = 0; i < Math.max(near.length, far.length - passed); i += 1) {
+      order.push(...[far[passed + i], near[i]].filter(Boolean));
+    }
+    line.forEach((v, i) => { if (order[i] && v.s < nearCranes) paint(v, order[i]); });
+  }
+  return {advance, posts, parked, prepare, paint, expectCargo, resume, outboundX};
 }
 
 /** Cạnh ô khi gộp nền tĩnh (m): đủ lớn để ít lệnh vẽ, đủ nhỏ để bỏ được phần ngoài khung nhìn. */
@@ -1148,11 +1172,6 @@ export function buildPortScene(): PortScene {
     const {crane, hanging, cables, trolley, spreader} = cranes[index];
     const job = jobs[index];
     const post = traffic.posts[index];
-    const paint = (vehicle: NonNullable<typeof post.truck>, item: CraneCargo) => {
-      labelCargo(vehicle.cargo.material, item.id);
-      vehicle.cargo.scale.z = item.short ? .5 : 1;
-      (vehicle.cargo.material as MeshStandardMaterial).color.set(item.color);
-    };
     const mix = (a:number,b:number,t:number) => a + (b-a)*t;
     const ramp = (a:number,b:number) => {
       const t = Math.max(0, Math.min(1, (p-a)/(b-a)));
@@ -1197,7 +1216,7 @@ export function buildPortScene(): PortScene {
       }
     } else {
       job.idle = 0;
-      traffic.prepare(!unloading, cargo.color);
+      traffic.prepare(!unloading);
       if (!job.active) {
         job.active = true;
         job.speed = 0;
@@ -1210,10 +1229,10 @@ export function buildPortScene(): PortScene {
         // Kéo khung chụp lên hết rồi mới chạy, để không quệt vào hàng trên boong.
         length = raise();
         if (length <= high) {
-          // Cẩu kia đứng chắn và đang chờ: thôi chạy, hai cẩu cùng dịch sang bay mới trong lượt làm hàng.
-          const gap = Math.abs(cranes[1-index].crane.position.z - crane.position.z);
-          const blocked = gap <= CRANE_GAP + .01 && !jobs[1-index].travelling;
-          if (travel(pickZ) < 6 || blocked) job.travelling = false;
+          if (travel(pickZ) < 6) job.travelling = false;
+          // Cẩu kia đang chờ mà đứng chắn thì cũng phải chạy về bay của nó; cẩu rảnh thì bị đẩy đi cùng.
+          const other = jobs[1-index];
+          if (job.travelling && other.active && Math.abs(cranes[1-index].crane.position.z - crane.position.z) <= CRANE_GAP + .01) other.travelling = true;
         }
         job.start.set(trolley.position.x, length, crane.position.z);
         p = 0;
@@ -1229,7 +1248,7 @@ export function buildPortScene(): PortScene {
         post.held = p > OVER_LANE && p < 1;
         post.call = p < 1 ? now : later;
         if (truck && p >= 1) {
-          paint(truck, cargo);
+          traffic.paint(truck, cargo);
           truck.cargo.visible = true;
         }
       } else {
@@ -1237,7 +1256,7 @@ export function buildPortScene(): PortScene {
         post.held = p > AT_TRUCK && p < CLEAR_TRUCK;
         post.call = p < CLEAR_TRUCK ? now : later;
         if (truck) {
-          paint(truck, p < CLEAR_TRUCK ? cargo : next ?? cargo);
+          traffic.paint(truck, p < CLEAR_TRUCK ? cargo : next ?? cargo);
           if (post.held) truck.cargo.visible = p < PICKED;
         }
       }
@@ -1271,5 +1290,5 @@ export function buildPortScene(): PortScene {
     // Cẩu không có hàng: trả về 1 khi còn đang chuyển động để khung hình được vẽ lại.
     return target ? p : Number(moving);
   }
-  return { group, water, update, loadVisible, setNight, dispose, drive, advanceTraffic: traffic.advance };
+  return { group, water, update, loadVisible, setNight, dispose, drive, advanceTraffic: traffic.advance, expectCargo: traffic.expectCargo };
 }
