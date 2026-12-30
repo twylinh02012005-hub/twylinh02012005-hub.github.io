@@ -18,7 +18,7 @@ export function BayCard({ bay, containers, mode, labels }: { bay: number; contai
       <header className="mb-1 flex items-baseline justify-between gap-2">
         <span className="text-xs font-semibold text-slate-700 dark:text-slate-200">
           BAY {bayCode(bay)}
-          <span className="ml-1 font-normal text-slate-500 dark:text-slate-400">(<MathText>{place(bay)}</MathText>)</span>
+          <span className="ml-1 font-normal text-slate-600 dark:text-slate-400">(<MathText>{place(bay)}</MathText>)</span>
         </span>
         <span className="text-[12px] tabular-nums text-slate-600 dark:text-slate-300">
           {items.length} cont · <Num value={items.reduce((sum, c) => sum + c.weight, 0)} digits={0} unit="t" />

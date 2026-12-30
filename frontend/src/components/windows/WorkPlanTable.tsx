@@ -44,7 +44,7 @@ export function WorkPlanTable({ onPickBay }: { onPickBay: (bay: number) => void 
                         <span className="grid size-[18px] place-items-center rounded-full bg-cyan-700 text-[12px] font-semibold text-white">{cell.turn}</span>
                         {cell.count}
                       </button>
-                    ) : <span className="text-slate-500 dark:text-slate-400">–</span>}
+                    ) : <span className="text-slate-600 dark:text-slate-400">–</span>}
                   </td>
                 );
               })}

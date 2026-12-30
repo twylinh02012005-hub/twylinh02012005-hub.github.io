@@ -59,7 +59,7 @@ test('nhật ký ghi từng thao tác', async ({ app }) => {
   await app.controls.getByRole('button', { name: 'Đà Nẵng', exact: true }).click();
   await app.button('Xếp một container').click();
   await expect(app.dock.getByRole('listitem')).toHaveCount(1);
-  await expect(app.dock.getByRole('listitem')).toContainText('Xếp 14 t (Đà Nẵng) vào');
+  await expect(app.dock.getByRole('listitem')).toContainText(/Xếp container 40 ft, 14 t, cảng dỡ Đà Nẵng, vào Bay \d+, Row \d+, Tier \d+/);
   await app.button('Dỡ toàn bộ hàng').click();
   await expect(app.dock.getByRole('listitem').first()).toContainText('Dỡ toàn bộ 1 container');
 });

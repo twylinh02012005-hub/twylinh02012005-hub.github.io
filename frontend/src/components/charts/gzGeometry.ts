@@ -44,7 +44,7 @@ export function gzScale(lines: readonly ChartLine[], range: Range, width: number
     const { from, to } = gzExtent(lines, range);
     yAxis = niceAxis(from, to);
   }
-  const pad = { left: font * 3.6, right: 14, top: font + 6, bottom: font * 2 + 12 };
+  const pad = { left: font * 3.6, right: 14, top: font + 12, bottom: font * 2 + 12 };
   return { frame: chartFrame(width, height, pad, range, yAxis), range, yAxis, angles: angleTicks(range, width - pad.left - pad.right) };
 }
 

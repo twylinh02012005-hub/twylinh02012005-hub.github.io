@@ -9,6 +9,14 @@ const HALVES: BayHalf[] = ['bow', 'stern'];
 export const profileX = (z: number) => 6 + (z + 74) * PROFILE_SCALE_X;
 export const profileY = (height: number) => KEEL_Y - height * PROFILE_SCALE_Y;
 
+/** Đường bao thân tàu: boong, bậc boong mũi, mũi đứng, ki rồi vòm lái, theo dáng vỏ của bản bố trí chung. */
+const HULL_SEGMENTS: [command: string, ...points: [z: number, height: number][]][] = [
+  ['M', [-75, 14.9]], ['L', [-62, 14.7]], ['L', [-45, 14.15]], ['L', [-36, 14]], ['L', [62.1, 14]], ['L', [62.1, 17.7]], ['Q', [69, 17.8], [75, 18.6]],
+  ['L', [75, 5.5]], ['Q', [75, 0], [69, 0]], ['L', [-62.1, 0]], ['C', [-66, 0], [-69, 7.6], [-73.5, 7.6]], ['L', [-75, 7.6]],
+];
+export const PROFILE_HULL = `${HULL_SEGMENTS.map(([command, ...points]) =>
+  command + points.map(([z, height]) => `${profileX(z).toFixed(1)} ${profileY(height).toFixed(1)}`).join(' ')).join('')}Z`;
+
 /** Một ô trên hình nhìn ngang: nửa bay × tầng. */
 export interface ProfileCell { key: number; x: number; y: number; loaded: number; waiting: number; room: number; color: string }
 

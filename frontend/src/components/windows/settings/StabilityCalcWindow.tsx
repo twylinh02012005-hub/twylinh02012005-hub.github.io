@@ -21,7 +21,7 @@ export function StabilityCalcWindow({ initialTab = 'weights', stacked = false }:
   const curve = useGzCurve();
 
   if (!ops) {
-    return <p className="text-xs text-slate-500">Chưa có trạng thái xếp hàng để tính.</p>;
+    return <p className="text-xs text-slate-600 dark:text-slate-400">Chưa có trạng thái xếp hàng để tính.</p>;
   }
 
   return (
@@ -45,7 +45,7 @@ export function StabilityCalcWindow({ initialTab = 'weights', stacked = false }:
       {tab === 'weather' && curve && <WeatherTab curve={curve} stacked={stacked} />}
       {tab === 'small' && curve && <SmallTab ops={ops} />}
       {(tab === 'gz' || tab === 'weather' || tab === 'small') && !curve && (
-        <p className="text-xs text-slate-500"><MathText>Đang tính đường cong KN…</MathText></p>
+        <p className="text-xs text-slate-600 dark:text-slate-400"><MathText>Đang tính đường cong KN…</MathText></p>
       )}
     </div>
   );

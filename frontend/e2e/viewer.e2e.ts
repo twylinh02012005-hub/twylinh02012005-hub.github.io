@@ -19,12 +19,12 @@ test('rê chuột trên hình 3D hiện chú thích ô, bấm thì xếp đúng 
     return false;
   };
   await expect.poll(find, { timeout: 30_000 }).toBe(true);
-  const position = /· (\d\d)(\d\d)(\d\d) ·/.exec((await tip.textContent())!)!.slice(1).join(' ');
+  const [, bay, row, tier] = /· (\d\d)(\d\d)(\d\d) ·/.exec((await tip.textContent())!)!;
   await page.mouse.down();
   await page.mouse.up();
   await app.expectCargo({ short: 0, long: 1 });
   await app.dockTab('Nhật ký');
-  await expect(app.dock.getByRole('listitem')).toContainText(`vào ${position}`);
+  await expect(app.dock.getByRole('listitem')).toContainText(`vào Bay ${bay}, Row ${row}, Tier ${tier}`);
 });
 
 test('phóng to khung 3D: các bảng bên ẩn đi, mở lại bằng nút nổi', async ({ app, page }) => {

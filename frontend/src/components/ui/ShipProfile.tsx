@@ -1,6 +1,6 @@
 import { memo, useMemo } from 'react';
 import { bayCode } from '../../services/autoStow';
-import { profileCells, PROFILE_SCALE_X as SCALE_X, PROFILE_SCALE_Y as SCALE_Y, profileX as X, profileY as Y, workingBays, type ProfileCell } from '../../services/shipProfile';
+import { profileCells, PROFILE_HULL, PROFILE_SCALE_X as SCALE_X, PROFILE_SCALE_Y as SCALE_Y, profileX as X, profileY as Y, workingBays, type ProfileCell } from '../../services/shipProfile';
 import { BAY_CENTERS, LPP, TIER_PITCH } from '../../services/stowage';
 import { FEEDER_DESIGN_DRAFT } from '../../services/shipConstants';
 import type { StowageState } from '../../features/stowage/stowageSlice';
@@ -8,8 +8,7 @@ import type { StowageState } from '../../features/stowage/stowageSlice';
 const VIEW_W = 250;
 const VIEW_H = 114;
 const path = (points: [number, number][]) => points.map(([z, h]) => `${X(z).toFixed(1)} ${Y(h).toFixed(1)}`).join('L');
-const HULL = `M${path([[-74, 14], [-74, 8], [-60, 1]])}Q${path([[-58, 0]])} ${path([[-54, 0]])}L${path([[63, 0]])}Q${path([[70, 0]])} ${path([[71, 5]])}L${path([[76, 17], [63, 17], [62, 14]])}Z`;
-const HOUSE = `M${path([[-68, 14], [-68, 31], [-65, 31], [-65, 28], [-52, 28], [-52, 14]])}`;
+const HOUSE = `M${path([[-67, 14.8], [-67, 29.7], [-63, 29.7], [-63, 23.6], [-61.5, 23.6], [-61.5, 27.4], [-54.5, 27.4], [-54.5, 14.5]])}`;
 
 const CELL_W = 6.1 * SCALE_X - 0.8;
 const CELL_H = TIER_PITCH * SCALE_Y - 0.8;
@@ -43,7 +42,7 @@ export function ShipProfile({ state, draftStern, draftBow, className }: Props) {
   return (
     <svg viewBox={`0 0 ${VIEW_W} ${VIEW_H}`} className={className} role="img"
       aria-label={`Tàu nhìn ngang, ${containers.length} container trên tàu${waiting.length ? `, ${waiting.length} container chờ xếp` : leaving.size ? `, ${leaving.size} container chờ dỡ` : ''}`}>
-      <path d={HULL} fill="#64748b33" stroke="currentColor" />
+      <path d={PROFILE_HULL} fill="#64748b33" stroke="currentColor" />
       <path d={HOUSE} fill="#64748b33" stroke="currentColor" />
       {cells.map((cell) => (
         <CellBox key={cell.key} x={cell.x} y={cell.y} loaded={cell.loaded} room={cell.room} color={cell.color} />

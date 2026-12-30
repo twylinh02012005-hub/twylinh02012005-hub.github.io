@@ -18,7 +18,7 @@ export function TankDiagram({ fills, selected, onSelect }: { fills: Map<string, 
       <div className="mx-auto min-w-[680px] max-w-[1500px] space-y-1 text-slate-600 dark:text-slate-300">
         <div className="flex justify-between text-[12px] font-semibold"><span><ArrowInText back /> LÁI</span><span>Hình chiếu đứng, nhìn từ mạn phải</span><span>MŨI <ArrowInText /></span></div>
         <TankProfile {...view} cargo={cargo} colorBy={colorBy} />
-        <div className="flex justify-between text-[12px] font-semibold"><span className="text-red-600 dark:text-red-400">MẠN TRÁI (PORT)</span><span>Mặt bằng két: màu càng đậm thì két càng đầy</span></div>
+        <div className="flex justify-between text-[12px] font-semibold"><span className="text-red-700 dark:text-red-400">MẠN TRÁI (PORT)</span><span>Mặt bằng két: màu càng đậm thì két càng đầy</span></div>
         <TankPlan {...view} />
         <p className="text-[12px] font-semibold text-emerald-700 dark:text-emerald-400">MẠN PHẢI (STARBOARD)</p>
       </div>

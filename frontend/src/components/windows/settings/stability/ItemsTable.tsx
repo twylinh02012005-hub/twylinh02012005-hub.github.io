@@ -27,7 +27,7 @@ export function ItemsTable({ items, rows }: { items: OpsResult['items']; rows: O
             <tr key={item.id} className={stripe}>
               <td className={tdText}>
                 <MathText>{item.label}</MathText>
-                {item.count ? <span className="text-slate-500 dark:text-slate-400"> ({item.count})</span> : null}
+                {item.count ? <span className="text-slate-600 dark:text-slate-400"> ({item.count})</span> : null}
               </td>
               <td className={td}><Num value={item.weight} digits={1} fixed /></td>
               <td className={td}><Num value={item.lcgFromAP} fixed /></td>

@@ -47,7 +47,7 @@ export function PlanGrid({ containers, source, onPick }: {
         {stacks.map((stack) => (
           <PlanCell key={`${stack.bay}:${stack.row}`} stack={stack} source={source?.bay === stack.bay && source.row === stack.row} onPick={onPick} />
         ))}
-        <g fill="currentColor" className="text-slate-500 dark:text-slate-300">
+        <g fill="currentColor" className="text-slate-600 dark:text-slate-300">
           {BAY_CENTERS.map((_, bay) => (
             <text key={bay} x={cellX(bay) + CELL_W / 2} y={CELL_H * ROWS + 16} textAnchor="middle" fontSize="11">Bay {bayCode(bay)}</text>
           ))}

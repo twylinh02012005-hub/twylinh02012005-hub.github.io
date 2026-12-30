@@ -15,10 +15,10 @@ export function ArrowInText({ back = false }: { back?: boolean }) {
 export const WarnIcon = ({ className }: { className?: string }) => <TriangleAlert aria-hidden className={clsx(INLINE, className)} />;
 
 const LEVELS: Record<CheckLevel, [LucideIcon, color: string]> = {
-  pass: [CircleCheck, 'text-emerald-600 dark:text-emerald-400'],
-  warn: [TriangleAlert, 'text-amber-600 dark:text-amber-400'],
-  fail: [CircleX, 'text-rose-600 dark:text-rose-400'],
-  unknown: [CircleQuestionMark, 'text-slate-500'],
+  pass: [CircleCheck, 'text-emerald-700 dark:text-emerald-400'],
+  warn: [TriangleAlert, 'text-amber-700 dark:text-amber-400'],
+  fail: [CircleX, 'text-rose-700 dark:text-rose-400'],
+  unknown: [CircleQuestionMark, 'text-slate-600 dark:text-slate-400'],
 };
 
 /** Kết quả một mục kiểm tra. Hình khác nhau theo mức nên không phải phân biệt chỉ bằng màu. */

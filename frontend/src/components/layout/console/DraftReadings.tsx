@@ -36,7 +36,7 @@ export function DraftReadings({ ops }: { ops: OpsResult }) {
     <HeelGauge ops={ops} />
     <ShipProfile state={state} draftStern={draftStern} draftBow={draftBow} className="w-full shrink-0" />
     {lift?.kind === 'load' && <small>Ô nét đứt là hàng chờ cẩu. Mũi tên cam chỉ bay đang làm.</small>}
-    <small><MathText>Mớn hiện tại (m)</MathText>{'　'}<span className="text-red-400"><DashSample /> Thiết kế <Num value={FEEDER_DESIGN_DRAFT} unit="m" fixed /></span></small>
+    <small><MathText>Mớn hiện tại (m)</MathText>{'　'}<span className="text-red-700 dark:text-red-400"><DashSample /> Thiết kế <Num value={FEEDER_DESIGN_DRAFT} unit="m" fixed /></span></small>
     <small className="text-[11.5px] tabular-nums text-slate-600 dark:text-slate-300">
       Lái <Num value={draftStern} unit="m" fixed /> · Giữa <Num value={mid} unit="m" fixed /> · Mũi <Num value={draftBow} unit="m" fixed />
     </small>
@@ -45,7 +45,7 @@ export function DraftReadings({ ops }: { ops: OpsResult }) {
     <Reading name="Mớn tại LCF">{`${fmt(ops.draftMid)} m`}</Reading>
     <Reading name="Mớn thiết kế (ρ 1,025)">{`${fmt(FEEDER_DESIGN_DRAFT)} m`}</Reading>
     <Reading name="Mạn khô nhỏ nhất (ước tính)">{`${fmt(FEEDER_DEPTH - Math.max(draftStern, draftBow))} m`}</Reading>
-    <Reading name="Khoảng nước dưới ki">{clearance === null ? '—' : <span className={aground ? 'text-red-500' : ''}><Num value={clearance} unit="m" fixed /></span>}</Reading>
+    <Reading name="Khoảng nước dưới ki">{clearance === null ? '—' : <span className={aground ? 'text-red-700 dark:text-red-400' : ''}><Num value={clearance} unit="m" fixed /></span>}</Reading>
     <small>{aground ? 'Tàu chạm đáy. ' : ''}Tính từ điểm thấp nhất của vỏ tàu đến đáy bến sâu <Num value={state.berthDepth} digits={1} unit="m" fixed />.</small>
   </>;
 }

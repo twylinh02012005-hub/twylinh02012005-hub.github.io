@@ -35,7 +35,7 @@ export function ModelWindow() {
             <dt className="text-slate-600 dark:text-slate-300">Nguồn mẫu</dt>
             <dd>
               <a
-                className="text-cyan-600 underline-offset-2 hover:underline dark:text-cyan-400"
+                className="text-cyan-700 underline-offset-2 hover:underline dark:text-cyan-400"
                 href={meta.url}
                 target="_blank"
                 rel="noreferrer"
@@ -46,7 +46,7 @@ export function ModelWindow() {
           </dl>
 
           <div className="rounded-lg border border-slate-200 bg-slate-50/70 p-2.5 dark:border-white/10 dark:bg-white/[0.03]">
-            <p className="mb-1 text-[11.5px] font-semibold uppercase tracking-wide text-slate-500 dark:text-slate-400">
+            <p className="mb-1 text-[11.5px] font-semibold uppercase tracking-wide text-slate-600 dark:text-slate-400">
               Đường dẫn tài sản
             </p>
             <code className="break-all font-mono text-[12px] text-slate-600 dark:text-slate-300">
@@ -55,7 +55,7 @@ export function ModelWindow() {
           </div>
 
           <div className="rounded-lg border border-cyan-500/20 bg-cyan-500/5 p-2.5">
-            <p className="mb-1 text-[11.5px] font-semibold uppercase tracking-wide text-cyan-600 dark:text-cyan-400">
+            <p className="mb-1 text-[11.5px] font-semibold uppercase tracking-wide text-cyan-700 dark:text-cyan-400">
               Vỏ tàu & đám mây điểm
             </p>
             <p className="text-[12px] leading-relaxed">

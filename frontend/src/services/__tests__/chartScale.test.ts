@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { gzAreaPath, gzLinePath, gzScale } from '../../components/charts/gzGeometry';
 import { formatFixed } from '../../utils/math';
-import { angleTicks, chartFrame, linePath, minorTicks, niceAxis, steadyAxis } from '../chartScale';
+import { angleTicks, chartFrame, labelBaseline, linePath, minorTicks, niceAxis, steadyAxis } from '../chartScale';
 import { criterionDigits } from '../criteria';
 
 describe('trục đồ thị', () => {
@@ -90,4 +90,9 @@ describe('trục giữ yên khi số đổi liên tục', () => {
     expect(steadyAxis(held, 0, 1)).toEqual(niceAxis(0, 1));
     expect(steadyAxis(held, -2, 5).from).toBeLessThanOrEqual(-2);
   });
+});
+
+it('nhãn nằm trên điểm khi còn chỗ, chạm đường phía trên thì xuống dưới điểm', () => {
+  expect(labelBaseline(200, 40, 12)).toBeLessThan(200);
+  expect(labelBaseline(50, 40, 12)).toBeGreaterThan(50 + 12);
 });

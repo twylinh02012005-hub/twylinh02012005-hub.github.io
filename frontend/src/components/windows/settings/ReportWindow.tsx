@@ -45,7 +45,7 @@ export function ReportWindow() {
     });
   }, [shipName, voyage, author, sections, containers, waiting, density, ops, criteria, weather, strength, blind, safety, scenario, curve]);
 
-  if (!html) return <p className="text-xs text-slate-500">Đang tính trạng thái tải…</p>;
+  if (!html) return <p className="text-xs text-slate-600 dark:text-slate-400">Đang tính trạng thái tải…</p>;
 
   const print = () => {
     frame.current?.contentWindow?.focus();
