@@ -6,9 +6,13 @@ export interface PortCargo extends PortInfo {
   tonnes: number;
 }
 
-/** Hàng trên tàu gộp theo cảng dỡ, đủ mọi cảng kể cả cảng không có hàng. */
+/** Các cảng cần nêu tên: đủ các cảng trên tuyến, thêm cảng ngoài tuyến nếu phương án cũ có hàng đi đó. */
+export const portsShown = (containers: readonly Pick<CargoContainer, 'port'>[]): PortInfo[] =>
+  PORTS.filter((port) => port.id !== 'other' || containers.some((c) => c.port === port.id));
+
+/** Hàng trên tàu gộp theo cảng dỡ, kể cả cảng trên tuyến không có hàng. */
 export function cargoByPort(containers: readonly CargoContainer[]): PortCargo[] {
-  return PORTS.map((port) => {
+  return portsShown(containers).map((port) => {
     const items = containers.filter((c) => c.port === port.id);
     return { ...port, count: items.length, teu: countTeu(items), tonnes: items.reduce((sum, c) => sum + c.weight, 0) };
   });

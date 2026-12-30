@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { cargoByPort } from '../cargoByPort';
 import { planStackLabel, planStacks } from '../planGrid';
 import { buildScenario } from '../scenarios';
-import { BAY_CENTERS, countTeu, PORTS, ROWS, type CargoContainer } from '../stowage';
+import { BAY_CENTERS, countTeu, ROWS, type CargoContainer } from '../stowage';
 
 const box = (over: Partial<CargoContainer>): CargoContainer =>
   ({ id: 1, bay: 3, row: 4, tier: 0, zone: 'deck', port: 'danang', weight: 10, feet: 40, shade: 0, ...over }) as CargoContainer;
@@ -41,7 +41,9 @@ describe('sơ đồ xếp dỡ theo cảng', () => {
     const { containers } = buildScenario('good');
     const tonnes = containers.reduce((sum, c) => sum + c.weight, 0);
     const ports = cargoByPort(containers);
-    expect(ports.map((p) => p.id)).toEqual(PORTS.map((p) => p.id));
+    expect(ports.map((p) => p.id)).toEqual(['danang', 'haiphong', 'hongkong']);
+    // Phương án cũ có hàng đi cảng ngoài tuyến thì vẫn phải nêu, nếu không tổng sẽ hụt.
+    expect(cargoByPort([box({ port: 'other' })]).map((p) => [p.id, p.count])).toEqual([['danang', 0], ['haiphong', 0], ['hongkong', 0], ['other', 1]]);
     expect(ports.reduce((sum, p) => sum + p.count, 0)).toBe(containers.length);
     expect(ports.reduce((sum, p) => sum + p.teu, 0)).toBe(countTeu(containers));
     expect(ports.reduce((sum, p) => sum + p.tonnes, 0)).toBeCloseTo(tonnes, 6);

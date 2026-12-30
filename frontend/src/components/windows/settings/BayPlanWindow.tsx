@@ -5,7 +5,8 @@ import type { UiState } from '../../../features/ui/uiSlice';
 import { useCalmStowage } from '../../../hooks/useCalmStowage';
 import { useUi } from '../../../hooks/useUi';
 import { bayCode, positionCodeSpaced } from '../../../services/autoStow';
-import { BAY_CENTERS, PORTS, type CargoContainer } from '../../../services/stowage';
+import { portsShown } from '../../../services/cargoByPort';
+import { BAY_CENTERS, type CargoContainer } from '../../../services/stowage';
 import { MathText } from '../../math/MathText';
 import { Button } from '../../ui';
 import { PortDot } from '../../ui/PortDot';
@@ -56,7 +57,7 @@ export function BayPlanWindow() {
       )}
 
       <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-[12px] text-slate-600 dark:text-slate-300">
-        {PORTS.map((port) => <span key={port.id} className="inline-flex items-center gap-1.5"><PortDot color={port.color} />{port.name}</span>)}
+        {portsShown(containers).map((port) => <span key={port.id} className="inline-flex items-center gap-1.5"><PortDot color={port.color} />{port.name}</span>)}
         <span className="ml-auto">Mã vị trí BBRRTT (ISO 9711): BB bay · RR hàng · TT tầng. Nhìn từ lái về mũi.</span>
       </div>
     </div>

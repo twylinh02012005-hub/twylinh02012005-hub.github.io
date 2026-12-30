@@ -41,7 +41,7 @@ export function HullDrawing() {
   return (
     <div className="space-y-4">
       <MainFacts />
-      <CargoLegend aboard={aboard} colorBy={colorBy} waiting={waiting?.length ?? 0} leaving={lift?.kind === 'discharge' ? lift.queue.length : 0} />
+      <CargoLegend containers={containers} aboard={aboard} colorBy={colorBy} waiting={waiting?.length ?? 0} leaving={lift?.kind === 'discharge' ? lift.queue.length : 0} />
       <div className="overflow-x-auto">
         <div className="mx-auto min-w-[720px] max-w-[1500px] space-y-4">
           <section>
