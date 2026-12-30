@@ -18,14 +18,22 @@ export const buriedBy = (containers: readonly CargoContainer[], place: Place, po
 /** Tàu chưa có hàng ở tầng đó: đáy hầm cho cảng cuối tuyến, phía trên cho cảng ghé trước. */
 const usualPort = ({ zone, tier }: Place): PortId => (zone === 'deck' ? 'danang' : tier <= 1 ? 'hongkong' : 'haiphong');
 
+/** Vì sao tự động chọn cảng đó: `below` bên dưới có hàng dỡ sớm hơn, `level` theo hàng cùng tầng, `usual` tầng còn trống. */
+export type PortReason = 'below' | 'level' | 'usual';
+
 /** Cảng dỡ hợp với chỗ này: theo cảng đang chiếm nhiều nhất ở cùng tầng của phương án, nhưng không đè lên hàng dỡ trước. */
-export function portFor(containers: readonly CargoContainer[], place: Place): PortId {
+export function autoPort(containers: readonly CargoContainer[], place: Place): { port: PortId; why: PortReason } {
   const counts = new Map<PortId, number>();
-  for (const c of containers) if (c.zone === place.zone && c.tier === place.tier) counts.set(c.port, (counts.get(c.port) ?? 0) + 1);
-  const wanted = [...counts].sort((a, b) => b[1] - a[1])[0]?.[0] ?? usualPort(place);
+  // Hàng 'other' của phương án cũ không nằm trên tuyến nên không xếp thêm theo nó.
+  for (const c of containers) if (c.zone === place.zone && c.tier === place.tier && c.port !== 'other') counts.set(c.port, (counts.get(c.port) ?? 0) + 1);
+  const level = [...counts].sort((a, b) => b[1] - a[1])[0]?.[0];
+  const wanted = level ?? usualPort(place);
   const below = under(containers, place).map((c) => c.port).sort((a, b) => dischargeOrder(a) - dischargeOrder(b));
-  return below.length && dischargeOrder(below[0]) < dischargeOrder(wanted) ? below[0] : wanted;
+  if (below.length && dischargeOrder(below[0]) < dischargeOrder(wanted)) return { port: below[0], why: 'below' };
+  return { port: wanted, why: level ? 'level' : 'usual' };
 }
+
+export const portFor = (containers: readonly CargoContainer[], place: Place): PortId => autoPort(containers, place).port;
 
 export const choosePort = (containers: readonly CargoContainer[], place: Place, choice: PortChoice): PortId =>
   (choice === 'auto' ? portFor(containers, place) : choice);

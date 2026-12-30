@@ -78,6 +78,7 @@ export interface StowageState {
   selectedPort: PortChoice;
   newWeight: number;
   feet: 20 | 40;
+  /** Cảng tàu đang cập, cũng là cảng xếp của mọi container cẩu đưa lên từ lúc này. */
   origin: string;
   moveSource: { bay: number; row: number } | null;
   ballastFill: number;
@@ -96,7 +97,7 @@ export interface StowageState {
   cargoSeed: number;
   /** Trạng thái trước từng thao tác, để hoàn tác. Chỉnh nước dằn hoặc tỷ trọng thì chỉ lưu két và nước. */
   history: (Pick<StowageState, 'ballastFill'|'tankFills'|'density'>
-    & Partial<Pick<StowageState, 'containers'|'scenarioId'|'lessonId'|'hatchOpen'|'selectedId'|'bookings'|'cargoSeed'>>
+    & Partial<Pick<StowageState, 'containers'|'scenarioId'|'lessonId'|'hatchOpen'|'selectedId'|'bookings'|'cargoSeed'|'origin'>>
     & { label: string })[];
   /** Lần chỉnh nước gần nhất. Kéo thanh trượt sinh nhiều bước nhỏ, gộp thành một lần hoàn tác. */
   lastEdit: 'ballast' | 'density' | null;

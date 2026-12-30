@@ -75,14 +75,14 @@ test('sơ đồ bay báo lý do khi ô không hợp lệ', async ({ app }) => {
 test('dỡ theo cảng rồi dỡ toàn bộ', async ({ app }) => {
   const start = await app.loadScenario('Xếp cân bằng theo cảng dỡ');
   await app.button('Dỡ').click();
-  await app.button('Dỡ tại Đà Nẵng').click();
+  await expect(app.controls.getByRole('button', { name: /cảng khác/ })).toHaveCount(0);
+  await app.button(/^Dỡ tại Đà Nẵng \([1-9]\d*\)$/).click();
   await expect.poll(async () => { const c = await app.cargo(); return c.short + c.long; }).toBeLessThan(start.short + start.long);
   const rest = await app.cargo();
   expect(rest.short + rest.long).toBeGreaterThan(0);
   await expect(app.dock.getByRole('button', { name: /dỡ tại Đà Nẵng/ })).toHaveCount(0);
 
-  await app.button('Dỡ tại Đà Nẵng').click();
-  await expect(app.toast('Trên tàu không có hàng dỡ tại Đà Nẵng.')).toBeVisible();
+  await expect(app.button('Dỡ tại Đà Nẵng (0)')).toBeDisabled();
 
   await app.button('Dỡ toàn bộ hàng').click();
   await app.expectCargo({ short: 0, long: 0 });
@@ -120,6 +120,7 @@ test('khối lượng ngẫu nhiên: khóa thanh trượt và xếp trong khoả
   const random = app.controls.getByRole('checkbox', { name: 'Ngẫu nhiên mỗi lần xếp' });
   await random.check();
   await expect(weight).toBeDisabled();
+  await expect(app.button('Vừa')).toBeDisabled();
   await app.button('Xếp một container').click();
   await app.expectCargo({ short: 0, long: 1 });
   const loaded = await app.readNumber('Khối lượng hàng');
@@ -142,18 +143,20 @@ test('chế độ Quan sát ẩn nút xếp và mở được trạng thái tả
   await app.button('Khối lượng').click();
   await expect(app.controls.getByText(/Xanh nhạt → đỏ đậm/)).toBeVisible();
   await app.button('Cảng dỡ').click();
-  await expect(app.controls.getByText(/^Thứ tự dỡ:/)).toBeVisible();
+  await expect(app.controls.getByText(/Xanh nhạt → đỏ đậm/)).toHaveCount(0);
 });
 
 test('cảng dỡ: mặc định theo tuyến, chọn cảng khiến hàng bị đè thì sắp xếp lại và hoàn tác được', async ({ app }) => {
-  await expect(app.controls.getByRole('button', { name: 'Theo tuyến (tự chọn cảng)' })).toHaveAttribute('aria-pressed', 'true');
-  await expect(app.controls.getByText(/^Tuyến: Port Klang/)).toBeVisible();
+  await expect(app.button('Tự động theo tuyến')).toHaveAttribute('aria-pressed', 'true');
+  await expect(app.button('Khác')).toHaveCount(0);
   await app.loadScenario('Xếp cân bằng theo cảng dỡ');
   await app.button('Xếp một container').click();
   const restow = app.button('Sắp xếp lại theo cảng dỡ');
   await expect(restow).toHaveCount(0);
 
   await app.controls.getByRole('button', { name: 'Hồng Kông', exact: true }).click();
+  // Báo ngay lúc chọn cảng, trước khi xếp.
+  await expect(app.controls.getByRole('note', { name: 'Container kế tiếp' })).toContainText(/Hồng Kông.*Sẽ đè lên \d+ container dỡ trước/);
   await app.button('Xếp một container').click();
   await expect(app.toast(/Hồng Kông đang nằm trên \d+ container dỡ trước/)).toBeVisible();
   const cargo = await app.cargo();
@@ -162,6 +165,54 @@ test('cảng dỡ: mặc định theo tuyến, chọn cảng khiến hàng bị 
   await app.expectCargo(cargo);
   await app.button('Hoàn tác').click();
   await expect(restow).toBeVisible();
+});
+
+test('container kế tiếp báo trước đúng cảng và đúng chỗ sẽ xếp', async ({ app }) => {
+  const next = app.controls.getByRole('note', { name: 'Container kế tiếp' });
+  for (let i = 0; i < 3; i += 1) {
+    const [, port, bay, tier] = /kế tiếp: (.+), Bay (\d+), hầm, tầng (\d+)\./.exec((await next.textContent())!)!;
+    await app.button('Xếp một container').click();
+    await app.expectCargo({ short: 0, long: i + 1 });
+    await app.showBay(bay);
+    // Container vừa xếp được chọn sẵn trên sơ đồ bay.
+    const chosen = app.dock.getByText(new RegExp(`Đang chọn ${bay} \\d\\d ${tier},`));
+    await expect(chosen).toBeVisible();
+    const code = /\d\d \d\d \d\d/.exec((await chosen.textContent())!)![0].replaceAll(' ', '');
+    await expect(app.dock.getByRole('button', { name: new RegExp(`^${code}:.*dỡ tại ${port}$`) }).first()).toBeVisible();
+  }
+});
+
+test('khối lượng: mức chọn nhanh theo cỡ, ghi rõ phần vỏ và phần hàng', async ({ app }) => {
+  await app.button('Rỗng').click();
+  await expect(app.controls.getByText('Vỏ 3,8 t + hàng 0 t')).toBeVisible();
+  await app.button('20 feet').click();
+  await app.button('Vừa').click();
+  await expect(app.controls.getByText('Vỏ 2,3 t + hàng 11,7 t')).toBeVisible();
+  const weight = app.controls.getByRole('slider', { name: 'Khối lượng cả vỏ' });
+  await weight.press('Home');
+  await expect(app.button('Rỗng')).toHaveAttribute('aria-pressed', 'true');
+  await weight.press('End');
+  await expect(app.controls.getByText('Vỏ 2,3 t + hàng 28,18 t')).toBeVisible();
+});
+
+test('đổi cảng tàu đang cập: hành trình đổi theo, hàng cũ thành hàng quá cảnh, nạp kịch bản thì về Cát Lái', async ({ app }) => {
+  const berth = app.controls.getByRole('combobox', { name: 'Cảng xếp' });
+  const here = app.controls.getByRole('group', { name: 'Hành trình' }).locator('[aria-current="step"]');
+  await expect(here).toHaveText('Cát Lái, tàu đang cập');
+  await berth.selectOption('Singapore');
+  await expect(here).toHaveText('Singapore, tàu đang cập');
+  await app.button('Xếp một container').click();
+  await berth.selectOption('Cái Mép');
+  await app.button('Xếp một container').click();
+  await app.expectCargo({ short: 0, long: 2 });
+  await expect(app.controls.getByText('1 container trên tàu đã xếp từ cảng trước.')).toBeVisible();
+  await app.dock.getByRole('button', { name: 'Trình tự', exact: true }).click();
+  await expect(app.dock.getByText(/Hàng xếp tính tại Cái Mép.*Có 1 container quá cảnh/)).toBeVisible();
+  await app.loadScenario('Xếp cân bằng theo cảng dỡ');
+  await expect(berth).toHaveValue('Cát Lái');
+  await app.button('Hoàn tác').click();
+  await app.expectCargo({ short: 0, long: 2 });
+  await expect(berth).toHaveValue('Cái Mép');
 });
 
 test('dỡ lần lượt theo tuyến; nằm cầu thì báo tàu ổn định, không báo cảnh báo', async ({ app }) => {

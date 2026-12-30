@@ -5,7 +5,8 @@ export interface SliderProps {
   value: number;
   min: number;
   max: number;
-  step?: number;
+  /** `any`: nơi dùng tự làm tròn. */
+  step?: number | 'any';
   onChange: (value: number) => void;
   format?: (value: number) => string;
   hint?: string;

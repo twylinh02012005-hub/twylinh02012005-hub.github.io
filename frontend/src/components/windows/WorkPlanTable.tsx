@@ -2,7 +2,7 @@ import { useMemo } from 'react';
 import { useCalmStowage } from '../../hooks/useCalmStowage';
 import { cargoAfterLoading } from '../../features/stowage/stowageSlice';
 import { bayCode } from '../../services/autoStow';
-import { HOME_PORT } from '../../services/route';
+import { loadedElsewhere } from '../../services/route';
 import { BAY_CENTERS } from '../../services/stowage';
 import { workPlan } from '../../services/workPlan';
 import { formatNumber } from '../../utils/math';
@@ -11,10 +11,10 @@ const BOW_TO_STERN = BAY_CENTERS.map((_, bay) => bay).reverse();
 
 /** Trình tự xếp và dỡ của sơ đồ bay hiện tại. Bấm một ô để xem sơ đồ của bay đó. */
 export function WorkPlanTable({ onPickBay }: { onPickBay: (bay: number) => void }) {
-  const { containers, lift } = useCalmStowage();
+  const { containers, lift, origin } = useCalmStowage();
   const cargo = useMemo(() => cargoAfterLoading({ containers, lift }), [containers, lift]);
-  const rows = useMemo(() => workPlan(cargo, HOME_PORT), [cargo]);
-  const transit = cargo.filter((c) => c.origin && c.origin !== HOME_PORT).length;
+  const rows = useMemo(() => workPlan(cargo, origin), [cargo, origin]);
+  const elsewhere = loadedElsewhere(cargo, origin);
   if (!rows.length) return <p className="text-xs text-slate-600 dark:text-slate-300">Tàu chưa có hàng. Nạp một kịch bản hoặc xếp hàng tự động để xem trình tự.</p>;
   return (
     <div className="max-w-4xl space-y-2 overflow-x-auto">
@@ -55,7 +55,9 @@ export function WorkPlanTable({ onPickBay }: { onPickBay: (bay: number) => void 
       </table>
       <p className="text-[12.5px] text-slate-600 dark:text-slate-300">
         Số trong vòng tròn là lượt làm hàng, số bên cạnh là số container. Hai bay cùng lượt do hai cẩu làm song song, từ giữa tàu ra hai đầu.
-        {transit > 0 && ` Có ${transit} container quá cảnh đã ở trên tàu, không phải xếp.`}
+        {` Hàng xếp tính tại ${origin}, cảng tàu đang cập.`}
+        {elsewhere.before > 0 && ` Có ${elsewhere.before} container quá cảnh đã ở trên tàu, không phải xếp.`}
+        {elsewhere.after > 0 && ` Có ${elsewhere.after} container ghi xếp tại cảng tàu chưa tới, không tính vào lượt này.`}
       </p>
     </div>
   );

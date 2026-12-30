@@ -2,7 +2,7 @@ import { createSlice, type PayloadAction } from '@reduxjs/toolkit';
 import type { RootState } from '../../app/store';
 import type { PortChoice } from '../../services/portOrder';
 import { adjustBallast } from '../../services/tanks';
-import { BOOKING_WEIGHT } from '../../services/autoStow';
+import { clampWeight, MAX_GROSS, TARE } from '../../services/containerWeight';
 import { BERTH_RANGE, DENSITY_RANGE } from '../../services/shipConstants';
 import { cargoReducers } from './cargo';
 import { craneReducers } from './crane';
@@ -26,11 +26,15 @@ const stowageSlice = createSlice({
       state.moveSource = null;
     },
     setSelectedPort(state, action: PayloadAction<PortChoice>) {
-      state.selectedPort = action.payload;
+      // Cảng ngoài tuyến không có thứ tự dỡ nên không chọn cho hàng mới.
+      state.selectedPort = action.payload === 'other' ? 'auto' : action.payload;
     },
-    setCargoOptions(state, action: PayloadAction<Partial<Pick<StowageState, "feet" | "origin" | "placement" | "randomWeight" | "observing">>>) { Object.assign(state, action.payload); },
+    setCargoOptions(state, action: PayloadAction<Partial<Pick<StowageState, "feet" | "origin" | "placement" | "randomWeight" | "observing">>>) {
+      Object.assign(state, action.payload);
+      state.newWeight = clampWeight(state.newWeight, state.feet);
+    },
     setNewWeight(state, action: PayloadAction<number>) {
-      state.newWeight = finiteIn(action.payload, BOOKING_WEIGHT.min, BOOKING_WEIGHT.max, state.newWeight);
+      state.newWeight = finiteIn(action.payload, TARE[state.feet], MAX_GROSS, state.newWeight);
     },
     setBallastFill(state, action: PayloadAction<number>) {
       const fill = finiteIn(action.payload, 0, 1, state.ballastFill);

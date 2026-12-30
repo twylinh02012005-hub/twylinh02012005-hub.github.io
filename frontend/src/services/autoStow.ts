@@ -1,4 +1,5 @@
 import { clamp, mulberry32 } from '../utils/math';
+import { MAX_GROSS, TARE } from './containerWeight';
 import {
   BAY_CENTERS,
   BAY_TIER_CAPS,
@@ -145,8 +146,8 @@ export interface Booking {
   maxWeight: number;
 }
 
-/** Khối lượng một container (t): vỏ rỗng 20 ft khoảng 2 t, cả bì tối đa 30,48 t theo ISO 668. */
-export const BOOKING_WEIGHT = { min: 2, max: 30.5 };
+/** Khối lượng một container trong danh sách hàng (t). Cỡ 20 hay 40 ft do lúc xếp quyết định nên lấy dải rộng hơn. */
+export const BOOKING_WEIGHT = { min: TARE[20], max: MAX_GROSS };
 
 /** Đưa số nhập về khoảng hợp lệ. Khối lượng nhỏ nhất lớn hơn lớn nhất thì giữ nguyên để giao diện báo lỗi. */
 export function cleanBooking(booking: Booking): Booking {

@@ -5,6 +5,8 @@
  * trên boong để trống làm khoảng tầm nhìn.
  */
 
+import { MAX_GROSS, RANDOM_WEIGHT, TARE } from './containerWeight';
+
 export type PortId = 'danang' | 'haiphong' | 'hongkong' | 'other';
 export type CargoZone = 'deck' | 'hold';
 
@@ -60,7 +62,7 @@ export function containerColor(
     const info = PORTS.find((p) => p.id === container.port) ?? PORTS[3];
     return info.palette[container.shade % info.palette.length];
   }
-  const t = Math.max(0, Math.min(1, (container.weight - 4) / 26));
+  const t = Math.max(0, Math.min(1, (container.weight - TARE[20]) / (MAX_GROSS - TARE[20])));
   // Three.js chỉ đọc được dạng có dấu phẩy.
   return `hsl(${Math.round(200 - 200 * t)}, 62%, ${Math.round(66 - 20 * t)}%)`;
 }
@@ -352,8 +354,9 @@ export function cargoTotals(
   };
 }
 
-/** Khối lượng rút ngẫu nhiên cho container mới: số nguyên từ 4 đến 28 t. */
-export const randomCargoWeight = (): number => 4 + Math.floor(Math.random() * 25);
+/** Khối lượng rút ngẫu nhiên cho container mới: số nguyên trong dải RANDOM_WEIGHT. */
+export const randomCargoWeight = (): number =>
+  RANDOM_WEIGHT.min + Math.floor(Math.random() * (RANDOM_WEIGHT.max - RANDOM_WEIGHT.min + 1));
 
 export function nextContainerId(containers: CargoContainer[]): number {
   return containers.reduce((max, container) => Math.max(max, container.id), 0) + 1;

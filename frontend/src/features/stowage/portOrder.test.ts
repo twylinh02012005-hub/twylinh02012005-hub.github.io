@@ -1,12 +1,12 @@
 import { describe, expect, it } from 'vitest';
 import { overstowed } from '../../services/autoStow';
 import { validateBayPlan } from '../../services/bayValidation';
-import { portFor, restowByPort } from '../../services/portOrder';
-import { HOME_PORT, LOAD_PORTS, VOYAGE } from '../../services/route';
+import { portFor, restowByPort, type PortChoice } from '../../services/portOrder';
+import { HOME_PORT, LOAD_PORTS, ROUTE } from '../../services/route';
 import { buildScenario, SCENARIOS } from '../../services/scenarios';
 import { overloadedStacks, type CargoContainer, type PortId } from '../../services/stowage';
 import { mulberry32 } from '../../utils/math';
-import { findSlot } from './slotFinder';
+import { findSlot, nextLoad } from './slotFinder';
 import reducer, { applyScenario, loadAt, restowCargo, setCargoOptions, setCraneSpeed, setSelectedPort, undo, type StowageState } from './stowageSlice';
 
 const base = reducer(reducer(undefined, { type: '@@INIT' }), setCraneSpeed(0));
@@ -17,7 +17,7 @@ const box = (id: number, over: Partial<CargoContainer> = {}): CargoContainer =>
 
 it('mọi cảng xếp đều đứng trước cảng dỡ đầu tiên trên tuyến', () => {
   expect(LOAD_PORTS).toContain(HOME_PORT);
-  expect(VOYAGE).toBe('Port Klang → Singapore → Cái Mép → Cát Lái → Đà Nẵng → Hải Phòng → Hồng Kông');
+  expect([...LOAD_PORTS, ROUTE].join(' → ')).toBe('Port Klang → Singapore → Cái Mép → Cát Lái → Đà Nẵng → Hải Phòng → Hồng Kông');
 });
 
 describe('chọn cảng dỡ và chỗ xếp', () => {
@@ -53,6 +53,28 @@ describe('chọn cảng dỡ và chỗ xếp', () => {
     const fixed = reducer(next, restowCargo());
     expect(overstowed(fixed.containers).length).toBeLessThan(overstowed(next.containers).length);
     expect(reducer(fixed, undo()).containers).toEqual(next.containers);
+  });
+});
+
+describe('xem trước container kế tiếp', () => {
+  const CHOICES: PortChoice[] = ['auto', 'danang', 'haiphong', 'hongkong'];
+  it.each(CHOICES)('chọn %s: đúng với container xếp thật, từ tàu trống và từ kịch bản, cả hai cỡ', (choice) => {
+    for (const start of [base, run(base, applyScenario({ id: 'good', animate: false }))]) for (const feet of [20, 40] as const) {
+      let state = run(start, setSelectedPort(choice), setCargoOptions({ feet }));
+      for (let i = 0; i < 25; i += 1) {
+        const next = nextLoad(state)!;
+        const buried = overstowed(state.containers).length;
+        state = loadOne(state);
+        const { bay, row, tier, zone, half, port } = state.containers[state.containers.length - 1];
+        expect({ bay, row, tier, zone, half, port }).toEqual({ bay: next.place.bay, row: next.place.row, tier: next.place.tier, zone: next.place.zone, half: next.place.half, port: next.port });
+        expect(next.why === null).toBe(choice !== 'auto');
+        if (!next.buried) expect(overstowed(state.containers)).toHaveLength(buried);
+        else expect(state.notice?.text).toContain(`${next.buried} container`);
+      }
+    }
+  });
+  it('tầng chỉ có hàng ngoài tuyến của phương án cũ thì vẫn chọn cảng trên tuyến', () => {
+    expect(portFor([box(1, { port: 'other' })], { ...box(2), row: 5 })).toBe('hongkong');
   });
 });
 
