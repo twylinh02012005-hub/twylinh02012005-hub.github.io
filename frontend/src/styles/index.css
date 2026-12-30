@@ -63,6 +63,10 @@ body {
   white-space: nowrap;
 }
 
+/* Kết quả in đậm trong công thức: KaTeX chỉ nhận một màu cố định, nên chỉnh theo nền ở đây cho đủ tương phản. */
+.katex [style*='color:#0891b2'] { color: #0e7490 !important; }
+.dark .katex [style*='color:#0891b2'] { color: #22d3ee !important; }
+
 .katex-display {
   margin: 0.25em 0;
 }

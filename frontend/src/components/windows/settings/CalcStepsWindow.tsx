@@ -16,7 +16,7 @@ import { WeatherStep } from './calc/WeatherStep';
 export function CalcStepsWindow() {
   const { ops, criteria, weather, strength } = useCalmDossier();
   const curve = useGzCurve();
-  if (!ops) return <p className="text-xs text-slate-500">Đang tính trạng thái tải…</p>;
+  if (!ops) return <p className="text-xs text-slate-600 dark:text-slate-400">Đang tính trạng thái tải…</p>;
   const { rows, total } = momentTable(ops.items);
 
   return (

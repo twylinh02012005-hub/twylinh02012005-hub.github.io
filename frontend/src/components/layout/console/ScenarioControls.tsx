@@ -25,7 +25,7 @@ export function ScenarioControls() {
       <p className="mt-1 text-[12px] font-medium tabular-nums text-cyan-700 dark:text-cyan-300">
         {preview.short + preview.long ? `${preview.short} × 20′ · ${preview.long} × 40′` : 'Không hàng'}{PLACEMENT_NOTE[placement]} · Dằn <Num value={preview.ballast} digits={0} unit="%" />
       </p>
-      {preview.issues > 0 && <p className="mt-1 text-[12px] font-semibold text-red-600 dark:text-red-300"><WarnIcon /> Kịch bản có {preview.issues} lỗi Bay–Row–Tier.</p>}
+      {preview.issues > 0 && <p className="mt-1 text-[12px] font-semibold text-red-700 dark:text-red-300"><WarnIcon /> Kịch bản có {preview.issues} lỗi Bay–Row–Tier.</p>}
     </div>
     {wrong && <p role="alert" className="flex items-start gap-1.5 rounded-md border border-rose-600/30 bg-rose-500/10 px-2.5 py-2 text-[12.5px] leading-relaxed text-rose-700 dark:text-rose-300">
       <CircleAlert className="mt-0.5 size-3.5 shrink-0" /><span><span className="font-semibold">Phương án sai.</span> <MathText>{wrong}</MathText></span></p>}

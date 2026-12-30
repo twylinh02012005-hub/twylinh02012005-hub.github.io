@@ -39,17 +39,18 @@ export function TankProfile({ tanks, fills, selected, onSelect, cargo, colorBy }
       <Superstructure scale={SCALE} />
       <AftRail scale={SCALE} />
       <path d={hull.profile} className={HULL_CLASS} strokeWidth="2.4" strokeLinejoin="round" />
+      {/* Vẽ trước két để con trạch không gạch ngang tên két */}
+      <g className="text-[#0b2239] dark:text-slate-300"><HullTrim scale={SCALE} strake={hull.strake} line="currentColor" withAnchor={false} /></g>
       {/* Thành miệng hầm và nắp hầm: tầng hàng trên cùng trong hầm nằm lọt trong thành này */}
       {HATCHES.map((z) => <Block key={z} scale={SCALE} z={[z - COAMING.half, z + COAMING.half]} y={[hull.deckAt(z), hull.deckAt(z) + COAMING.top]} fill="#cbd6e1" line={false} />)}
       <Boxes cargo={cargo} zone="hold" colorBy={colorBy} />
       {HATCHES.map((z) => <Block key={z} scale={SCALE} z={[z - COAMING.half, z + COAMING.half]} y={[hull.deckAt(z) + COAMING.top, hull.deckAt(z) + COAMING.cover]} fill="#335e78" line={false} />)}
       <Boxes cargo={cargo} zone="deck" colorBy={colorBy} />
       {BULKHEADS.map((z) => <line key={z} x1={px(z)} x2={px(z)} y1={py(0)} y2={py(hull.deckAt(z))} className="stroke-[#0b2239] dark:stroke-slate-300" strokeWidth="1.3" />)}
-      <text textAnchor="middle" fontSize="8" fontWeight="700" className="fill-slate-600 dark:fill-slate-200">
-        <tspan x={ap(21.7)} y={py(11.4)}>BUỒNG</tspan><tspan x={ap(21.7)} y={py(10.2)}>MÁY</tspan>
+      <text textAnchor="middle" fontSize="8" fontWeight="600" className="fill-slate-600 dark:fill-slate-200">
+        <tspan x={ap(21.4)} y={py(11.4)}>BUỒNG</tspan><tspan x={ap(21.4)} y={py(10.2)}>MÁY</tspan>
       </text>
       {tanks.map((tank) => <TankShape key={tank.id} tank={tank} view="profile" clip={clip} fill={fills.get(tank.id)} active={tank.id === selected} onSelect={onSelect} />)}
-      <g className="text-[#0b2239] dark:text-slate-300"><HullTrim scale={SCALE} strake={hull.strake} line="currentColor" withAnchor={false} /></g>
       <path d={hull.profile} {...HULL_LINE} />
       <StationScale scale={SCALE} y={244} />
     </svg>

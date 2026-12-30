@@ -69,7 +69,7 @@ export function BookingsTable({ bookings }: { bookings: Booking[] }) {
       </table>
       <div className="mt-1 flex flex-wrap items-center justify-between gap-x-2 gap-y-1 text-[12px] text-slate-600 dark:text-slate-300">
         <span>
-          Tổng {formatNumber(requested)} container{requested > limit && <span className="text-rose-600 dark:text-rose-400"> — vượt mức tối đa, phần dư sẽ để lại</span>}
+          Tổng {formatNumber(requested)} container{requested > limit && <span className="text-rose-700 dark:text-rose-400"> — vượt mức tối đa, phần dư sẽ để lại</span>}
         </span>
         <label className="inline-flex shrink-0 items-center gap-1.5 whitespace-nowrap">
           Bộ khối lượng số

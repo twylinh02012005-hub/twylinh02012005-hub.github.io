@@ -75,6 +75,15 @@ export function chartFrame(width: number, height: number, pad: Padding, xRange: 
   };
 }
 
+/**
+ * Đường chân chữ (px) của nhãn đặt ở điểm `at`: phía trên điểm nếu chữ còn nằm trọn dưới `ceiling` (mép khung hoặc
+ * đường khác), không thì phía dưới.
+ */
+export function labelBaseline(at: number, ceiling: number, font: number): number {
+  const above = at - font * 0.9;
+  return above - font * 1.3 >= ceiling ? above : at + font * 1.9;
+}
+
 /** Thuộc tính `d` của đường gấp khúc qua các điểm; điểm không có trị số thì bỏ qua. */
 export function linePath({ x, y }: ChartFrame, points: readonly (readonly [number, number])[]): string {
   return points.filter(([, v]) => Number.isFinite(v)).map(([a, v], i) => `${i ? 'L' : 'M'}${x(a).toFixed(1)},${y(v).toFixed(1)}`).join('');

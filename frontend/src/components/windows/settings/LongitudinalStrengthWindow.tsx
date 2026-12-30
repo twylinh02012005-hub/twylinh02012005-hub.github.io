@@ -8,7 +8,7 @@ import { Fact, StrengthPlot } from './strength/StrengthPlot';
 /** Tải trọng, lực cắt và mômen uốn dọc trên nước lặng, đối chiếu giới hạn tham chiếu. `stacked`: trong popup, ba khung xếp dọc. */
 export function LongitudinalStrengthWindow({ stacked = false }: { stacked?: boolean } = {}) {
   const data = useCalmDossier().strength;
-  if (!data) return <p className="text-xs text-slate-500">Chưa cân bằng được trọng lượng và lực nổi để tính sức bền dọc.</p>;
+  if (!data) return <p className="text-xs text-slate-600 dark:text-slate-400">Chưa cân bằng được trọng lượng và lực nổi để tính sức bền dọc.</p>;
 
   const peak = data.governing;
   const over = !!peak && peak.usage > 1;
@@ -17,7 +17,7 @@ export function LongitudinalStrengthWindow({ stacked = false }: { stacked?: bool
   const total = (load: number[]) => load.reduce((sum, v) => sum + v, 0) * (data.position[1] - data.position[0]);
   const bend = (m: number) => (m >= 0 ? 'vồng' : 'võng');
   const at = (x: number) => <>tại <Num value={x} digits={0} unit="m" /></>;
-  const tone = over ? 'text-rose-600 dark:text-rose-400' : near ? 'text-amber-700 dark:text-amber-400' : 'text-emerald-700 dark:text-emerald-400';
+  const tone = over ? 'text-rose-700 dark:text-rose-400' : near ? 'text-amber-700 dark:text-amber-400' : 'text-emerald-700 dark:text-emerald-400';
 
   return (
     <div className="space-y-3">

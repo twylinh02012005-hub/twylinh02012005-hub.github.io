@@ -36,9 +36,9 @@ export function BayPanel({ large, expanded, onResize }: { large: boolean; expand
           </button>
         ))}
         {([20, 40] as const).map((feet) => <button key={feet} type="button" aria-pressed={size === feet}
-          className="rounded border border-slate-500/30 px-2 py-1 text-xs aria-pressed:bg-cyan-600 aria-pressed:text-white"
+          className="rounded border border-slate-500/30 px-2 py-1 text-xs aria-pressed:bg-cyan-700 aria-pressed:text-white"
           onClick={() => dispatch(setCargoOptions({ feet }))}>{feet} ft</button>)}
-        <span className="ml-2 border-l border-slate-500/30 pl-3 text-xs text-slate-500 dark:text-slate-300"><MathText>Bay (mũi → lái)</MathText></span>
+        <span className="ml-2 border-l border-slate-500/30 pl-3 text-xs text-slate-600 dark:text-slate-300"><MathText>Bay (mũi → lái)</MathText></span>
         {BOW_TO_STERN.map((bay) => {
           const shown = bayView === 'diagram' && selectedBay === bay;
           return (
@@ -60,7 +60,7 @@ export function BayPanel({ large, expanded, onResize }: { large: boolean; expand
         })}
         <button type="button" aria-pressed={bayView === 'work'} onClick={() => setBayView(bayView === 'work' ? 'diagram' : 'work')}
           className="ml-2 rounded-md border border-slate-300 px-2.5 py-1 text-[12px] text-slate-600 aria-pressed:border-sky-500 aria-pressed:bg-sky-500/10 aria-pressed:text-sky-700 dark:border-white/10 dark:text-slate-300 dark:aria-pressed:text-sky-300" title="Trình tự xếp dỡ theo từng bay">Trình tự</button>
-        {onResize && <button className="ml-auto text-xs text-cyan-600 dark:text-cyan-300" onClick={onResize}>{expanded ? 'Thu gọn' : 'Mở rộng'}</button>}
+        {onResize && <button className="ml-auto text-xs text-cyan-700 dark:text-cyan-300" onClick={onResize}>{expanded ? 'Thu gọn' : 'Mở rộng'}</button>}
       </div>
       {bayView === 'work' ? <WorkPlanTable onPickBay={showBay} /> : <BayDiagram bay={selectedBay} large={large} />}
     </div>

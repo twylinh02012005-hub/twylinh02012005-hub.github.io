@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { describeChange, type ShipState } from '../changeSummary';
+import { describeChange, heelText, shownChange, trimText, type ShipState } from '../changeSummary';
 
 const ship = (over: Partial<ShipState> = {}): ShipState => ({ displacement: 10_000, draftStern: 6, draftBow: 5, gm: 1.5, heelDeg: 0, ...over });
 
@@ -19,5 +19,16 @@ describe('câu tóm tắt trong nhật ký', () => {
   });
   it('thay đổi quá nhỏ thì nói gần như không đổi', () => {
     expect(describeChange(ship(), ship({ displacement: 10_000.2, gm: 1.501 }))).toBe('Gần như không đổi');
+  });
+  it('mức đổi đúng bằng hiệu của hai số đang hiện', () => {
+    // 6,37 → 6,37 và 0,43 → 0,86: trừ số chưa làm tròn sẽ ra +0,01 và +0,42.
+    expect(shownChange(6.366, 6.3745, 2)).toBe(0);
+    expect(shownChange(0.4349, 0.8551, 2)).toBe(0.43);
+    expect(describeChange(ship({ gm: 6.366 }), ship({ displacement: 9_994.7, gm: 6.3745 }))).toBe('Nhẹ đi 5,3 t');
+  });
+  it('độ chúi và góc nghiêng nói bằng lời, không cần nhớ quy ước dấu', () => {
+    expect([trimText(0.86), trimText(-0.18), trimText(0.001)]).toEqual(['Chúi lái 0,86 m', 'Chúi mũi 0,18 m', 'Cân bằng']);
+    expect([heelText({ gm: 1, heelDeg: 4.85 }), heelText({ gm: 1, heelDeg: -0.12 }), heelText({ gm: 1, heelDeg: 0.01 }), heelText({ gm: -0.7, heelDeg: 9 })])
+      .toEqual(['Nghiêng phải 4,9°', 'Nghiêng trái 0,1°', 'Không nghiêng', 'Mất ổn định']);
   });
 });

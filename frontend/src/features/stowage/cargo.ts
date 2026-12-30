@@ -6,12 +6,11 @@ import {
   type CargoZone,
   type PortId,
 } from '../../services/stowage';
-import { overstowed, positionCodeSpaced } from '../../services/autoStow';
+import { overstowed } from '../../services/autoStow';
 import { buriedBy, choosePort, restowByPort } from '../../services/portOrder';
-import { formatNumber } from '../../utils/math';
 import { EMPTY_NOTE, raw, stageCargo, stageDischarge } from './crane';
 import { ballastChange, record } from './history';
-import { portName } from './labels';
+import { cargoText, placeText, portName } from './labels';
 import { leaveReplay } from './player';
 import {
   addingPicks,
@@ -53,7 +52,7 @@ function loadContainer(state: StowageState, bay: number, row: number, zone: Carg
     weight: state.newWeight,
     shade: id % 4,
   };
-  record(state, 'load', `Xếp ${formatNumber(container.weight, 1)} t (${portName(container.port)}) vào ${positionCodeSpaced(container)}`);
+  record(state, 'load', `Xếp ${cargoText(container)}, vào ${placeText(container)}`);
   stageCargo(state, [container], true);
   const buried = buriedBy(planned, place, container.port).length;
   if (buried) {
@@ -66,7 +65,7 @@ function loadContainer(state: StowageState, bay: number, row: number, zone: Carg
 /** Dỡ một container; cẩu còn đang dỡ các container bấm trước thì xếp hàng chờ. */
 function dischargeOne(state: StowageState, container: CargoContainer): void {
   if (state.lift && !addingPicks(state.lift)) return;
-  record(state, 'discharge', `Dỡ ${formatNumber(container.weight, 1)} t (${portName(container.port)}) tại ${positionCodeSpaced(container)}`, addingPicks(state.lift));
+  record(state, 'discharge', `Dỡ ${cargoText(container)}, từ ${placeText(container)}`, addingPicks(state.lift));
   stageDischarge(state, [container]);
 }
 
@@ -79,7 +78,7 @@ function shiftOne(state: StowageState, moving: CargoContainer, bay: number, row:
   record(
     state,
     'shift',
-    `Di chuyển ${formatNumber(moving.weight, 1)} t: ${positionCodeSpaced(moving)} → ${positionCodeSpaced(target)}`,
+    `Di chuyển ${cargoText(moving)}: ${placeText(moving)} → ${placeText(target)}`,
   );
   state.containers = state.containers.filter((item) => item.id !== moving.id);
   state.containers.push(target);

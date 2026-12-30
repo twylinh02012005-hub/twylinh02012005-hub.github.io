@@ -15,9 +15,9 @@ export interface FormulaCardProps {
 
 const tones: Record<FormulaTone, string> = {
   default: 'text-slate-800 dark:text-slate-100',
-  good: 'text-emerald-600 dark:text-emerald-400',
-  warn: 'text-amber-600 dark:text-amber-400',
-  bad: 'text-rose-600 dark:text-rose-400',
+  good: 'text-emerald-700 dark:text-emerald-400',
+  warn: 'text-amber-700 dark:text-amber-400',
+  bad: 'text-rose-700 dark:text-rose-400',
 };
 
 export function FormulaCard({ title, tex, value, unit, hint, tone = 'default' }: FormulaCardProps) {
@@ -27,7 +27,7 @@ export function FormulaCard({ title, tex, value, unit, hint, tone = 'default' }:
         <span className="text-[12px] font-medium uppercase tracking-wide text-slate-600 dark:text-slate-300">
           <MathText>{title}</MathText>
         </span>
-        {hint && <span className="text-[11.5px] text-slate-400 dark:text-slate-500"><MathText>{hint}</MathText></span>}
+        {hint && <span className="text-[11.5px] text-slate-600 dark:text-slate-400"><MathText>{hint}</MathText></span>}
       </div>
       <div className="mt-1 flex items-baseline justify-between gap-3">
         <Katex tex={tex} className="text-[13px] text-slate-600 dark:text-slate-300" />

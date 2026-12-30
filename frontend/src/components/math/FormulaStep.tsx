@@ -31,7 +31,7 @@ export function FormulaStep({ index, title, formula, substitution, note, tone = 
     >
       <div className="flex items-baseline gap-2 text-[12px] font-semibold text-slate-700 dark:text-slate-200">
         {index !== undefined && (
-          <span className="rounded bg-slate-900/5 px-1.5 py-0.5 tabular-nums text-[11.5px] text-slate-500 dark:bg-white/10 dark:text-slate-400">
+          <span className="rounded bg-slate-900/5 px-1.5 py-0.5 tabular-nums text-[11.5px] text-slate-600 dark:bg-white/10 dark:text-slate-400">
             {index}
           </span>
         )}

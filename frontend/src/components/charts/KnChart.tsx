@@ -1,7 +1,7 @@
 import { useMemo } from 'react';
 import { useChartSize } from '../../hooks/useChartSize';
 import { useSteadyAxis } from '../../hooks/useSteadyAxis';
-import { angleTicks, chartFrame, type ChartFrame } from '../../services/chartScale';
+import { angleTicks, chartFrame, labelBaseline, type ChartFrame } from '../../services/chartScale';
 import { curveThrough, type Point } from '../../services/shipOutline';
 import { formatFixed } from '../../utils/math';
 import { SvgMath } from '../math/SvgMath';
@@ -27,8 +27,12 @@ export function KnChart({ points, peak }: { points: readonly KnPoint[]; peak: { 
     const pad = { left: font * 3, right: 14, top: font + 10, bottom: font * 2 + 14 };
     return { frame: chartFrame(width, height, pad, RANGE, yAxis), angles: angleTicks(RANGE, width - pad.left - pad.right) };
   }, [width, height, font, yAxis]);
-  // Chữ nằm dưới đỉnh, chỗ trống giữa hai đường; đỉnh sát mép thì dạt vào trong.
+  // GZ không dương ở góc nào thì không có đỉnh để đánh dấu.
+  const positive = peak.gz > 0.005;
+  // Chữ nằm giữa hai đường, tránh trục 0; đỉnh sát mép thì dạt vào trong.
   const anchor = peak.angle < 20 ? 'start' : peak.angle > 60 ? 'end' : 'middle';
+  const kn = points.reduce((best, p) => (Math.abs(p.angle - peak.angle) < Math.abs(best.angle - peak.angle) ? p : best), points[0]).kn;
+  const plate = 'rounded bg-white/90 px-1 dark:bg-slate-950/90';
 
   return (
     <div ref={ref} className="min-w-0">
@@ -40,11 +44,19 @@ export function KnChart({ points, peak }: { points: readonly KnPoint[]; peak: { 
         <SvgMath x={(frame.pad.left + width - frame.pad.right) / 2} y={height - 4} anchor="middle" fontSize={font} className="text-slate-700 dark:text-slate-200">góc nghiêng φ (°)</SvgMath>
         <SvgMath x={4} y={font} fontSize={font} className="text-slate-700 dark:text-slate-200">KN, GZ (m)</SvgMath>
         {/* Dóng từ đỉnh xuống trục góc để đọc được góc có GZ lớn nhất. */}
-        <path d={`M${frame.x(peak.angle)} ${frame.y(peak.gz)}V${frame.y(0)}`} stroke={COLOR.gz} strokeWidth="1.2" strokeDasharray="4 3" />
-        <circle cx={frame.x(peak.angle)} cy={frame.y(peak.gz)} r="4" fill={COLOR.gz} stroke="white" strokeWidth="2" />
-        <SvgMath x={frame.x(peak.angle)} y={frame.y(peak.gz) + font * 2 + 8} anchor={anchor} fontSize={font} className="text-slate-800 dark:text-slate-100" bold labelClass="rounded bg-white/90 px-1 dark:bg-slate-950/90">
-          {`GZmax ${formatFixed(peak.gz, 2)} m ở ${formatFixed(peak.angle, 1)}°`}
-        </SvgMath>
+        {positive ? (
+          <g>
+            <path d={`M${frame.x(peak.angle)} ${frame.y(peak.gz)}V${frame.y(0)}`} stroke={COLOR.gz} strokeWidth="1.2" strokeDasharray="4 3" />
+            <circle cx={frame.x(peak.angle)} cy={frame.y(peak.gz)} r="4" fill={COLOR.gz} stroke="white" strokeWidth="2" />
+            <SvgMath x={frame.x(peak.angle)} y={labelBaseline(frame.y(peak.gz), frame.y(kn) + 4, font)} anchor={anchor} fontSize={font} className="text-slate-800 dark:text-slate-100" bold labelClass={plate}>
+              {`GZmax ${formatFixed(peak.gz, 2)} m ở ${formatFixed(peak.angle, 1)}°`}
+            </SvgMath>
+          </g>
+        ) : (
+          <SvgMath x={frame.x(40)} y={frame.y(0) - font * 0.8} anchor="middle" fontSize={font} className="text-rose-700 dark:text-rose-400" bold labelClass={plate}>
+            GZ không dương ở mọi góc
+          </SvgMath>
+        )}
       </svg>
       <p className="flex justify-center gap-4 text-xs text-slate-600 dark:text-slate-300">
         <span className="inline-flex items-center gap-1.5"><LineSwatch color={COLOR.kn} />KN (m)</span>

@@ -23,7 +23,7 @@ export function SideTabs({ tab, onChange, leading }: TabsProps & { leading?: Rea
       {leading && <div className="flex h-10 shrink-0 border-b border-slate-200 dark:border-white/10">{leading}</div>}
       {TABS.map((item) => (
         <button key={item.id} type="button" aria-current={tab === item.id ? 'page' : undefined} onClick={() => onChange(item.id)}
-          className="shrink-0 border-l-2 border-transparent px-3 py-2.5 text-left text-[13px] font-medium text-slate-500 transition-colors hover:bg-slate-500/5 hover:text-slate-700 aria-[current=page]:border-sky-500 aria-[current=page]:bg-sky-500/10 aria-[current=page]:text-slate-800 dark:text-slate-400 dark:hover:text-slate-200 dark:aria-[current=page]:text-slate-100">
+          className="shrink-0 border-l-2 border-transparent px-3 py-2.5 text-left text-[13px] font-medium text-slate-600 transition-colors hover:bg-slate-500/5 hover:text-slate-700 aria-[current=page]:border-sky-500 aria-[current=page]:bg-sky-500/10 aria-[current=page]:text-slate-800 dark:text-slate-400 dark:hover:text-slate-200 dark:aria-[current=page]:text-slate-100">
           {item.label}
         </button>
       ))}
@@ -40,13 +40,13 @@ export function TopTabs({ tab, onChange, full, onFull }: TabsProps & { full: boo
       <div ref={boxRef} className="flex min-w-0 flex-1 gap-1 overflow-x-auto [scrollbar-width:thin]">
         {TABS.map((item) => (
           <button key={item.id} type="button" aria-pressed={tab === item.id} data-active={tab === item.id || undefined} onClick={() => onChange(item.id)}
-            className="fx-tab shrink-0 px-3 py-2.5 text-[13px] font-medium text-slate-500 transition-colors [--tab-line:var(--color-sky-500)] hover:text-slate-700 aria-pressed:text-slate-800 dark:text-slate-400 dark:hover:text-slate-200 dark:aria-pressed:text-slate-100">
+            className="fx-tab shrink-0 px-3 py-2.5 text-[13px] font-medium text-slate-600 transition-colors [--tab-line:var(--color-sky-500)] hover:text-slate-700 aria-pressed:text-slate-800 dark:text-slate-400 dark:hover:text-slate-200 dark:aria-pressed:text-slate-100">
             {item.label}
           </button>
         ))}
       </div>
       <button type="button" onClick={() => onFull(!full)} aria-label={full ? 'Thu nhỏ bảng' : 'Phóng to bảng toàn màn hình'} title={full ? 'Thu nhỏ bảng (Esc)' : 'Phóng to bảng toàn màn hình'}
-        className="shrink-0 rounded-md p-2 text-slate-500 hover:bg-slate-100 hover:text-slate-800 dark:text-slate-400 dark:hover:bg-slate-800 dark:hover:text-slate-100">
+        className="shrink-0 rounded-md p-2 text-slate-600 hover:bg-slate-100 hover:text-slate-800 dark:text-slate-400 dark:hover:bg-slate-800 dark:hover:text-slate-100">
         <Icon className="size-4" />
       </button>
     </div>

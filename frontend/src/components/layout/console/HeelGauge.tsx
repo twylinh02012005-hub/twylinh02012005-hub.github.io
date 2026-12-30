@@ -5,7 +5,10 @@ import { formatFixed } from '../../../utils/math';
 import { SvgMath } from '../../math/SvgMath';
 
 /** Mặt đồng hồ: tâm, bán kính (đơn vị viewBox) và góc nghiêng lớn nhất ghi trên vạch (độ). */
-const DIAL = { x: 82, y: 82, r: 62, max: 15 };
+const DIAL = { x: 82, y: 82, r: 53, max: 15 };
+/** Vành ngoài của mặt đồng hồ; số nằm giữa vành này và vành màu nên kim không che số nào. */
+const RIM = 75;
+const NUMBERS = 64.5;
 /** Góc nghiêng được phóng để vạch lớn nhất nằm ngang. */
 const SPREAD = 90 / DIAL.max;
 const TICKS = Array.from({ length: 2 * DIAL.max + 1 }, (_, i) => i - DIAL.max);
@@ -30,15 +33,15 @@ const BANDS: [from: number, to: number, className: string][] = [
 /** Vạch chia từng độ, số ghi cách 5°. Mặt đồng hồ không đổi nên chỉ dựng một lần. */
 const FACE = (
   <g>
-    <path d={`M${at(-DIAL.max, DIAL.r + 3)}A${DIAL.r + 3} ${DIAL.r + 3} 0 0 1 ${at(DIAL.max, DIAL.r + 3)}Z`} className="fill-slate-50 dark:fill-slate-950/60" />
+    <path d={`M${at(-DIAL.max, RIM)}A${RIM} ${RIM} 0 0 1 ${at(DIAL.max, RIM)}Z`} strokeWidth="1" className="fill-slate-50 stroke-slate-300 dark:fill-slate-950/60 dark:stroke-slate-600" />
     {BANDS.map(([from, to, className]) => <path key={from} d={band(from, to)} fill="none" strokeWidth="4" className={className} />)}
     {TICKS.map((heel) => {
       const major = heel % 5 === 0;
       return <path key={heel} d={`M${at(heel, DIAL.r - 3)}L${at(heel, DIAL.r - (major ? 11 : 7))}`} stroke="currentColor" strokeWidth={major ? 1.8 : 0.9} strokeOpacity={major ? 1 : 0.6} />;
     })}
     {TICKS.filter((heel) => heel % 5 === 0).map((heel) => {
-      const [x, y] = dialPoint(heel, DIAL.r - 19);
-      return <text key={heel} x={x} y={Math.min(y + 3.6, DIAL.y - 2)} textAnchor="middle" fontSize="10.5" fontWeight="600">{Math.abs(heel)}</text>;
+      const [x, y] = dialPoint(heel, NUMBERS);
+      return <text key={heel} x={x} y={Math.min(y + 3.8, DIAL.y - 3)} textAnchor="middle" fontSize="11" fontWeight="600">{Math.abs(heel)}</text>;
     })}
   </g>
 );
@@ -60,8 +63,8 @@ export function HeelGauge({ ops: { gm, heelDeg, trimByStern } }: { ops: OpsResul
       </g>
       <circle cx={DIAL.x} cy={DIAL.y} r="5.5" className="fill-slate-800 dark:fill-slate-100" />
       <circle cx={DIAL.x} cy={DIAL.y} r="2" className="fill-white dark:fill-slate-900" />
-      <text x={DIAL.x - DIAL.r} y="98" textAnchor="middle" fontSize="11">Trái</text>
-      <text x={DIAL.x + DIAL.r} y="98" textAnchor="middle" fontSize="11">Phải</text>
+      <text x={DIAL.x - NUMBERS} y="98" textAnchor="middle" fontSize="11">Trái</text>
+      <text x={DIAL.x + NUMBERS} y="98" textAnchor="middle" fontSize="11">Phải</text>
       <text x="166" y="24" fontSize="12">Nghiêng{side}</text>{unstable
         ? <text x="166" y="42" fontSize="12.5" fontWeight="700" className="fill-rose-600 dark:fill-rose-400">{UNSTABLE_LABEL}</text>
         : <SvgMath x={166} y={42} fontSize={14} bold>{`${formatFixed(Math.abs(heel))}°`}</SvgMath>}

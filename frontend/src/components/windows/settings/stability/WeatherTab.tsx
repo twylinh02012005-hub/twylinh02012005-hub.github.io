@@ -33,7 +33,7 @@ export function WeatherTab({ curve, stacked }: { curve: GzCurve; stacked?: boole
           <li className="flex flex-1 items-center justify-between gap-2 whitespace-nowrap border-t border-slate-200 px-1 tabular-nums dark:border-white/10"><span><MathText>φ₀ / giới hạn</MathText></span><b><Num value={w.phi0} digits={1} unit="°" fixed /> / <Num value={w.phi0Limit} digits={1} unit="°" fixed /></b></li>
           <li className="flex flex-1 items-center justify-between gap-2 whitespace-nowrap border-t border-slate-200 px-1 tabular-nums dark:border-white/10"><span><MathText>Diện tích $a$</MathText></span><b><Num value={w.areaA} digits={3} unit="m·rad" fixed /></b></li>
           <li className="flex flex-1 items-center justify-between gap-2 whitespace-nowrap border-t border-slate-200 px-1 tabular-nums dark:border-white/10"><span><MathText>Diện tích $b$</MathText></span><b><Num value={w.areaB} digits={3} unit="m·rad" fixed /></b></li>
-          <li className="flex flex-1 items-center border-t border-slate-200 px-1 text-slate-500 dark:border-white/10 dark:text-slate-400"><MathText>Yêu cầu: b ≥ a và φ₀ không vượt giới hạn.</MathText></li>
+          <li className="flex flex-1 items-center border-t border-slate-200 px-1 text-slate-600 dark:border-white/10 dark:text-slate-400"><MathText>Yêu cầu: b ≥ a và φ₀ không vượt giới hạn.</MathText></li>
         </ul>
       </section>
     </div></div>

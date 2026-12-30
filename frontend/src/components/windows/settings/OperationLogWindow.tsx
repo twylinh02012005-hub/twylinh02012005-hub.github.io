@@ -15,7 +15,7 @@ export function OperationLogWindow() {
     <div className="space-y-2">
       <div className="flex items-start justify-between gap-3">
         <p className="text-[13px] text-slate-600 dark:text-slate-300">
-          {log.length} thao tác, mới nhất ở trên. Số đậm là trạng thái sau thao tác, trong ngoặc là mức thay đổi.
+          {log.length} thao tác, mới nhất ở trên. Chữ đậm là trạng thái sau thao tác; dòng dưới là trước thao tác, trong ngoặc là mức thay đổi.
         </p>
         <Button variant="ghost" size="sm" className="shrink-0 whitespace-nowrap" onClick={() => dispatch(clearImpactLog())}>Xoá nhật ký</Button>
       </div>

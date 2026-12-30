@@ -34,7 +34,7 @@ export function SegmentedControl<T extends string>({
             focusRing,
             option.value === value
               ? 'bg-white text-slate-900 shadow-sm dark:bg-slate-700 dark:text-white'
-              : 'text-slate-500 hover:text-slate-800 dark:text-slate-400 dark:hover:text-slate-200',
+              : 'text-slate-600 hover:text-slate-800 dark:text-slate-400 dark:hover:text-slate-200',
           )}
         >
           {option.label}

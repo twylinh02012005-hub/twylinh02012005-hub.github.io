@@ -34,8 +34,8 @@ export function HullDrawing() {
   const working = workingBays({ containers, lift });
   const short = containers.filter((c) => c.feet === 20).length;
   const aboard = `${short} × 20′, ${containers.length - short} × 40′`;
-  // Mớn giữa tàu, cùng số với thẻ Mớn nước; chưa có trạng thái tải thì vẽ ở mớn thiết kế.
-  const draft = ops ? (ops.draftStern + ops.draftBow) / 2 : FEEDER_DESIGN_DRAFT;
+  // Cùng số với thẻ Mớn nước; chưa có trạng thái tải thì vẽ ở mớn thiết kế.
+  const drafts: [number, number] = ops ? [ops.draftStern, ops.draftBow] : [FEEDER_DESIGN_DRAFT, FEEDER_DESIGN_DRAFT];
   const heading = 'mb-1 text-[13px] font-semibold text-slate-700 dark:text-slate-200';
 
   return (
@@ -46,7 +46,7 @@ export function HullDrawing() {
         <div className="mx-auto min-w-[720px] max-w-[1500px] space-y-4">
           <section>
             <h3 className={heading}>Nhìn bên, mũi phía phải</h3>
-            <SideView cargo={side} draft={draft} working={working} aboard={aboard} />
+            <SideView cargo={side} drafts={drafts} working={working} aboard={aboard} />
           </section>
           <section>
             <h3 className={heading}>Nhìn bằng, từ trên xuống</h3>

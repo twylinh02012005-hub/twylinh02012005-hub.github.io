@@ -20,7 +20,7 @@ function KnTable({ points }: { points: KnPoint[] }) {
             <tr key={angle} className={stripe}>
               <td className={cell}><Num value={angle} digits={0} fixed /></td>
               <td className={cell}><Num value={kn} digits={3} fixed /></td>
-              <td className={`${cell} font-medium ${gz > -0.005 ? 'text-emerald-700 dark:text-emerald-400' : 'text-rose-600 dark:text-rose-400'}`}><Num value={gz} digits={3} fixed /></td>
+              <td className={`${cell} font-medium ${gz > -0.005 ? 'text-emerald-700 dark:text-emerald-400' : 'text-rose-700 dark:text-rose-400'}`}><Num value={gz} digits={3} fixed /></td>
             </tr>
           ))}
         </tbody>

@@ -1,6 +1,7 @@
 import { useMemo, useState, type PointerEvent } from 'react';
 import { useChartSize } from '../../hooks/useChartSize';
 import { useSteadyAxis } from '../../hooks/useSteadyAxis';
+import { labelBaseline } from '../../services/chartScale';
 import { formatFixed } from '../../utils/math';
 import { SvgMath } from '../math/SvgMath';
 import { ChartGrid } from './ChartGrid';
@@ -52,8 +53,8 @@ export function GzChart({ lines, areas = [], markers = [], verticals = [], xMin 
         <ChartGrid frame={frame} font={font}
           xTicks={scale.angles.map((value) => ({ value, label: `${formatFixed(value, 0)}°` }))}
           yTicks={yAxis.ticks.map((value) => ({ value, label: formatFixed(value, yAxis.step < 0.1 ? 2 : 1) }))} />
-        <SvgMath x={width - pad.right} y={height - 4} anchor="end" fontSize={font - 1} className="text-slate-600 dark:text-slate-300">góc nghiêng φ</SvgMath>
-        <SvgMath x={4} y={font} fontSize={font - 1} className="text-slate-600 dark:text-slate-300">m</SvgMath>
+        <SvgMath x={width - pad.right} y={height - 4} anchor="end" fontSize={font} className="text-slate-700 dark:text-slate-200">góc nghiêng φ (°)</SvgMath>
+        <SvgMath x={4} y={font} fontSize={font} className="text-slate-700 dark:text-slate-200">GZ (m)</SvgMath>
 
         {areas.map((area) => <path key={area.label} d={gzAreaPath(area, scale)} fill={area.color} fillOpacity={0.22} />)}
         {verticals.map((v) => (
@@ -68,7 +69,8 @@ export function GzChart({ lines, areas = [], markers = [], verticals = [], xMin 
         {markers.map((m) => (
           <g key={m.label}>
             <circle cx={x(m.angle)} cy={y(m.value)} r="4" fill="currentColor" stroke="white" strokeWidth="2" className="text-slate-700 dark:text-slate-200" />
-            <SvgMath x={x(m.angle)} anchor="middle" y={y(m.value) + font + 6} fontSize={font} className="text-slate-600 dark:text-slate-300">{m.label}</SvgMath>
+            <SvgMath x={x(m.angle)} anchor="middle" y={labelBaseline(y(m.value), pad.top + (verticals.length ? font * 1.4 : 0), font)} fontSize={font} className="text-slate-800 dark:text-slate-100" bold
+              labelClass="rounded bg-white/90 px-1 dark:bg-slate-950/90">{m.label}</SvgMath>
           </g>
         ))}
         {hover !== null && (

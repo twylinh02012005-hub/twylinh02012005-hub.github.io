@@ -52,7 +52,7 @@ export function KnTableWindow() {
             <tr>
               <td className={cell} colSpan={2}><MathText>GZ hiện tại (m)</MathText></td>
               {KN_TABLE_ANGLES.map((angle) => (
-                <td key={angle} className={cell + (curve.gz(angle) < 0 ? ' text-rose-600 dark:text-rose-400' : '')}><Num value={curve.gz(angle)} digits={3} fixed /></td>
+                <td key={angle} className={cell + (curve.gz(angle) < 0 ? ' text-rose-700 dark:text-rose-400' : '')}><Num value={curve.gz(angle)} digits={3} fixed /></td>
               ))}
             </tr>
           </tfoot>
