@@ -1,7 +1,7 @@
 import { detailContainer, labelCargo, carrierName } from '../services/containerFinish';
 import * as THREE from 'three';
 import type { AppStore } from '../app/store';
-import { addingPicks, canStack, cargoAfterLoading, dischargeContainer, loadAt, pickableCargo, setNewWeight, type StowageState } from '../features/stowage/stowageSlice';
+import { addingPicks, canStack, cargoAfterLoading, dischargeContainer, isContainerAccessible, loadAt, pickableCargo, setNewWeight, setNotice, type StowageState } from '../features/stowage/stowageSlice';
 import { BAY_CENTERS, nextContainerId, randomCargoWeight, cargoZ, CONT_40, PORTS, ROWS, ROW_PITCH, containerCenterHeight, rowCenterX, topContainer, type CargoContainer } from '../services/stowage';
 import { positionCode, positionCodeSpaced } from '../services/autoStow';
 import { choosePort } from '../services/portOrder';
@@ -79,18 +79,24 @@ export function attachCargoPicker(canvas:HTMLCanvasElement, camera:THREE.Camera,
     tip.hidden=true;
     canvas.style.cursor='';
   }
-  function preview(e:PointerEvent){
-    const {ship,deckYAt}=options();
-    const state=store.getState().stowage;
+  /** Tia từ mắt nhìn qua con trỏ, theo hệ tọa độ của tàu; null khi con trỏ ở ngoài khung hình. */
+  function rayAt(e:PointerEvent){
+    const {ship}=options();
     const rect=canvas.getBoundingClientRect();
     const x=e.clientX-rect.left, y=e.clientY-rect.top;
-    if(!ship || x<0 || y<0 || x>=rect.width || y>=rect.height){clear();return null;}
+    if(!ship || x<0 || y<0 || x>=rect.width || y>=rect.height) return null;
     camera.updateMatrixWorld();
     ship.updateWorldMatrix(true,false);
     caster.setFromCamera(new THREE.Vector2(2*x/rect.width-1,1-2*y/rect.height),camera);
-    const ray=caster.ray.applyMatrix4(ship.matrixWorld.clone().invert());
-    const pick=pickStack(ray,state,deckYAt);
-    if(!pick){clear();return null;}
+    return {ray:caster.ray.applyMatrix4(ship.matrixWorld.clone().invert()),ship,rect,x,y};
+  }
+  function preview(e:PointerEvent){
+    const state=store.getState().stowage;
+    const {deckYAt}=options();
+    const at=rayAt(e);
+    const pick=at && pickStack(at.ray,state,deckYAt);
+    if(!at || !pick){clear();return null;}
+    const {ship,rect,x,y}=at;
     const {cargo:c,blocked}=pick;
     const port=PORTS.find(p=>p.id===c.port)!;
     const adding=state.mode==='add';
@@ -113,6 +119,17 @@ export function attachCargoPicker(canvas:HTMLCanvasElement, camera:THREE.Camera,
     redraw();
     return blocked ? null : c;
   }
+  /** Bấm vào container mà chưa dỡ được thì nói lý do, như khi bấm trên sơ đồ bay. */
+  function refusal(e:PointerEvent):string|null{
+    const state=store.getState().stowage;
+    if(state.mode!=='remove') return null;
+    const busy=!!state.lift && !addingPicks(state.lift);
+    const at=rayAt(e);
+    const pick=at && pickStack(at.ray,busy ? {...state,lift:null} : state,options().deckYAt);
+    if(!pick) return null;
+    if(busy) return 'Chờ cẩu hoàn tất trước khi dỡ.';
+    return isContainerAccessible({...state,containers:pickableCargo(state)},pick.cargo) ? null : 'Dỡ hàng phía trên hoặc trên nắp hầm trước.';
+  }
   const down=(e:PointerEvent)=>{
     if(start) start.drag=true;
     else if(e.button===0 && e.isPrimary) start={x:e.clientX,y:e.clientY,id:e.pointerId,drag:false};
@@ -125,8 +142,10 @@ export function attachCargoPicker(canvas:HTMLCanvasElement, camera:THREE.Camera,
     const press=start;
     start=null;
     if(!press || press.drag || press.id!==e.pointerId || e.button!==0 || Math.hypot(e.clientX-press.x,e.clientY-press.y)>4) return;
+    const reason=refusal(e);
+    if(reason) store.dispatch(setNotice(reason));
     const c=preview(e);
-    if(!c) return;
+    if(!c || reason) return;
     const state=store.getState().stowage;
     if(state.mode==='add'){
       if(state.randomWeight) store.dispatch(setNewWeight(weight));
