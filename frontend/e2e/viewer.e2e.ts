@@ -27,6 +27,33 @@ test('rê chuột trên hình 3D hiện chú thích ô, bấm thì xếp đúng 
   await expect(app.dock.getByRole('listitem')).toContainText(`vào Bay ${bay}, Row ${row}, Tier ${tier}`);
 });
 
+test('cẩu đang dỡ cả loạt mà bấm container trên hình 3D thì báo phải chờ, bấm ra ngoài tàu thì thôi', async ({ app, page }) => {
+  await app.open();
+  await app.instantCrane();
+  await app.loadScenario('Điều kiện tải một phần');
+  await app.button('1×').click();
+  await app.button('Dỡ').click();
+  await page.getByRole('button', { name: 'Hiện thanh góc nhìn' }).click();
+  await page.getByRole('group', { name: 'Góc nhìn tàu' }).getByRole('button', { name: 'Trên', exact: true }).click();
+  const tip = page.locator('main strong').filter({ hasText: /· \d{6} ·/ });
+  const box = (await app.canvas.boundingBox())!;
+  const spot = { x: 0, y: box.y + box.height / 2 };
+  await expect.poll(async () => {
+    for (let dx = 0; dx <= 240; dx += 30) for (const side of [1, -1]) {
+      spot.x = box.x + box.width / 2 + side * dx;
+      await page.mouse.move(spot.x, spot.y);
+      if (await tip.isVisible()) return true;
+    }
+    return false;
+  }, { timeout: 30_000 }).toBe(true);
+  await app.button(/^Dỡ tại Đà Nẵng/).click();
+  const wait = app.toast('Chờ cẩu hoàn tất trước khi dỡ.');
+  await page.mouse.click(box.x + 20, box.y + box.height / 2);
+  await expect(wait).toHaveCount(0);
+  await page.mouse.click(spot.x, spot.y);
+  await expect(wait).toBeVisible();
+});
+
 test('phóng to khung 3D: các bảng bên ẩn đi, mở lại bằng nút nổi', async ({ app, page }) => {
   await app.open();
   await page.getByRole('button', { name: 'Phóng to khung 3D, ẩn các bảng' }).click();

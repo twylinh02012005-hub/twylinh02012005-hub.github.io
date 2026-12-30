@@ -1,9 +1,9 @@
 import { describe, expect, it } from 'vitest';
-import { Vector3, type Object3D } from 'three';
+import { Vector3, type Mesh, type MeshStandardMaterial, type Object3D } from 'three';
 import { buildFeederHull } from '../containerShip';
-import { CraneCrew } from '../craneCrew';
-import { bulkSeconds, cranePace, nextToMove } from '../cranePace';
-import { buildPortScene } from '../port';
+import { CraneCrew, nextPair } from '../craneCrew';
+import { bulkSeconds, cranePace, movable } from '../cranePace';
+import { buildPortScene, CRANE_GAP } from '../port';
 import { ResolutionGovernor } from '../resolutionGovernor';
 import { buildScenario } from '../scenarios';
 import { cargoZ, containerCenterHeight, overlaps, rowCenterX, type CargoContainer } from '../stowage';
@@ -22,7 +22,13 @@ describe('hai cẩu làm hàng', () => {
   const play = (kind: 'load' | 'discharge', plan: CargoContainer[], rate: number) => {
     const port = buildPortScene();
     const hanging: Object3D[] = [];
-    port.group.traverse((object) => { if (object.name === 'hanging-container') hanging.push(object); });
+    const rails: Object3D[] = [];
+    const trucks: Mesh[] = [];
+    port.group.traverse((object) => {
+      if (object.name === 'hanging-container') hanging.push(object);
+      if (object.name === 'sts-crane') rails.push(object);
+      if (object.name === 'truck-container') trucks.push(object as Mesh);
+    });
     const crew = new CraneCrew(port);
     const sign = kind === 'load' ? 1 : -1;
     let queue = [...plan].sort((a, b) => sign * (Number(a.zone === 'deck') - Number(b.zone === 'deck'))
@@ -37,15 +43,28 @@ describe('hai cẩu làm hàng', () => {
     const drops = [0, 0];
     let ahead = 0;
     let stuck = 0;
+    // Số khung hình chỉ một cẩu treo hàng; cẩu thả lệch ô xa nhất (m); cẩu chạy nhanh nhất (m/s); số lần container trên xe đổi màu ở gần cẩu.
+    let alone = 0;
+    let off = 0;
+    let fastest = 0;
+    let swapped = 0;
     const spots = hanging.map(() => new Vector3());
     for (; queue.length && frames < 400_000; frames += 1) {
       const carrying = crew.lifted.length === 2;
       const shown = hanging.map((item) => item.visible);
+      const stood = rails.map((crane) => crane.position.z);
+      const loads = trucks.map((box) => ({ shown: box.visible, color: (box.material as MeshStandardMaterial).color.getHex() }));
       const { landed } = crew.advance(seconds, seconds, {
         queue, kind, running: true,
         place: (c) => new Vector3(rowCenterX(c.row), containerCenterHeight(c, deckYAt), cargoZ(c)),
-        look: (c) => ({ color: '#ffffff', short: c.feet === 20, id: c.id }),
+        look: (c) => ({ color: `#${(c.id * 7919 % 0xffffff).toString(16).padStart(6, '0')}`, short: c.feet === 20, id: c.id }),
       });
+      rails.forEach((crane, i) => { fastest = Math.max(fastest, Math.abs(crane.position.z - stood[i]) / seconds); });
+      trucks.forEach((box, k) => {
+        const { x, z } = box.getWorldPosition(new Vector3());
+        if (x < 40 && Math.abs(z) < 60 && box.visible && loads[k].shown && (box.material as MeshStandardMaterial).color.getHex() !== loads[k].color) swapped += 1;
+      });
+      if (hanging.filter((item) => item.visible).length === 1) alone += 1;
       hanging.forEach((item, i) => {
         const spot = item.getWorldPosition(new Vector3());
         if (item.visible && shown[i] && spot.distanceTo(spots[i]) < 1e-9) stuck += 1;
@@ -53,6 +72,7 @@ describe('hai cẩu làm hàng', () => {
         spots[i] = spot;
       });
       if (carrying && landed.length === 1) ahead += 1;
+      if (kind === 'load') for (const c of landed) off = Math.max(off, Math.min(...rails.map((crane) => Math.abs(crane.position.z - cargoZ(c)))));
       most = Math.max(most, crew.lifted.length, hanging.filter((item) => item.visible).length);
       together = Math.max(together, landed.length);
       for (const c of landed) if (kind === 'load') aboard.add(c); else aboard.delete(c);
@@ -60,7 +80,7 @@ describe('hai cẩu làm hàng', () => {
       queue = queue.filter((c) => !landed.includes(c));
       for (const c of aboard) for (const d of below.get(c)!) if (!aboard.has(d)) throw new Error('container ' + c.id + ' nằm trên chỗ trống');
     }
-    return { left: queue.length, aboard: aboard.size, hooks: hanging.length, most, together, seconds: frames / 60, drops, ahead, stuck: stuck / (2 * frames) };
+    return { left: queue.length, aboard: aboard.size, hooks: hanging.length, most, together, seconds: frames / 60, drops, ahead, stuck: stuck / (2 * frames), alone: alone / frames, off, fastest, swapped };
   };
   const { containers } = buildScenario('good');
   const some = containers.filter((c) => c.bay >= 3 && c.bay <= 5);
@@ -74,13 +94,36 @@ describe('hai cẩu làm hàng', () => {
   });
 
   it.each(['load', 'discharge'] as const)('%s: hai cẩu gắp thả cùng lúc, số lượt gần bằng nhau, container không treo chờ xe', (kind) => {
-    const { left, drops, ahead, stuck } = play(kind, containers, 4);
+    const { left, drops, ahead, stuck, alone, fastest, swapped } = play(kind, containers, 4);
     expect(left).toBe(0);
     expect(drops[0] + drops[1]).toBe(containers.length);
-    expect(Math.abs(drops[0] - drops[1])).toBeLessThan(containers.length * 0.05);
+    expect(Math.abs(drops[0] - drops[1])).toBeLessThanOrEqual(2);
     // Hai container thả lệch nhau quá một khung hình.
     expect(ahead).toBeLessThan(5);
-    expect(stuck).toBeLessThan(0.06);
+    expect(stuck).toBeLessThan(0.01);
+    expect(alone).toBeLessThan(0.02);
+    // Cẩu chạy dọc ray nhanh nhất 22 m/s ở nhịp 1, không nhảy vọt sang bay khác.
+    expect(fastest).toBeLessThan(23);
+    // Xe chở sẵn đúng hàng từ kho. Chỉ vài lượt đầu và lúc đổi bay mới phải đổi màu ngay gần cẩu.
+    expect(swapped).toBeLessThan(containers.length * 0.05);
+  });
+
+  it('20 ft ở hai nửa bay kề nhau gần hơn bề rộng cẩu: hai cẩu vẫn đứng đúng ô, không đẩy lệch nhau', () => {
+    const pairs = [3, 4].flatMap((bay) => Array.from({ length: 12 }, (_, i) => ({
+      id: bay * 100 + i, bay, zone: 'deck', row: i >> 1, tier: 0, port: 'danang', weight: 10, shade: 0, feet: 20, half: (i + bay) % 2 ? 'bow' : 'stern',
+    }) as CargoContainer));
+    const { left, off, drops } = play('load', pairs, 4);
+    expect([left, drops]).toEqual([0, [12, 12]]);
+    expect(off).toBeLessThan(0.1);
+    const [bow, stern] = [pairs.filter((c) => c.bay === 3 && c.half === 'bow'), pairs.filter((c) => c.bay === 4 && c.half === 'stern')];
+    expect(cargoZ(stern[0]) - cargoZ(bow[0])).toBeLessThan(CRANE_GAP);
+    expect(nextPair([...bow, ...stern], 'load')).toEqual([bow[0], null]);
+  });
+
+  it('hàng dồn về một bay: làm bay đó ngay từ đầu để về cuối không còn một cẩu làm một mình', () => {
+    const plan = [[2, 6], [3, 6], [7, 12]].flatMap(([bay, count]) => Array.from({ length: count }, (_, i) => ({ ...box(bay * 100 + i, bay, 'deck'), row: i % 10, tier: Math.floor(i / 10) })));
+    expect(nextPair(plan, 'load').map((c) => c?.bay)).toEqual([2, 7]);
+    expect(play('discharge', plan, 4).drops).toEqual([12, 12]);
   });
 
   it('thời gian ghi trên bảng khớp với lúc cẩu chạy thật', () => {
@@ -103,13 +146,12 @@ describe('hai cẩu làm hàng', () => {
     expect(done).toEqual([other]);
   });
 
-  it('container cẩu đang giữ thì hàng nằm trên nó phải chờ', () => {
+  it('chỉ container không bị đè, không thiếu đỡ mới được đi; lượt sau coi như lượt trước đã xong', () => {
     const queue = [box(0, 2), box(1, 2)];
-    const rule = { bay: 2, zone: 'hold', kind: 'load' } as const;
-    expect(nextToMove(queue, { ...rule, held: [] })).toBe(queue[0]);
-    expect(nextToMove(queue, { ...rule, held: [queue[0]] })).toBeUndefined();
-    expect(nextToMove(queue, { ...rule, held: [queue[0]], finishing: queue[0] })).toBe(queue[1]);
-    expect(nextToMove(queue, { ...rule, kind: 'discharge', held: [] })).toBe(queue[1]);
+    expect(movable(queue, 2, 'hold', 'load')).toEqual([queue[0]]);
+    expect(movable([queue[1]], 2, 'hold', 'load')).toEqual([queue[1]]);
+    expect(movable(queue, 2, 'hold', 'discharge')).toEqual([queue[1]]);
+    expect(movable(queue, 2, 'deck', 'load')).toEqual([]);
   });
 });
 
