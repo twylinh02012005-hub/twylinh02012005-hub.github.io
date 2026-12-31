@@ -1,6 +1,7 @@
 import type { PayloadAction } from '@reduxjs/toolkit';
 import type { CargoContainer } from '../../services/stowage';
-import { autoStow, cleanBooking, generateCargo, type Booking } from '../../services/autoStow';
+import { cleanBooking, generateCargo, type Booking } from '../../services/autoStow';
+import { draftLimit, stowWithinDraft } from '../../services/draftLimit';
 import { LESSONS, STANDARD_BOOKINGS } from '../../services/lessons';
 import { HOME_PORT, knownBerth } from '../../services/route';
 import { buildScenario, SCENARIOS, type ScenarioId } from '../../services/scenarios';
@@ -14,6 +15,7 @@ import { cargoInPlacement } from './rules';
 import type { SessionWork } from './session';
 import { defaultBallast, finiteIn, initialState, say, type StowageState } from './state';
 import { completeFills, ballastFraction } from '../../services/tanks';
+import { formatNumber } from '../../utils/math';
 
 /** Lọc hàng theo vùng đang chọn. Trả về null và báo lý do khi phương án không có hàng ở vùng đó. */
 function pickCargo(state: StowageState, cargo: CargoContainer[], title: string): CargoContainer[] | null {
@@ -51,19 +53,27 @@ export const planReducers = {
       return;
     }
     const items = generateCargo(state.bookings, state.cargoSeed);
-    const result = autoStow(items, {
+    const limit = draftLimit(state.berthDepth);
+    const result = stowWithinDraft(items, {
       strategy: 'port-tier',
       withinLimits: true,
       zone: state.placement === 'auto' ? undefined : state.placement,
       ...stowBase(state.tankFills ?? state.ballastFill),
-    });
+    }, state.density, limit);
+    const left = result.unplaced + result.tooHeavy;
     record(
       state,
       'auto',
-      `Xếp tự động ${result.containers.length} container${result.unplaced ? ` (${result.unplaced} để lại)` : ''}${ZONE_TEXT[state.placement]}`,
+      `Xếp tự động ${result.containers.length} container${left ? ` (${left} để lại)` : ''}${ZONE_TEXT[state.placement]}`,
     );
     stageCargo(state, result.containers.map((c) => ({ ...c, origin: state.origin })));
-    if (result.unplaced) say(state, `Đã xếp ${result.containers.length} container, để lại ${result.unplaced} container để không quá tải chồng và không che tầm nhìn buồng lái.`);
+    if (left) {
+      const draft = `nặng nhất để mớn không vượt ${formatNumber(limit, 2)} m`;
+      const room = 'để không quá tải chồng và không che tầm nhìn buồng lái';
+      const why = !result.tooHeavy ? ` ${room}` : !result.unplaced ? ` ${draft}` : `: ${result.tooHeavy} container ${draft}, ${result.unplaced} container ${room}`;
+      say(state, `Đã xếp ${result.containers.length} container, để lại ${left} container${why}.`,
+        result.tooHeavy && state.ballastFill > 0.05 ? 'Muốn chở thêm thì xả bớt nước dằn rồi xếp lại.' : undefined);
+    }
     state.selectedId = null;
     state.moveSource = null;
     state.lessonId = null;

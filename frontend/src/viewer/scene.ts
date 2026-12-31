@@ -38,7 +38,7 @@ function addLights(scene: THREE.Scene) {
   // Mạn tàu gần song song với tia nắng: không lùi theo pháp tuyến thì bóng in thành vân sọc lên chính vỏ.
   sun.shadow.normalBias = 0.2;
 
-  // Đèn hắt từ mạn trái (phía camera mặc định) và từ dưới đáy để quan sát chân vịt.
+  // Đèn hắt từ mạn phải (phía camera mặc định) và từ dưới đáy để quan sát chân vịt.
   const fillLight = new THREE.DirectionalLight(0xbfd9ff, 0.85);
   fillLight.position.set(-60, 28, -25);
   const underLight = new THREE.DirectionalLight(0x8fd0dd, 0.65);

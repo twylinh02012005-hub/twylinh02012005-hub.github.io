@@ -6,7 +6,7 @@ import { bulkSeconds, cranePace, movable } from '../cranePace';
 import { buildPortScene, CRANE_GAP } from '../port';
 import { ResolutionGovernor } from '../resolutionGovernor';
 import { buildScenario } from '../scenarios';
-import { cargoZ, containerCenterHeight, overlaps, rowCenterX, type CargoContainer } from '../stowage';
+import { cargoZ, containerCenterHeight, overlaps, sceneX, type CargoContainer } from '../stowage';
 import { bayTurn } from '../workPlan';
 
 const box = (id: number, bay: number, zone: CargoContainer['zone'] = 'hold') => ({ id, bay, zone, row: 0, tier: id, port: 'danang', weight: 10, shade: 0 }) as CargoContainer;
@@ -32,7 +32,7 @@ describe('hai cẩu làm hàng', () => {
     const crew = new CraneCrew(port);
     const sign = kind === 'load' ? 1 : -1;
     let queue = [...plan].sort((a, b) => sign * (Number(a.zone === 'deck') - Number(b.zone === 'deck'))
-      || bayTurn(a.bay) - bayTurn(b.bay) || a.bay - b.bay || sign * (a.tier - b.tier) || a.row - b.row);
+      || bayTurn(a.bay) - bayTurn(b.bay) || a.bay - b.bay || sign * (a.tier - b.tier) || b.row - a.row);
     const below = new Map(plan.map((c) => [c, plan.filter((d) => d.bay === c.bay && d.zone === c.zone && d.row === c.row && d.tier === c.tier - 1 && overlaps(d, c))]));
     const aboard = new Set(kind === 'load' ? [] : plan);
     const seconds = cranePace(rate, true) / 60;
@@ -56,7 +56,7 @@ describe('hai cẩu làm hàng', () => {
       const loads = trucks.map((box) => ({ shown: box.visible, color: (box.material as MeshStandardMaterial).color.getHex() }));
       const { landed } = crew.advance(seconds, seconds, {
         queue, kind, running: true,
-        place: (c) => new Vector3(rowCenterX(c.row), containerCenterHeight(c, deckYAt), cargoZ(c)),
+        place: (c) => new Vector3(sceneX(c.row), containerCenterHeight(c, deckYAt), cargoZ(c)),
         look: (c) => ({ color: `#${(c.id * 7919 % 0xffffff).toString(16).padStart(6, '0')}`, short: c.feet === 20, id: c.id }),
       });
       rails.forEach((crane, i) => { fastest = Math.max(fastest, Math.abs(crane.position.z - stood[i]) / seconds); });

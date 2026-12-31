@@ -2,7 +2,7 @@ import * as THREE from 'three';
 import type { AppStore } from '../app/store';
 import { landCargoBatch } from '../features/stowage/stowageSlice';
 import { cranePace } from '../services/cranePace';
-import { cargoZ, containerCenterHeight, containerColor, rowCenterX } from '../services/stowage';
+import { cargoZ, containerCenterHeight, containerColor, sceneX } from '../services/stowage';
 import type { SceneBundle, ViewerOptions } from './types';
 
 /** Cẩu và xe tăng giảm tốc dần khi bắt đầu, tạm dừng hoặc đổi tốc độ (1/s). */
@@ -29,7 +29,7 @@ export function stepCrane(bundle: SceneBundle, store: AppStore, { ship, deckYAt,
       kind: lift.kind,
       running: !lift.paused,
       epoch: lift.epoch,
-      place: (item) => ship.localToWorld(new THREE.Vector3(rowCenterX(item.row), containerCenterHeight(item, deckYAt), cargoZ(item))),
+      place: (item) => ship.localToWorld(new THREE.Vector3(sceneX(item.row), containerCenterHeight(item, deckYAt), cargoZ(item))),
       look: (item) => ({ color: containerColor(item, colorBy), short: item.feet === 20, id: item.id }),
     } : null,
   );

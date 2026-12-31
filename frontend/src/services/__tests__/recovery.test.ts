@@ -169,9 +169,11 @@ describe('dỡ hết hàng thì bơm nước dằn', () => {
     const loaded = run(init(), plan.setCraneSpeed(0), plan.applyScenario({ id: 'good', animate: false }));
     expect(run(loaded, plan.setEmptyBallast('berth'))).toMatchObject({ ballastFill: loaded.ballastFill, emptyBallast: 'berth' });
   });
-  it('bài học tự hướng dẫn bơm dằn thì giữ nguyên mức nước', () => {
-    const lesson = run(init(), plan.setCraneSpeed(0), plan.applyLesson({ id: 'voyage', animate: false }));
-    expect(run(lesson, ...ports)).toMatchObject({ containers: [], ballastFill: lesson.ballastFill });
+  it.each(['fresh-water', 'voyage', 'practical-plan'])('bài %s: dỡ lần lượt từng cảng xong cũng bơm để tàu đạt mọi mục', (id) => {
+    const lesson = run(init(), plan.setCraneSpeed(0), plan.applyLesson({ id, animate: false }));
+    const s = run(lesson, ...ports);
+    expect(s.containers).toEqual([]);
+    expect(evaluate(s).safety.checks.filter((c) => c.level !== 'pass')).toEqual([]);
   });
   it.each([0, 5] as const)('bấm từng ô cho tới container cuối cùng (tốc độ %i) thì cũng bơm, hoàn tác rồi dỡ lại vẫn vậy', (speed) => {
     const all = run(init(), plan.setCraneSpeed(speed), plan.applyScenario({ id: 'deadweight', animate: false }));

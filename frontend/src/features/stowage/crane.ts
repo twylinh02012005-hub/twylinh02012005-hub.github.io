@@ -25,8 +25,9 @@ export function stageCargo(state: StowageState, cargo: CargoContainer[], append 
     state.lift.total += cargo.length;
     return;
   }
+  // Trong một tầng, cẩu làm từ mạn phải (xa cầu tàu) vào mạn trái.
   const queue = [...cargo].sort((a,b) => Number(a.zone === 'deck') - Number(b.zone === 'deck')
-    || bayTurn(a.bay) - bayTurn(b.bay) || a.bay - b.bay || a.tier - b.tier || a.row - b.row);
+    || bayTurn(a.bay) - bayTurn(b.bay) || a.bay - b.bay || a.tier - b.tier || b.row - a.row);
   state.lift = { done: [], queue, total: queue.length, paused: false, kind: 'load', bulk: !append, epoch: 0 };
 }
 
@@ -40,7 +41,7 @@ export function stageDischarge(state: StowageState, cargo: CargoContainer[], bul
   }
   // Dỡ hàng boong trước, trong mỗi vùng dỡ từng bay từ tầng trên xuống.
   const queue = [...cargo].sort((a, b) => Number(b.zone === 'deck') - Number(a.zone === 'deck')
-    || bayTurn(a.bay) - bayTurn(b.bay) || a.bay - b.bay || b.tier - a.tier || a.row - b.row);
+    || bayTurn(a.bay) - bayTurn(b.bay) || a.bay - b.bay || b.tier - a.tier || b.row - a.row);
   state.lift = { done: [], queue, total: queue.length, paused: false, kind: 'discharge', bulk, epoch: 0 };
   if (state.speed) return;
   finishLift(state);

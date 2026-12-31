@@ -38,6 +38,22 @@ test('cửa sổ rộng vẫn nằm trọn trong màn hình và đóng được'
   await expect(window).toHaveCount(0);
 });
 
+test.describe('nằm ngang', () => {
+  test.use({ viewport: { width: 844, height: 390 } });
+
+  test('khung 3D chiếm gần hết chiều cao, nút nào cũng bấm trúng, sơ đồ bay mở bằng nút nổi', async ({ app, page }) => {
+    expect((await app.canvas.boundingBox())!.height).toBeGreaterThan(300);
+    await expect(app.dock).toHaveCount(0);
+    await page.getByRole('button', { name: 'Hiện sơ đồ bay và tính toán' }).tap();
+    await expect(app.dock.getByRole('button', { name: 'Đường cong GZ' })).toBeInViewport({ ratio: 1 });
+    await page.getByRole('button', { name: 'Ẩn sơ đồ bay và tính toán' }).tap();
+    await expect(app.dock).toHaveCount(0);
+    await page.getByRole('button', { name: 'Xem và xuất báo cáo' }).tap();
+    await expect(page.getByRole('dialog')).toHaveCount(1);
+    await expect(page.getByRole('button', { name: /Phóng to khung 3D/ })).toBeVisible();
+  });
+});
+
 test('trang không bị cuộn ngang', async ({ page }) => {
   expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(390);
 });

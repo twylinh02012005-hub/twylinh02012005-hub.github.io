@@ -65,7 +65,7 @@ function loadContainer(state: StowageState, bay: number, row: number, zone: Carg
 /** Dỡ một container; cẩu còn đang dỡ các container bấm trước thì xếp hàng chờ. */
 function dischargeOne(state: StowageState, container: CargoContainer): void {
   if (state.lift && !addingPicks(state.lift)) return;
-  const last = !state.lessonId && pickableCargo(state).length === 1;
+  const last = pickableCargo(state).length === 1;
   record(state, 'discharge', `Dỡ ${cargoText(container)}, từ ${placeText(container)}${last ? ', bơm nước dằn' : ''}`, addingPicks(state.lift));
   stageDischarge(state, [container]);
 }
@@ -170,7 +170,7 @@ export const cargoReducers = {
       say(state, 'Cần đảo chuyển hai nửa bay trước khi dỡ cảng này.');
       return;
     }
-    const label = `Cập cảng ${portName(port)}: dỡ ${count} container${remaining.length || state.lessonId ? '' : ', bơm nước dằn'}`;
+    const label = `Cập cảng ${portName(port)}: dỡ ${count} container${remaining.length ? '' : ', bơm nước dằn'}`;
     record(state, 'port', rehandled ? `${label}, đảo chuyển ${rehandled} container` : label);
     // Không có hàng nào đè lên thì cẩu dỡ từng container; phải nhấc hàng khác ra rồi xếp lại thì cập nhật một lần.
     if (!rehandled) stageDischarge(state, state.containers.filter((c) => c.port === port), true);

@@ -55,7 +55,7 @@ export function HeelGauge({ ops: { gm, heelDeg, trimByStern } }: { ops: OpsResul
   const side = unstable || heel === 0 ? '' : heel > 0 ? ' phải' : ' trái';
   return (
     <svg viewBox="0 0 250 104" className="w-full shrink-0" fill="currentColor" role="img"
-      aria-label={unstable ? `Đồng hồ nghiêng: ${UNSTABLE_LABEL}` : `Đồng hồ nghiêng: ${formatFixed(Math.abs(heel))}°${side}`}>
+      aria-label={unstable ? `Đồng hồ nghiêng: ${UNSTABLE_LABEL}` : `Đồng hồ nghiêng: ${formatFixed(Math.abs(heel), 1)}°${side}`}>
       {FACE}
       <g className={`fx-glide ${unstable ? 'fill-rose-600 dark:fill-rose-400' : 'fill-cyan-700 dark:fill-cyan-300'}`}
         style={{ transform: `rotate(${shown * SPREAD}deg)`, transformOrigin: `${DIAL.x}px ${DIAL.y}px` }}>
@@ -67,7 +67,7 @@ export function HeelGauge({ ops: { gm, heelDeg, trimByStern } }: { ops: OpsResul
       <text x={DIAL.x + NUMBERS} y="98" textAnchor="middle" fontSize="11">Phải</text>
       <text x="166" y="24" fontSize="12">Nghiêng{side}</text>{unstable
         ? <text x="166" y="42" fontSize="12.5" fontWeight="700" className="fill-rose-600 dark:fill-rose-400">{UNSTABLE_LABEL}</text>
-        : <SvgMath x={166} y={42} fontSize={14} bold>{`${formatFixed(Math.abs(heel))}°`}</SvgMath>}
+        : <SvgMath x={166} y={42} fontSize={14} bold>{`${formatFixed(Math.abs(heel), 1)}°`}</SvgMath>}
       <text x="166" y="66" fontSize="12">Chúi {trimByStern >= 0 ? 'lái' : 'mũi'}</text><SvgMath x={166} y={84} fontSize={14} bold>{`${formatFixed(Math.abs(trimByStern))} m`}</SvgMath>
     </svg>
   );

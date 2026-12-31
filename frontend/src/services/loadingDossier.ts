@@ -224,6 +224,7 @@ export function floatingPose(ops: Pick<OpsResult, 'draftStern' | 'draftBow' | 't
     // Mô hình 3D xoay quanh giữa tàu nên dùng mớn tại đó, không dùng mớn tại LCF.
     sinkY: waterY - (ops.draftStern + ops.draftBow) / 2,
     trimRad: Math.atan(ops.tanTrim),
-    heelRad: -Math.atan(drawnTanHeel(ops.tanHeel)),
+    // Mạn phải ở phía −x của cảnh nên nghiêng phải là góc quay dương quanh trục dọc.
+    heelRad: Math.atan(drawnTanHeel(ops.tanHeel)),
   };
 }

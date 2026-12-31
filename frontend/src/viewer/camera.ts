@@ -5,7 +5,7 @@ import type { SceneBundle, ShipView } from './types';
 export const INITIAL_CAMERA = new THREE.Vector3(-96, 52, 106);
 export const INITIAL_TARGET = new THREE.Vector3(10, 8, 0);
 
-/** Bãi container nằm từ mép này (m, về phía mạn phải) trở ra; camera ở đó phải cao hơn các chồng hàng mới thấy tàu. */
+/** Bãi container nằm từ mép này (m, về phía mạn trái) trở ra; camera ở đó phải cao hơn các chồng hàng mới thấy tàu. */
 const YARD_X = 40;
 const YARD_ANGLE = THREE.MathUtils.degToRad(28);
 
@@ -38,9 +38,10 @@ export function applyView(bundle: SceneBundle, view: ShipView, sinkY: number): v
     case 'top':
       camera.position.set(0, 25 + Math.max(84, 17 / camera.aspect) * scale, -0.001);
       break;
+    // Mũi là +z nên mạn trái ở phía +x, cũng là mạn áp cầu tàu.
     case 'left':
     case 'right':
-      camera.position.set(view === 'left' ? -side : side, 10, 0);
+      camera.position.set(view === 'left' ? side : -side, 10, 0);
       break;
     case 'bow':
     case 'stern':

@@ -49,7 +49,7 @@ describe('camera khi có cầu cảng', () => {
     clearYard(view);
     expect(view.camera.position.distanceTo(after)).toBeLessThan(1e-9);
   });
-  it.each([['phía mạn trái', rig(-180, 10, 0)], ['đã đủ cao', rig(100, 120, 0)], ['góc tự do', rig(180, 10, 0, false)]])('%s thì không đổi', (_name, view) => {
+  it.each([['phía mạn phải', rig(-180, 10, 0)], ['đã đủ cao', rig(100, 120, 0)], ['góc tự do', rig(180, 10, 0, false)]])('%s thì không đổi', (_name, view) => {
     const before = view.camera.position.clone();
     clearYard(view);
     expect(view.camera.position.equals(before)).toBe(true);

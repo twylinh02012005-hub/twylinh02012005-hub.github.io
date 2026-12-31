@@ -2,7 +2,7 @@ import { detailContainer, labelCargo, carrierName } from '../services/containerF
 import * as THREE from 'three';
 import type { AppStore } from '../app/store';
 import { addingPicks, canStack, cargoAfterLoading, dischargeContainer, isContainerAccessible, loadAt, pickableCargo, setNewWeight, setNotice, type StowageState } from '../features/stowage/stowageSlice';
-import { BAY_CENTERS, nextContainerId, randomCargoWeight, cargoZ, CONT_40, PORTS, ROWS, ROW_PITCH, containerCenterHeight, rowCenterX, topContainer, type CargoContainer } from '../services/stowage';
+import { BAY_CENTERS, nextContainerId, randomCargoWeight, cargoZ, CONT_40, PORTS, ROWS, ROW_PITCH, containerCenterHeight, sceneX, topContainer, type CargoContainer } from '../services/stowage';
 import { positionCode, positionCodeSpaced } from '../services/autoStow';
 import { choosePort } from '../services/portOrder';
 import type { ViewerOptions } from './types';
@@ -20,7 +20,7 @@ export function pickStack(ray: THREE.Ray, state: StowageState, deckYAt: ViewerOp
     const z = center + (half === 'bow' ? 1 : -1) * CONT_40.l / 4;
     const deckY = deckYAt(z) + 1.65;
     for (let row=0; row<ROWS; row++) {
-      const x = rowCenterX(row);
+      const x = sceneX(row);
       const deck = topContainer(state.containers,bay,row,'deck',half);
       const hold = topContainer(state.containers,bay,row,'hold',half);
       const zone = adding
@@ -103,7 +103,7 @@ export function attachCargoPicker(canvas:HTMLCanvasElement, camera:THREE.Camera,
     if(!weight) weight=randomCargoWeight();
     const tonnes=adding && state.randomWeight ? weight : c.weight;
     if(ghost.parent!==ship) ship.add(ghost);
-    ghost.position.set(rowCenterX(c.row),containerCenterHeight(c,deckYAt),cargoZ(c));
+    ghost.position.set(sceneX(c.row),containerCenterHeight(c,deckYAt),cargoZ(c));
     ghost.scale.z=c.feet===20 ? 0.5 : 1;
     const cargoId = adding ? nextContainerId(cargoAfterLoading(state)) : c.id;
     labelCargo(ghost.material, cargoId);

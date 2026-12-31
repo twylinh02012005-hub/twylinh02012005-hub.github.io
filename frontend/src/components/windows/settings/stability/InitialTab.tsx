@@ -49,8 +49,8 @@ export function InitialTab({ ops }: { ops: OpsResult }) {
         index="3.5"
         title="Góc nghiêng tĩnh do lệch trọng tâm ngang"
         formula={t`\tan\varphi = \dfrac{TCG}{GM_0}`}
-        substitution={isUnstable(ops.gm) ? t`GM_0 = ${tn(ops.gm, 3)}\,\mathrm{m} \le 0 \Rightarrow \text{${UNSTABLE_LABEL}}` : t`\tan\varphi = \dfrac{${tn(ops.tcg, 4)}}{${tn(ops.gm, 3)}} = ${tn(ops.tanHeel, 5)}\Rightarrow \varphi = \mathbf{${tn(ops.heelDeg, 2)}^\circ}`}
-        note={isUnstable(ops.gm) ? 'Không dùng được công thức góc nhỏ khi GM ≤ 0.' : Math.abs(ops.heelDeg) < 0.005 ? 'Trọng tâm gần như nằm trên mặt phẳng giữa tàu nên tàu thẳng.' : `Nghiêng về ${ops.heelDeg >= 0 ? 'mạn phải' : 'mạn trái'} (TCG ${ops.tcg >= 0 ? 'dương' : 'âm'}).`}
+        substitution={isUnstable(ops.gm) ? t`GM_0 = ${tn(ops.gm, 3)}\,\mathrm{m} \le 0 \Rightarrow \text{${UNSTABLE_LABEL}}` : t`\tan\varphi = \dfrac{${tn(ops.tcg, 4)}}{${tn(ops.gm, 3)}} = ${tn(ops.tanHeel, 5)}\Rightarrow \varphi = \mathbf{${tn(ops.heelDeg, 1)}^\circ}`}
+        note={isUnstable(ops.gm) ? 'Không dùng được công thức góc nhỏ khi GM ≤ 0.' : Math.abs(ops.heelDeg) < 0.05 ? 'Trọng tâm gần như nằm trên mặt phẳng giữa tàu nên tàu thẳng.' : `Nghiêng về ${ops.heelDeg >= 0 ? 'mạn phải' : 'mạn trái'} (TCG ${ops.tcg >= 0 ? 'dương' : 'âm'}).`}
         tone={isUnstable(ops.gm) || Math.abs(ops.heelDeg) > 3 ? 'bad' : 'default'}
       />
       <FormulaStep

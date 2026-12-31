@@ -23,7 +23,7 @@ export function ImpactTable({ impact: { before: b, after: a } }: { impact: Impac
     ['GM₀ (m)', b.gm, a.gm, 3, ''],
     ['LCG từ AP (m)', b.lcgFromAP, a.lcgFromAP, 3, ''],
     ['TCG (m)', b.tcg, a.tcg, 4, '+ mạn phải'],
-    ['Góc nghiêng φ (°)', whenUpright(b, b.heelDeg), whenUpright(a, a.heelDeg), 2, heelNote],
+    ['Góc nghiêng φ (°)', whenUpright(b, b.heelDeg), whenUpright(a, a.heelDeg), 1, heelNote],
     ['Chu kỳ lắc T_φ (s)', whenUpright(b, b.rollPeriod), whenUpright(a, a.rollPeriod), 2, ''],
     ['Mạn khô $f$ (m)', b.freeboard, a.freeboard, 3, ''],
   ];

@@ -32,8 +32,8 @@ import {
   ROWS,
   containerCenterHeight,
   containerColor,
-  rowCenterX,
   rowsForBay,
+  sceneX,
   BAY_TIER_CAPS,
   type CargoContainer,
 } from './stowage';
@@ -166,7 +166,7 @@ function buildContainerMesh(
   const group = new Group();
   const fitsHull = (container: CargoContainer): boolean => {
     if (container.zone !== 'hold') return true;
-    const x = Math.abs(rowCenterX(container.row)) + CONT_40.w / 2;
+    const x = Math.abs(sceneX(container.row)) + CONT_40.w / 2;
     const y = containerCenterHeight(container, hull.deckYAt) - CONT_40.h / 2;
     const z = cargoZ(container);
     const extent = CONT_40.l / (container.feet === 20 ? 4 : 2);
@@ -184,7 +184,7 @@ function buildContainerMesh(
   intact.forEach((container, index) => {
     matrix.makeScale(1, 1, container.feet === 20 ? 0.5 : 1);
     matrix.setPosition(
-      rowCenterX(container.row),
+      sceneX(container.row),
       containerCenterHeight(container, hull.deckYAt),
       cargoZ(container),
     );
@@ -201,7 +201,7 @@ function buildContainerMesh(
     const length = container.feet === 20 ? CONT_40.l / 2 : CONT_40.l;
     const clipped = new Mesh(new BoxGeometry(CONT_40.w, CONT_40.h, length),
       detailContainer(new MeshStandardMaterial({ color: containerColor(container, colorBy), roughness: 0.65, metalness: 0.14 }), length, container.id));
-    clipped.position.set(rowCenterX(container.row), containerCenterHeight(container, hull.deckYAt), cargoZ(container));
+    clipped.position.set(sceneX(container.row), containerCenterHeight(container, hull.deckYAt), cargoZ(container));
     clipped.castShadow = true;
     clipped.receiveShadow = true;
     fitInsideHull(clipped, hull, CONT_40.w, CONT_40.h, length);

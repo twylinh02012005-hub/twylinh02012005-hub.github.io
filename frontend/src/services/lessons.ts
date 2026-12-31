@@ -222,7 +222,7 @@ export const LESSONS: Lesson[] = [
     tasks: [
       'Bấm nút "Dỡ tại…" lần lượt cho từng cảng trong mục Cập cảng.',
       'Mỗi lần dỡ, đối chiếu kết quả gần đúng (công thức) và chính xác trong "Ảnh hưởng thao tác".',
-      'Dỡ xong cả ba cảng, tăng nước dằn lên 70% cho chuyến chạy không hàng. Mớn mũi, độ chúi và vùng khuất trước mũi đổi ra sao?',
+      'Dỡ xong cả ba cảng, phần mềm tự bơm nước dằn cho chuyến chạy không hàng. Mức dằn tăng bao nhiêu, mớn lái, độ chúi và vùng khuất trước mũi đổi ra sao?',
     ],
     formula: 'KG_1 = \\dfrac{\\Delta\\,KG - w\\,z_w}{\\Delta - w}',
     build: once(() => ({

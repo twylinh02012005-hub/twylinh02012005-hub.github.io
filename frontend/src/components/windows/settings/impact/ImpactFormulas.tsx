@@ -85,7 +85,7 @@ export function ImpactFormulas({ impact }: { impact: ImpactResult }) {
           index="g"
           title="Góc nghiêng mới"
           formula={t`\tan\varphi_1 = \dfrac{\Delta\,TCG + \sum w_L y - \sum w_D y + \sum w_S\,\Delta y}{\Delta_1\cdot GM_{0,1}}`}
-          substitution={isUnstable(a.gm) || isUnstable(ap.gm) ? t`GM_{0,1} \le 0 \Rightarrow \text{${UNSTABLE_LABEL}}` : t`TCG_1 = ${tn(ap.tcg, 4)}\,\mathrm{m}\Rightarrow \varphi_1 = \arctan\dfrac{${tn(ap.tcg, 4)}}{${tn(ap.gm, 3)}} = \mathbf{${tn(ap.heel, 2)}^\circ}\quad(\text{chính xác } ${tn(a.heelDeg, 2)}^\circ)`}
+          substitution={isUnstable(a.gm) || isUnstable(ap.gm) ? t`GM_{0,1} \le 0 \Rightarrow \text{${UNSTABLE_LABEL}}` : t`TCG_1 = ${tn(ap.tcg, 4)}\,\mathrm{m}\Rightarrow \varphi_1 = \arctan\dfrac{${tn(ap.tcg, 4)}}{${tn(ap.gm, 3)}} = \mathbf{${tn(ap.heel, 1)}^\circ}\quad(\text{chính xác } ${tn(a.heelDeg, 1)}^\circ)`}
         />
         <FormulaStep
           index="h"

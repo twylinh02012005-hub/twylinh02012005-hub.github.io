@@ -55,12 +55,12 @@ function SidePanel({ width, tabs, children }: { width: string; tabs: ReactNode; 
 /**
  * Cột nút nổi cố định ở góc trên-trái khung 3D (chế độ ẩn bảng):
  * con mắt → bảng điều khiển, kính lúp → trạng thái tải, cửa sổ → sơ đồ bay & tính toán.
- * `narrow`: khung 3D chưa phóng to, chỉ hiện trên màn hình hẹp; sơ đồ bay đã có sẵn bên dưới nên không cần nút.
+ * `narrow`: khung 3D chưa phóng to, chỉ hiện trên màn hình hẹp. `dockBelow`: sơ đồ bay đã có sẵn bên dưới nên không cần nút.
  * Bảng đang mở hiện bên phải cột nút, cao từ trên xuống; mỗi lúc chỉ mở một bảng.
  */
-export function QuickPanels({ narrow = false }: { narrow?: boolean }) {
+export function QuickPanels({ narrow = false, dockBelow = false }: { narrow?: boolean; dockBelow?: boolean }) {
   const [chosen, setOpen] = useUi('quickPanel');
-  const open = narrow && chosen === 'dock' ? null : chosen;
+  const open = dockBelow && chosen === 'dock' ? null : chosen;
   const [controlsTab, setControlsTab] = useUi('controlsTab');
   const [readingsTab, setReadingsTab] = useUi('readingsTab');
   const [dockTab] = useUi('dockTab');
@@ -69,7 +69,7 @@ export function QuickPanels({ narrow = false }: { narrow?: boolean }) {
   return (
     <div className={`${narrow ? 'lg:hidden ' : ''}pointer-events-none absolute ${playerShown ? 'bottom-28' : 'bottom-14'} left-3 right-3 top-3 z-20 flex items-start gap-2`}>
       <div className="flex shrink-0 flex-col gap-2">
-        {ITEMS.filter(({ id }) => !narrow || id !== 'dock').map(({ id, label, icon: Icon }) => {
+        {ITEMS.filter(({ id }) => !dockBelow || id !== 'dock').map(({ id, label, icon: Icon }) => {
           const text = `${open === id ? 'Ẩn' : 'Hiện'} ${label}`;
           return (
             <button key={id} type="button" aria-pressed={open === id} onClick={() => setOpen(open === id ? null : id)}

@@ -18,10 +18,10 @@ export function HeelSteps({ ops, curve }: { ops: OpsResult; curve: GzCurve | nul
     <>
       <Step index={8} title="Góc nghiêng cân bằng" tex={[
         stable
-          ? t`\tan\varphi \approx \dfrac{TCG}{GM} = \dfrac{${n(ops.tcg, 3)}}{${n(ops.gm, 3)}}\;\Rightarrow\;\varphi \approx ${out(ops.heelDeg, 2, '°')}`
+          ? t`\tan\varphi \approx \dfrac{TCG}{GM} = \dfrac{${n(ops.tcg, 3)}}{${n(ops.gm, 3)}}\;\Rightarrow\;\varphi \approx ${out(ops.heelDeg, 1, '°')}`
           : t`\tan\varphi \approx \dfrac{TCG}{GM}\quad\text{không dùng được khi GM gần 0 hoặc âm}`,
         ...(curve ? [Number.isFinite(equilibrium)
-          ? t`GZ(\varphi) = 0\;\Rightarrow\;|\varphi| = ${out(equilibrium, 2, '°')}`
+          ? t`GZ(\varphi) = 0\;\Rightarrow\;|\varphi| = ${out(equilibrium, 1, '°')}`
           : t`GZ(\varphi) = 0\;\Rightarrow\;\text{không có góc cân bằng, tàu có thể lật}`] : []),
       ]}>
         <p className="text-xs">

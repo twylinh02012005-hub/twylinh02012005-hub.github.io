@@ -203,6 +203,8 @@ export interface AutoStowOptions {
   /** Trọng lượng và mômen dọc của phần không phải hàng (tàu không + dằn + tiêu hao). */
   baseWeight?: number;
   baseMomentL?: number;
+  /** Chỉ để ước lượng: bỏ bước đổi chỗ khối lượng, vốn chiếm gần hết thời gian tính. */
+  rough?: boolean;
 }
 
 export interface AutoStowResult {
@@ -417,7 +419,7 @@ export function autoStow(items: CargoItem[], options: AutoStowOptions): AutoStow
     i += Math.max(count, 1);
   }
 
-  if (options.withinLimits) settleWeights(containers, momentL - weight * target, momentT, target);
+  if (options.withinLimits && !options.rough) settleWeights(containers, momentL - weight * target, momentT, target);
 
   // Thứ tự thao tác: bay (từ mũi) → row → zone/tier (từ dưới lên), khớp cách
   // đọc sơ đồ bay BBRRTT và trình tự cẩu trong mô phỏng tham khảo.

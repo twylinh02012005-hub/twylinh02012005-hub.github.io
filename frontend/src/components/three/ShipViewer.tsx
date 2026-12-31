@@ -52,7 +52,8 @@ export function ShipViewer({ deckYAt, setLifted, ship, cloud, loading, error }: 
     <div className="relative h-full min-h-0 w-full overflow-hidden">
       <div ref={containerRef} className="absolute inset-0" />
 
-      <div className="pointer-events-none absolute inset-x-0 top-0 flex flex-col items-end gap-2.5 p-3">
+      {/* Xếp ngang: khung 3D thấp thì nút báo cáo không rơi xuống dưới nút phóng to ở góc dưới. */}
+      <div className="pointer-events-none absolute inset-x-0 top-0 flex items-start justify-end gap-2.5 p-3">
         <ViewBar onView={(view) => {
           if (settings.autoRotate) dispatch(updateSettings({ autoRotate: false }));
           setView(view);

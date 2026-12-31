@@ -1000,7 +1000,7 @@ export function buildPortScene(): PortScene {
     buildSupervisor(group, 36, 48 * side, 25, 36 * side);
     buildSupervisor(group, 78.2, 5.7 * side, 70, 1 * side);
   }
-  // Chờ chếch phía sau đuôi, không che thân tàu ở góc nhìn mặc định và khi nhìn từ mạn trái.
+  // Chờ chếch phía sau đuôi, không che thân tàu ở góc nhìn mặc định và khi nhìn từ mạn phải.
   const tug = buildTugboat(group);
   tug.position.set(-45, 4.5, -105);
   tug.rotation.order = 'YXZ';

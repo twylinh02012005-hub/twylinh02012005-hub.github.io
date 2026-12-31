@@ -38,7 +38,7 @@ export const BottomDock = memo(function BottomDock({ floating = false, leading }
   return (
     <section ref={sectionRef} aria-label="Sơ đồ bay và tính toán" style={docked ? { height: height ?? defaultHeight(tab, expanded) } : undefined}
       className={clsx(floating && 'flex min-h-0 flex-row [--dock-pad:24px]', !floating && full && 'fixed inset-0 z-50 flex flex-col bg-white dark:bg-slate-950',
-        docked && 'relative flex shrink-0 flex-col border-t border-slate-200 bg-white dark:border-white/10 dark:bg-slate-950')}>
+        docked && 'relative flex min-h-11 flex-col border-t border-slate-200 bg-white dark:border-white/10 dark:bg-slate-950')}>
       {docked && (
         <div
           role="separator"

@@ -100,9 +100,16 @@ export const STACK_LIMITS = { deck: 80, hold: 120 };
 export const LPP = 140;
 export const HOLD_TANK_TOP_Y = 2.3;
 
+/** Hoành độ tâm hàng (m) dùng để tính, dương về mạn phải. */
 export function rowCenterX(row: number): number {
   return (row - (ROWS - 1) / 2) * ROW_PITCH;
 }
+
+/**
+ * Hoành độ của hàng trong cảnh 3D. Phần tính lấy mạn phải là dương, còn trong cảnh 3D mũi là +z và phía trên là +y nên
+ * mạn phải nằm ở phía −x. Mọi thứ vẽ trong cảnh phải dùng hàm này, không dùng thẳng `rowCenterX`.
+ */
+export const sceneX = (row: number): number => -rowCenterX(row);
 
 /** Số hiệu hàng sàn: hàng hai bên tâm (01/02) ở giữa, tăng dần ra mạn. */
 export function displayRowNumber(row: number): number {

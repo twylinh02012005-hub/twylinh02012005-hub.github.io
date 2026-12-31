@@ -3,6 +3,8 @@
 @import "@fontsource-variable/inter/wght.css";
 
 @custom-variant dark (&:where(.dark, .dark *));
+/* Điện thoại nằm ngang; cùng điều kiện với useShortScreen. */
+@custom-variant short (@media (max-width: 1023.98px) and (max-height: 540px));
 
 @theme {
   --font-sans: "Inter Variable", "Inter", "Segoe UI", system-ui, -apple-system, sans-serif;
